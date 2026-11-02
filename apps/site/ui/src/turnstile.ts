@@ -18,7 +18,7 @@ const ready = () => new Promise<Turnstile>((resolve) => {
 });
 
 /** Renders the widget into the returned ref's element; `token` is null until the check passed. */
-export function useTurnstile(action: "waitlist" | "request"): { ref: { current: HTMLDivElement | null }; token: string | null; reset: () => void; failed: boolean } {
+export function useTurnstile(action: "waitlist" | "request" | "notify"): { ref: { current: HTMLDivElement | null }; token: string | null; reset: () => void; failed: boolean } {
   const ref = useRef<HTMLDivElement>(null);
   const id = useRef<string | null>(null);
   const [token, setToken] = useState<string | null>(null);

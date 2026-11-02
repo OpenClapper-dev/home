@@ -3,7 +3,7 @@ import { DEPARTMENT_LABEL, departmentsOf, LANGUAGE_LABEL, PLATFORM_LABEL, positi
 import { Banner, Button, IconButton, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import { useEffect, useState } from "preact/hooks";
 
-interface Wait { id: string; email: string; tester: boolean; updates: boolean; platforms: Platform[]; systems: FilmSystem[]; positions: string[]; other_position: string | null; years: YearsBand; languages: Language[]; other_language: string | null; created_at: string; confirmed_at: string | null; invited_at: string | null }
+interface Wait { id: string; email: string; tester: boolean; updates: boolean; platforms: Platform[]; systems: FilmSystem[]; positions: string[]; other_position: string | null; years: YearsBand | null; languages: Language[]; other_language: string | null; created_at: string; confirmed_at: string | null; invited_at: string | null }
 interface Entry { id: string; title: string | null; text: string; prototype: boolean }
 interface Req { id: string; created_at: string; email: string | null; systems: FilmSystem[]; positions: string[]; other_position: string | null; years: YearsBand; languages: Language[]; other_language: string | null; status: "new" | "seen" | "done"; entries: Entry[] }
 
@@ -18,12 +18,12 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 const send = (method: string, path: string, body?: unknown) => api<unknown>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
-const who = (p: { systems: FilmSystem[]; positions: string[]; other_position: string | null; years: YearsBand; languages: Language[]; other_language: string | null; platforms?: Platform[] }) => {
+const who = (p: { systems: FilmSystem[]; positions: string[]; other_position: string | null; years: YearsBand | null; languages: Language[]; other_language: string | null; platforms?: Platform[] }) => {
   const parts = p.positions.map((id) => (id === "other" && p.other_position ? `Other: ${p.other_position}` : positionById(id)?.label ?? id));
   const depts = departmentsOf(p.positions).map((d) => DEPARTMENT_LABEL[d]);
   const languages = p.languages.map((l) => (l === "other" && p.other_language ? p.other_language : LANGUAGE_LABEL[l])).join("/");
   const platforms = (p.platforms ?? []).map((x) => PLATFORM_LABEL[x]).join("/");
-  return [p.systems.map((s) => SYSTEM_LABEL[s]).join("/"), parts.join(", "), depts.length ? `(${depts.join(", ")})` : "", `${YEARS_LABEL[p.years]} yrs`, languages, platforms].filter(Boolean).join(" · ") || "no details";
+  return [p.systems.map((s) => SYSTEM_LABEL[s]).join("/"), parts.join(", "), depts.length ? `(${depts.join(", ")})` : "", p.years ? `${YEARS_LABEL[p.years]} yrs` : "", languages, platforms].filter(Boolean).join(" · ") || "no details";
 };
 
 type Tab = "requests" | "waitlist";

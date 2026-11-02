@@ -144,8 +144,8 @@ describe("waiting list", () => {
   });
   test("the Call Sheet alone needs no platform; the mail and the row say what was picked", async () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist({ platforms: [], tester: false, updates: true }) }), 200);
-    expect(sent[0].subject).toContain("Call Sheet");
-    expect(sent[0].text).toContain("to join the Call Sheet:");
+    expect(sent[0].subject).toContain("OpenClapper updates");
+    expect(sent[0].text).toContain("to join the OpenClapper updates: one mail when the project moves a step:");
     const row = await env.DB.prepare("SELECT tester, updates FROM waitlist WHERE email = 'me@example.test'").first<{ tester: number; updates: number }>();
     expect([row!.tester, row!.updates]).toEqual([0, 1]);
     expect((await json(call(base, "POST", "/api/waitlist", { body: waitlist({ email: "t@example.test", platforms: [] }) }), 400)).field).toBe("platforms");
@@ -156,6 +156,24 @@ describe("waiting list", () => {
     const broken: Env = { ...base, EMAIL: { async send() { throw new Error("quota"); } } };
     await json(call(broken, "POST", "/api/waitlist", { body: waitlist() }), 502);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM waitlist").first<{ n: number }>())!.n).toBe(1);
+  });
+});
+
+describe("notify (the short page)", () => {
+  beforeEach(() => { siteverify = passFor("notify"); });
+  test("an email alone: an updates-only row with an empty about-you block, the same double opt-in", async () => {
+    await json(call(base, "POST", "/api/notify", { body: { email: "soon@example.test", turnstile: "tok" } }), 200);
+    const row = await env.DB.prepare("SELECT tester, updates, years, systems, confirmed_at FROM waitlist WHERE email = 'soon@example.test'").first<{ tester: number; updates: number; years: string | null; systems: string; confirmed_at: string | null }>();
+    expect([row!.tester, row!.updates, row!.years, row!.systems, row!.confirmed_at]).toEqual([0, 1, null, "[]", null]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject).toContain("OpenClapper updates");
+    const link = sent[0].text.match(/https:\S+/)![0];
+    expect((await call(base, "GET", new URL(link).pathname)).headers.get("location")).toBe(`${SITE}/?confirmed=yes#waitlist`);
+    await json(call(base, "POST", "/api/notify", { body: { email: "soon@example.test", turnstile: "tok" } }), 200);
+    expect(sent).toHaveLength(1);
+    expect((await json(call(base, "POST", "/api/notify", { body: { email: "nope", turnstile: "tok" } }), 400)).field).toBe("email");
+    siteverify = passFor("waitlist");
+    await json(call(base, "POST", "/api/notify", { body: { email: "x@example.test", turnstile: "tok" } }), 403);
   });
 });
 
@@ -241,7 +259,7 @@ describe("admin", () => {
 describe("routes", () => {
   test("every registered route is exercised above (add a test when you add a route)", () => {
     const tested = new Set([
-      "POST /api/waitlist", "GET /api/waitlist/confirm/:token", "POST /api/requests",
+      "POST /api/waitlist", "GET /api/waitlist/confirm/:token", "POST /api/notify", "POST /api/requests",
       "GET /admin/api/whoami", "GET /admin/api/waitlist", "GET /admin/api/waitlist.csv", "PATCH /admin/api/waitlist/:id", "DELETE /admin/api/waitlist/:id",
       "GET /admin/api/requests", "PATCH /admin/api/requests/:id", "DELETE /admin/api/requests/:id",
     ]);

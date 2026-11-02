@@ -8,7 +8,7 @@ import type { Ctx } from "./index.ts";
 
 export const STATUSES = ["new", "seen", "done"] as const;
 
-interface WaitlistRow { id: string; email: string; systems: string; positions: string; tester: number; updates: number; platforms: string; other_position: string | null; years: string; languages: string; other_language: string | null; created_at: string; confirmed_at: string | null; invited_at: string | null }
+interface WaitlistRow { id: string; email: string; systems: string; positions: string; tester: number; updates: number; platforms: string; other_position: string | null; years: string | null; languages: string; other_language: string | null; created_at: string; confirmed_at: string | null; invited_at: string | null }
 interface RequestRow { id: string; created_at: string; email: string | null; systems: string; positions: string; other_position: string | null; years: string; languages: string; other_language: string | null; status: string }
 interface EntryRow { id: string; request_id: string; position: number; title: string | null; text: string; prototype: number }
 

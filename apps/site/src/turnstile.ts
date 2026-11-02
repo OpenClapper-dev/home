@@ -10,7 +10,7 @@ export class TurnstileError extends Error {}
 
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-export async function verifyTurnstile(token: unknown, action: "waitlist" | "request", env: { TURNSTILE_SECRET?: string; SITE_URL: string }, ip: string | null, local: boolean): Promise<void> {
+export async function verifyTurnstile(token: unknown, action: "waitlist" | "request" | "notify", env: { TURNSTILE_SECRET?: string; SITE_URL: string }, ip: string | null, local: boolean): Promise<void> {
   if (!env.TURNSTILE_SECRET) throw new TurnstileError("Turnstile is not configured");
   if (typeof token !== "string" || !token || token.length > 2048) throw new TurnstileError("missing token");
   const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token });
