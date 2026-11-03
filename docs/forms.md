@@ -50,7 +50,7 @@ means no draft.
 
 ## The short page's form (until the alpha)
 
-Until the alpha starts (planned around January 2027), openclapper.org shows a short page
+Until the alpha starts, openclapper.org shows a short page
 (`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
 to get one mail when the alpha starts.
 `POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
