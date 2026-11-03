@@ -16,7 +16,7 @@ const en = {
   goal: [
     { h: "Bends to the production", p: "A toolset for organising film productions that adapts to the needs of each production, not the other way around." },
     { h: "One ecosystem", p: "On mobile and on the web, used by every department, from prep to shooting day." },
-    { h: "For every set", p: "From a one-person indie crew to a professional set, with no more tooling than the production needs." },
+    { h: "For every set", p: "From a one-person indie crew to a professional set, and it grows with the production." },
   ],
   stateH: "Where it stands",
   state1: "Experimentation phase. If you are curious: the current builds explore a few UX patterns, and they are on", state2: ". The next phase is the alpha, starting around January 2027. Come back then, or sign up for a notification.",
@@ -53,7 +53,7 @@ const de: Dict = {
   goal: [
     { h: "Passt sich der Produktion an", p: "Ein Werkzeugset für die Organisation von Filmproduktionen, das sich den Bedürfnissen der einzelnen Produktion anpasst, nicht umgekehrt." },
     { h: "Ein Ökosystem", p: "Auf dem Handy und im Web, genutzt von allen Departments, von der Vorbereitung bis zum Drehtag." },
-    { h: "Für jedes Set", p: "Vom Ein-Personen-Indie-Team bis zum professionellen Set, mit nicht mehr Werkzeug, als die Produktion braucht." },
+    { h: "Für jedes Set", p: "Vom Ein-Personen-Indie-Team bis zum professionellen Set, und es wächst mit der Produktion mit." },
   ],
   stateH: "Wo es steht",
   state1: "Experimentierphase. Wer neugierig ist: In den aktuellen Builds probiere ich ein paar UX-Muster aus, zu finden auf", state2: ". Die nächste Phase ist die Alpha, sie beginnt um Januar 2027. Schau dann wieder vorbei, oder lass dich benachrichtigen.",
