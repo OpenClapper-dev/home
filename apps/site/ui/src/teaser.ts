@@ -11,7 +11,7 @@ export type Lang = "en" | "de";
 const en = {
   lang: "Deutsch", langTitle: "Auf Deutsch lesen",
   brand: "OpenClapper",
-  tagline: "A true open-source, self-hostable tool for organising film productions, built with and for the people who do the job.",
+  tagline: "An open-source, self-hostable tool for organising film productions.",
   goalH: "The goal",
   goal: [
     { h: "Bends to the production", p: "A toolset for organising film productions that adapts to the needs of each production, not the other way around." },
@@ -19,7 +19,7 @@ const en = {
     { h: "For every set", p: "From an indie crew to a professional set: OpenClapper accommodates any production size without overwhelming you." },
   ],
   stateH: "Where it stands",
-  state1: "Experimentation phase. If you are curious: the current builds explore a few UX patterns, and they are on", state2: ". The next phase is the alpha, starting around January 2027. Come back then, or sign up for a notification.",
+  state1: "Experimentation phase. The current build on", state2: " explores different approaches for the UX. It is not going to be the actual application, more a kind of research playground. The next phase is the alpha, starting around January 2027. Come back then, or sign up for a notification.",
   notifyH: "Get one mail when the alpha starts",
   notifyP: "Leave your email and you get a single mail when the alpha starts. I will not use it for anything else.",
   email: "Email", submit: "Notify me",
@@ -48,7 +48,7 @@ export type Dict = typeof en;
 const de: Dict = {
   lang: "English", langTitle: "Read in English",
   brand: "OpenClapper",
-  tagline: "Ein echtes Open-Source-Werkzeug zum Selbsthosten, um Filmproduktionen zu organisieren, gebaut mit und für die Leute, die den Job machen.",
+  tagline: "Ein Open-Source-Werkzeug zum Selbsthosten, um Filmproduktionen zu organisieren.",
   goalH: "Das Ziel",
   goal: [
     { h: "Passt sich der Produktion an", p: "Ein Werkzeugset für die Organisation von Filmproduktionen, das sich den Bedürfnissen der einzelnen Produktion anpasst, nicht umgekehrt." },
@@ -56,7 +56,7 @@ const de: Dict = {
     { h: "Für jedes Set", p: "Vom Indie-Team bis zum professionellen Set: OpenClapper passt zu jeder Produktionsgröße, ohne dich zu überfordern." },
   ],
   stateH: "Wo es steht",
-  state1: "Experimentierphase. Wer neugierig ist: In den aktuellen Builds probiere ich ein paar UX-Muster aus, zu finden auf", state2: ". Die nächste Phase ist die Alpha, sie beginnt um Januar 2027. Schau dann wieder vorbei, oder lass dich benachrichtigen.",
+  state1: "Experimentierphase. Der aktuelle Build auf", state2: " probiert verschiedene Ansätze für die UX aus. Er wird nicht die eigentliche Anwendung, eher eine Art Spielwiese zum Forschen. Die nächste Phase ist die Alpha, sie beginnt um Januar 2027. Schau dann wieder vorbei, oder lass dich benachrichtigen.",
   notifyH: "Eine Mail, wenn die Alpha beginnt",
   notifyP: "Hinterlass deine E-Mail-Adresse, und du bekommst eine einzige Mail, wenn die Alpha beginnt. Für nichts anderes verwende ich sie.",
   email: "E-Mail", submit: "Benachrichtige mich",
