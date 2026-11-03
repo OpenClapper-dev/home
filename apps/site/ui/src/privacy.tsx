@@ -6,7 +6,7 @@ import { useT } from "./teaser.ts";
 
 const CONTACT = "hello@openclapper.org";
 
-/** The short page's privacy page, in the chosen language: one form, one address stored. */
+/** The short page's privacy page, in the chosen language: no form, nothing stored. */
 function Privacy() {
   const [t] = useT();
   const p = t.pp;
@@ -22,11 +22,9 @@ function Privacy() {
           <h1>{p.title}</h1>
           <p class="lede">{p.lede}</p>
           <h2>{p.hostingH}</h2><p>{p.hosting}</p>
-          <h2>{p.botH}</h2><p>{p.bot}</p>
-          <h2>{p.listH}</h2><p>{p.list1}</p><p>{p.list2}</p>
           <h2>{p.storageH}</h2><p>{p.storage}</p>
           <h2>{p.rightsH}</h2>
-          <p>{p.rights1} <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. {p.rights2}</p>
+          <p>{p.rights1} <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
           <p class="meta">{p.responsible}</p>
         </article>
       </main>
