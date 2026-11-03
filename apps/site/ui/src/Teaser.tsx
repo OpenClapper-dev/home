@@ -89,7 +89,14 @@ export function Teaser() {
         <p class="tagline">{t.tagline}</p>
         <section class="card__sec">
           <h2>{t.goalH}</h2>
-          {t.goal.map((s) => <p key={s}>{s}</p>)}
+          <ol class="goals">
+            {t.goal.map((g, i) => (
+              <li class="goal" key={g.h}>
+                <span class="goal__n num" aria-hidden="true">{i + 1}</span>
+                <div class="goal__text"><h3>{g.h}</h3><p>{g.p}</p></div>
+              </li>
+            ))}
+          </ol>
         </section>
         <section class="card__sec">
           <h2>{t.stateH}</h2>

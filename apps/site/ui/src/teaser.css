@@ -12,6 +12,13 @@
 .card__sec p { color: var(--text-dim); font-size: var(--text-body); }
 .card__sec .notify { margin-top: var(--space-2); }
 
+/* The three goals: a numbered accent mark, a bold lead, one sentence. */
+.goals { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.goal { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-3); align-items: start; }
+.goal__n { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: var(--weight-bold) var(--text-small)/1 var(--font-mono); }
+.goal__text { display: flex; flex-direction: column; gap: 2px; padding-top: 3px; }
+.goal__text h3 { font: var(--weight-bold) var(--text-body-lg)/var(--lh-snug) var(--font-sans); }
+
 /* The one form: email and button in a row, the bot check below. */
 .notify { display: flex; flex-direction: column; gap: var(--space-4); }
 .notify__row { display: grid; grid-template-columns: 1fr auto; gap: var(--space-3); align-items: end; }
