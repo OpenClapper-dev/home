@@ -55,7 +55,8 @@ Until the alpha starts, openclapper.org shows a short page
 to get one mail when the alpha starts.
 `POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
 row with an empty about-you block, and runs the same double opt-in as the sign-up. The two full forms
-above stay in the tree, unused, for PR #7.
+above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
+confirmed, remove, and the CSV of the confirmed addresses (issue #10); it grows with the forms.
 
 ## Turnstile
 
