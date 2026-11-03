@@ -11,12 +11,12 @@ export type Lang = "en" | "de";
 const en = {
   lang: "Deutsch", langTitle: "Auf Deutsch lesen",
   brand: "OpenClapper",
-  tagline: "A true open-source tool for organising film productions.",
+  tagline: "A true open-source, self-hostable tool for organising film productions, built with and for the people who do the job.",
   goalH: "The goal",
   goal: [
     { h: "Bends to the production", p: "A toolset for organising film productions that adapts to the needs of each production, not the other way around." },
     { h: "One ecosystem", p: "On mobile and on the web, used by every department, from prep to shooting day." },
-    { h: "For every set", p: "From a one-person indie crew to a professional set. Open source, self-hostable, built with the people who do the job." },
+    { h: "For every set", p: "From a one-person indie crew to a professional set, with no more tooling than the production needs." },
   ],
   stateH: "Where it stands",
   state1: "Experimentation phase. If you are curious: the current builds explore a few UX patterns, and they are on", state2: ". The next phase is the alpha, starting around January 2027. Come back then, or sign up for a notification.",
@@ -48,12 +48,12 @@ export type Dict = typeof en;
 const de: Dict = {
   lang: "English", langTitle: "Read in English",
   brand: "OpenClapper",
-  tagline: "Ein echtes Open-Source-Werkzeug, um Filmproduktionen zu organisieren.",
+  tagline: "Ein echtes Open-Source-Werkzeug zum Selbsthosten, um Filmproduktionen zu organisieren, gebaut mit und für die Leute, die den Job machen.",
   goalH: "Das Ziel",
   goal: [
     { h: "Passt sich der Produktion an", p: "Ein Werkzeugset für die Organisation von Filmproduktionen, das sich den Bedürfnissen der einzelnen Produktion anpasst, nicht umgekehrt." },
     { h: "Ein Ökosystem", p: "Auf dem Handy und im Web, genutzt von allen Departments, von der Vorbereitung bis zum Drehtag." },
-    { h: "Für jedes Set", p: "Vom Ein-Personen-Indie-Team bis zum professionellen Set. Open Source, selbst hostbar, gebaut mit den Leuten, die den Job machen." },
+    { h: "Für jedes Set", p: "Vom Ein-Personen-Indie-Team bis zum professionellen Set, mit nicht mehr Werkzeug, als die Produktion braucht." },
   ],
   stateH: "Wo es steht",
   state1: "Experimentierphase. Wer neugierig ist: In den aktuellen Builds probiere ich ein paar UX-Muster aus, zu finden auf", state2: ". Die nächste Phase ist die Alpha, sie beginnt um Januar 2027. Schau dann wieder vorbei, oder lass dich benachrichtigen.",
