@@ -48,11 +48,11 @@ every change, restored on the next visit with a "Start over" link, cleared when 
 Sent submissions are not kept in the browser (the owner's choice). Storage being unavailable just
 means no draft.
 
-## The short page's form (until the contribution phase)
+## The short page's form (until the alpha)
 
-Until the contribution phase starts (planned around the end of January 2027), openclapper.org shows a
-short page (`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German; three layouts at
-`/1`, `/2`, `/3` until one is picked) with one form: an **email** to get one mail when the phase starts.
+Until the alpha starts (planned around January 2027), openclapper.org shows a short page
+(`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
+to get one mail when the alpha starts.
 `POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
 row with an empty about-you block, and runs the same double opt-in as the sign-up. The two full forms
 above stay in the tree, unused, for PR #7.

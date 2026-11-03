@@ -1,21 +1,16 @@
 /**
- * The short page until the contribution phase (issue #8): the logo, the goal, where the project
- * stands, one email field, the code link marked experimental. Three layouts to choose from, picked by
- * the path (/1, /2, /3; / shows the first): "card" (one centred card), "split" (two columns), "poster"
- * (an inverted band with the logo, then goal and form side by side). Strings from teaser.ts.
+ * The short page until the alpha (issue #8): one centred card with the logo, the goal, where the
+ * project stands (with the link to the code), and one email field for a single mail when the alpha
+ * starts. Strings from teaser.ts, English and German.
  */
 import { LIMITS } from "@openclapper/home-vocab";
-import { Banner, Button, Field, IconButton, Input, LinkButton, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Banner, Button, Field, IconButton, Input, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, post } from "./api.ts";
 import { useT } from "./teaser.ts";
 import { useTurnstile } from "./turnstile.ts";
 
 export const CORE = "https://github.com/OpenClapper-dev/core";
-export type Variant = "card" | "split" | "poster";
-const VARIANTS: Record<string, Variant> = { "/1": "card", "/2": "split", "/3": "poster" };
-/** The layout from the path; the first one on /. */
-export const variantFromPath = (): Variant => VARIANTS[location.pathname.replace(/\.html$/, "")] ?? "card";
 
 /** The confirmation link lands on /?confirmed=yes|no#waitlist; the state is read once and the URL cleaned. */
 function useConfirmed(): "yes" | "no" | null {
@@ -27,7 +22,7 @@ function useConfirmed(): "yes" | "no" | null {
   return state;
 }
 
-/** Language and theme, the two buttons every layout carries. */
+/** Language and theme, the two buttons on both pages. */
 export function Controls() {
   const [theme, setTheme] = useTheme();
   const [t, lang, setLang] = useT();
@@ -82,100 +77,36 @@ function Notify({ confirmed }: { confirmed: "yes" | "no" | null }) {
   );
 }
 
-const Logo = ({ size }: { size: number }) => <img class="logo" src="/icons/icon-512.png" alt="" width={size} height={size} />;
-
-function Foot() {
-  const [t] = useT();
-  return (
-    <footer class="foot">
-      <span>{t.license}</span>
-      <a href={CORE} rel="noopener">GitHub</a>
-      <a href="/privacy">{t.privacy}</a>
-      <span class="num">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
-    </footer>
-  );
-}
-
-export function Teaser({ variant }: { variant: Variant }) {
+export function Teaser() {
   const [t] = useT();
   const confirmed = useConfirmed();
-  const code = (
-    <div class="code">
-      <h2>{t.codeH}</h2>
-      <p>{t.code}</p>
-      <LinkButton href={CORE} kind="secondary" size="sm" icon="github" rel="noopener">{t.codeLink}</LinkButton>
-    </div>
-  );
-
-  if (variant === "card") {
-    return (
-      <div class="t t--card">
-        <Controls />
-        <main class="card">
-          <Logo size={96} />
-          <h1>{t.brand}</h1>
-          <p class="tagline">{t.tagline}</p>
-          <p class="goal">{t.goal}</p>
-          <section class="card__state"><h2>{t.stateH}</h2><p>{t.state}</p></section>
-          <section class="card__notify"><h2>{t.notifyH}</h2><p>{t.notifyP}</p><Notify confirmed={confirmed} /></section>
-          {code}
-        </main>
-        <Foot />
-      </div>
-    );
-  }
-
-  if (variant === "split") {
-    return (
-      <div class="t t--split">
-        <Controls />
-        <main class="split">
-          <section class="split__intro">
-            <Logo size={128} />
-            <h1>{t.brand}</h1>
-            <p class="tagline">{t.tagline}</p>
-            <p class="goal">{t.goal}</p>
-            {code}
-          </section>
-          <section class="split__side">
-            <div class="panel">
-              <h2>{t.stateH}</h2>
-              <p>{t.state}</p>
-            </div>
-            <div class="panel panel--notify">
-              <h2>{t.notifyH}</h2>
-              <p>{t.notifyP}</p>
-              <Notify confirmed={confirmed} />
-            </div>
-          </section>
-        </main>
-        <Foot />
-      </div>
-    );
-  }
-
   return (
-    <div class="t t--poster">
-      <header class="poster">
-        <Controls />
-        <Logo size={160} />
+    <div class="t">
+      <Controls />
+      <main class="card">
+        <img class="logo" src="/icons/icon-512.png" alt="" width="96" height="96" />
         <h1>{t.brand}</h1>
         <p class="tagline">{t.tagline}</p>
-      </header>
-      <main class="poster__body">
-        <section class="poster__col">
-          <h2>{t.stateH}</h2>
-          <p class="goal">{t.goal}</p>
-          <p>{t.state}</p>
-          {code}
+        <section class="card__sec">
+          <h2>{t.goalH}</h2>
+          {t.goal.map((s) => <p key={s}>{s}</p>)}
         </section>
-        <section class="poster__col poster__col--notify">
+        <section class="card__sec">
+          <h2>{t.stateH}</h2>
+          <p>{t.state1} <a href={CORE} rel="noopener">GitHub</a>{t.state2}</p>
+        </section>
+        <section class="card__sec">
           <h2>{t.notifyH}</h2>
           <p>{t.notifyP}</p>
           <Notify confirmed={confirmed} />
         </section>
       </main>
-      <Foot />
+      <footer class="foot">
+        <span>{t.license}</span>
+        <a href={CORE} rel="noopener">GitHub</a>
+        <a href="/privacy">{t.privacy}</a>
+        <span class="num">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
+      </footer>
     </div>
   );
 }

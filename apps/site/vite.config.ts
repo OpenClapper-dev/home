@@ -23,8 +23,7 @@ export default defineConfig({
     outDir: "../dist",
     emptyOutDir: true,
     sourcemap: false,
-    // 1, 2, 3: the short page's three layouts (issue #8), until one is picked.
-    rollupOptions: { input: { index: here("ui/index.html"), privacy: here("ui/privacy.html"), admin: here("ui/admin/index.html"), v1: here("ui/1.html"), v2: here("ui/2.html"), v3: here("ui/3.html") } },
+    rollupOptions: { input: { index: here("ui/index.html"), privacy: here("ui/privacy.html"), admin: here("ui/admin/index.html") } },
   },
   // Local dev: the Worker (`pnpm -C apps/site dev:worker`, ADMIN_DEV_BYPASS on) on :8790.
   server: { port: 5180, strictPort: true, proxy: { "/api": "http://localhost:8790", "/admin/api": "http://localhost:8790" } },
