@@ -12,12 +12,10 @@
 .card__sec p { color: var(--text-dim); font-size: var(--text-body); }
 .card__sec .notify { margin-top: var(--space-2); }
 
-/* The three goals: a numbered accent mark, a bold lead, one sentence. */
-.goals { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
-.goal { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-3); align-items: start; }
-.goal__n { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: var(--weight-bold) var(--text-small)/1 var(--font-mono); }
-.goal__text { display: flex; flex-direction: column; gap: 2px; padding-top: 3px; }
-.goal__text h3 { font: var(--weight-bold) var(--text-body-lg)/var(--lh-snug) var(--font-sans); }
+/* The three goals as statements: a heavy lead with an accent bar on the left, one sentence under it. */
+.goals { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.goal { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1) 0 var(--space-1) var(--space-4); border-left: var(--bw-selected) solid var(--accent); }
+.goal h3 { font: var(--weight-heavy) var(--text-heading)/var(--lh-tight) var(--font-sans); letter-spacing: -0.01em; }
 
 /* The one form: email and button in a row, the bot check below. */
 .notify { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -48,16 +46,3 @@
   .pp { padding: var(--space-4) var(--space-4) var(--space-10); }
 }
 
-/* Goal presentations to pick from (?goal=2, ?goal=3); the list above is ?goal=1. */
-.goals--tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
-.goals--tiles .goal { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--surface-sunken); border-radius: var(--radius-md); }
-.goals--tiles .goal__n { width: auto; height: auto; border-radius: 0; background: none; color: var(--accent); font: var(--weight-bold) var(--text-caption)/1 var(--font-mono); letter-spacing: var(--tracking-caps); }
-.goals--tiles .goal__text { padding-top: 0; gap: var(--space-1); }
-.goals--tiles .goal__text h3 { font-size: var(--text-body-lg); }
-.goals--tiles .goal__text p { font-size: var(--text-small); }
-.goals--statements { gap: var(--space-3); }
-.goals--statements .goal { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1) 0 var(--space-1) var(--space-4); border-left: var(--bw-selected) solid var(--accent); }
-.goals--statements .goal__n { display: none; }
-.goals--statements .goal__text { padding-top: 0; }
-.goals--statements .goal__text h3 { font: var(--weight-heavy) var(--text-heading)/var(--lh-tight) var(--font-sans); letter-spacing: -0.01em; }
-@media (max-width: 760px) { .goals--tiles { grid-template-columns: 1fr; } }
