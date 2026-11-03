@@ -77,9 +77,13 @@ function Notify({ confirmed }: { confirmed: "yes" | "no" | null }) {
   );
 }
 
+/** Three presentations of the goal to pick from (issue #8), ?goal=1|2|3 until one is chosen: list, tiles, statements. */
+const goalStyle = (): "list" | "tiles" | "statements" => ({ "2": "tiles", "3": "statements" } as Record<string, "tiles" | "statements">)[new URLSearchParams(location.search).get("goal") ?? ""] ?? "list";
+
 export function Teaser() {
   const [t] = useT();
   const confirmed = useConfirmed();
+  const style = goalStyle();
   return (
     <div class="t">
       <Controls />
@@ -89,10 +93,10 @@ export function Teaser() {
         <p class="tagline">{t.tagline}</p>
         <section class="card__sec">
           <h2>{t.goalH}</h2>
-          <ol class="goals">
+          <ol class={`goals goals--${style}`}>
             {t.goal.map((g, i) => (
               <li class="goal" key={g.h}>
-                <span class="goal__n num" aria-hidden="true">{i + 1}</span>
+                <span class="goal__n num" aria-hidden="true">{style === "tiles" ? String(i + 1).padStart(2, "0") : i + 1}</span>
                 <div class="goal__text"><h3>{g.h}</h3><p>{g.p}</p></div>
               </li>
             ))}
