@@ -185,3 +185,17 @@ export function parseRequest(v: unknown): RequestSubmission {
   if (entries.some((e) => e.prototype) && !email) throw new SubmissionError("email", "leave an email, since you asked for questions");
   return { entries, email, ...person(v) };
 }
+
+/**
+ * The short page's one form (until the contribution phase): an email, nothing else. Stored on the
+ * waiting list as an updates-only row with an empty about-you block, so the double opt-in and the
+ * admin view are the same.
+ */
+export function parseNotify(v: unknown): { email: string } {
+  if (!isRecord(v)) throw new SubmissionError("body", "expected an object");
+  if (typeof v.email !== "string") throw new SubmissionError("email", "email is required");
+  const email = v.email.trim();
+  if (!email) throw new SubmissionError("email", "email is required");
+  if (email.length > LIMITS.email || !EMAIL.test(email)) throw new SubmissionError("email", "this does not look like an email address");
+  return { email };
+}

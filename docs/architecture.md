@@ -9,7 +9,7 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 | `/api/waitlist/confirm/:token` | The link in the confirmation mail | whoever has the mail |
 | `/admin/`, `/admin/api/*` | The owner's view and its API | only through the Cloudflare Access application on `/admin` |
 
-**Storage**: D1 (`openclapper-home`), three tables (`apps/site/migrations`): `waitlist`, `requests`, `request_entries`.
+**Storage**: D1 (`openclapper-home`), three tables (`apps/site/migrations`): `waitlist`, `requests`, `request_entries`. Until the contribution phase only `waitlist` fills, with email-only rows from the short page.
 
 **Mail**: Cloudflare Email Service through the `send_email` binding; the only mail is the waiting list's confirmation link. The sender domain is onboarded on the account once (docs/deploying.md).
 

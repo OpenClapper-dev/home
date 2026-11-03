@@ -13,7 +13,7 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 /** What the person picked, in words: "the tester waiting list", "the Call Sheet", or both. */
 export function pickedWords(pick: { tester: boolean; updates: boolean }): string {
   if (pick.tester && pick.updates) return "the tester waiting list and the Call Sheet";
-  return pick.updates ? "the Call Sheet" : "the tester waiting list";
+  return pick.updates ? "the OpenClapper updates: one mail when the project moves a step" : "the tester waiting list";
 }
 
 export async function sendConfirmation(mailer: Mailer, env: { MAIL_FROM: string; SITE_URL: string }, to: string, token: string, pick: { tester: boolean; updates: boolean }): Promise<void> {
@@ -37,6 +37,6 @@ export async function sendConfirmation(mailer: Mailer, env: { MAIL_FROM: string;
 <p style="color:#46464C;font-size:14px">The link works for 7 days. If you did not sign up, ignore this mail: nothing is kept without a confirmation.</p>
 <p style="color:#46464C;font-size:14px">openclapper.org</p>
 </body></html>`;
-  await mailer.send({ to, from: env.MAIL_FROM, subject: `Confirm your email for ${what === "the Call Sheet" ? "the OpenClapper Call Sheet" : "the OpenClapper waiting list"}`, text, html });
+  await mailer.send({ to, from: env.MAIL_FROM, subject: `Confirm your email for ${pick.updates && !pick.tester ? "OpenClapper updates" : "the OpenClapper waiting list"}`, text, html });
 }
 

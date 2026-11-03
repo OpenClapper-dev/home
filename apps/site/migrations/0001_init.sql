@@ -3,7 +3,8 @@
 -- packages/vocab. No name is asked anywhere.
 
 -- The sign-up: the tester waiting list (picked at the plan's step five), the Call Sheet (a mail when
--- the plan moves a step), or both. A row is created unconfirmed with a one-time token; the confirmation
+-- the plan moves a step), or both; until the contribution phase, the short page's email-only sign-up
+-- (updates only, the about-you block empty). A row is created unconfirmed with a one-time token; the confirmation
 -- link sets confirmed_at and clears the token. The email is unique, case-insensitively.
 CREATE TABLE waitlist (
   id TEXT PRIMARY KEY,
@@ -14,7 +15,7 @@ CREATE TABLE waitlist (
   systems TEXT NOT NULL DEFAULT '[]',      -- film systems worked in (german | us | other)
   positions TEXT NOT NULL DEFAULT '[]',    -- position ids
   other_position TEXT,                     -- what "other" is, when picked
-  years TEXT NOT NULL,                     -- years in the industry, a band (lt1 | 1-3 | 3-6 | 6-9 | 9-12 | 12+)
+  years TEXT,                              -- years in the industry, a band (lt1 | 1-3 | 3-6 | 6-9 | 9-12 | 12+); NULL for an email-only sign-up
   languages TEXT NOT NULL DEFAULT '[]',    -- languages to test in (german | english | other)
   other_language TEXT,                     -- which language "other" is, when picked
   created_at TEXT NOT NULL,

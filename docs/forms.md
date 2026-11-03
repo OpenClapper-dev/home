@@ -48,6 +48,15 @@ every change, restored on the next visit with a "Start over" link, cleared when 
 Sent submissions are not kept in the browser (the owner's choice). Storage being unavailable just
 means no draft.
 
+## The short page's form (until the alpha)
+
+Until the alpha starts, openclapper.org shows a short page
+(`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
+to get one mail when the alpha starts.
+`POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
+row with an empty about-you block, and runs the same double opt-in as the sign-up. The two full forms
+above stay in the tree, unused, for PR #7.
+
 ## Turnstile
 
 `apps/site/ui/src/turnstile.ts` renders one widget per form (explicit mode, `action` = `waitlist` or

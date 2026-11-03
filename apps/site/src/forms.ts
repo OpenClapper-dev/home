@@ -5,7 +5,7 @@
  * confirmed sends the mail again; a confirmed address answers the same as a new one, so the form
  * never tells whether an address is on the list.
  */
-import { parseRequest, parseWaitlist, SubmissionError } from "@openclapper/home-vocab";
+import { parseNotify, parseRequest, parseWaitlist, SubmissionError } from "@openclapper/home-vocab";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import { sendConfirmation } from "./mail.ts";
 import { verifyTurnstile, TurnstileError } from "./turnstile.ts";
@@ -27,7 +27,7 @@ const fieldError = (err: unknown) => {
   throw err;
 };
 
-async function guard(ctx: Ctx, body: Record<string, unknown>, action: "waitlist" | "request") {
+async function guard(ctx: Ctx, body: Record<string, unknown>, action: "waitlist" | "request" | "notify") {
   try {
     await verifyTurnstile(body.turnstile, action, ctx.env, ctx.request.headers.get("cf-connecting-ip"), ctx.local);
   } catch (err) {
@@ -65,6 +65,35 @@ export function registerForms(router: Router<Ctx>) {
       await sendConfirmation(env.EMAIL, env, w.email, t, w);
     } catch (err) {
       // The row stays (unconfirmed, resendable); the person is told to try again.
+      console.error("confirmation mail failed", err);
+      throw new HttpError(502, "the confirmation mail could not be sent; try again in a few minutes");
+    }
+    return json({ ok: true });
+  });
+
+  /**
+   * The short page's form: an email to be told when the contribution phase starts. The same double opt-in
+   * as the sign-up, on the same table, as an updates-only row with an empty about-you block.
+   */
+  router.on("POST", "/api/notify", async (ctx) => {
+    const { env, request } = ctx;
+    const body = await readJson<Record<string, unknown>>(request);
+    let n;
+    try { n = parseNotify(body); } catch (err) { return fieldError(err); }
+    await guard(ctx, body, "notify");
+    const now = new Date();
+    const existing = await env.DB.prepare("SELECT id, confirmed_at, token_sent_at FROM waitlist WHERE email = ?1").bind(n.email).first<{ id: string; confirmed_at: string | null; token_sent_at: string | null }>();
+    if (existing?.confirmed_at) return json({ ok: true });
+    if (existing && existing.token_sent_at && now.getTime() - Date.parse(existing.token_sent_at) < RESEND_AFTER_MS) return json({ ok: true });
+    const t = token();
+    if (existing) {
+      await env.DB.prepare("UPDATE waitlist SET updates = 1, token = ?2, token_sent_at = ?3 WHERE id = ?1").bind(existing.id, t, now.toISOString()).run();
+    } else {
+      await env.DB.prepare("INSERT INTO waitlist (id, email, tester, updates, created_at, token, token_sent_at) VALUES (?1, ?2, 0, 1, ?3, ?4, ?3)").bind(crypto.randomUUID(), n.email, now.toISOString(), t).run();
+    }
+    try {
+      await sendConfirmation(env.EMAIL, env, n.email, t, { tester: false, updates: true });
+    } catch (err) {
       console.error("confirmation mail failed", err);
       throw new HttpError(502, "the confirmation mail could not be sent; try again in a few minutes");
     }
