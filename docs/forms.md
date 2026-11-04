@@ -20,7 +20,7 @@ the Call Sheet: a mail whenever the plan moves a step; at least one); for tester
 could test on (`web`, `android`, `ios`; at least one); about you. All required.
 
 Double opt-in: the Worker stores the row unconfirmed with a 48-hex token and sends the confirmation
-link (`/api/waitlist/confirm/<token>`) through Cloudflare Email Service. The link confirms once, clears
+link (`/api/waitlist/confirm/<token>`) through Resend. The link confirms once, clears
 the token, and lands on `/?confirmed=yes#waitlist` (a banner on the page); an unknown, used or older
 than 7-day link lands on `/?confirmed=no#waitlist`.
 
@@ -54,8 +54,8 @@ Until the alpha starts, openclapper.org shows a short page
 (`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
 to get one mail when the alpha starts.
 `POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
-row with an empty about-you block, and runs the same double opt-in as the sign-up. The two full forms
-above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
+row with an empty about-you block, and runs the same double opt-in as the sign-up, through Resend
+(issue #14). The two full forms above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
 confirmed, remove, and the CSV of the confirmed addresses (issue #10); it grows with the forms.
 
 ## Turnstile

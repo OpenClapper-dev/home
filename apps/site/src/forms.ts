@@ -62,7 +62,7 @@ export function registerForms(router: Router<Ctx>) {
         .bind(crypto.randomUUID(), w.email, w.tester ? 1 : 0, w.updates ? 1 : 0, JSON.stringify(w.platforms), ...about, now.toISOString(), t).run();
     }
     try {
-      await sendConfirmation(env.EMAIL, env, w.email, t, w);
+      await sendConfirmation(ctx.mail, env, w.email, t, w);
     } catch (err) {
       // The row stays (unconfirmed, resendable); the person is told to try again.
       console.error("confirmation mail failed", err);
@@ -92,7 +92,7 @@ export function registerForms(router: Router<Ctx>) {
       await env.DB.prepare("INSERT INTO waitlist (id, email, tester, updates, created_at, token, token_sent_at) VALUES (?1, ?2, 0, 1, ?3, ?4, ?3)").bind(crypto.randomUUID(), n.email, now.toISOString(), t).run();
     }
     try {
-      await sendConfirmation(env.EMAIL, env, n.email, t, { tester: false, updates: true });
+      await sendConfirmation(ctx.mail, env, n.email, t, { tester: false, updates: true });
     } catch (err) {
       console.error("confirmation mail failed", err);
       throw new HttpError(502, "the confirmation mail could not be sent; try again in a few minutes");

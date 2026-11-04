@@ -13,11 +13,12 @@
 //   WORKER_NAME             default openclapper-home
 //   SITE_DOMAIN             the custom domain, e.g. openclapper.org (a zone in the same account); empty: workers.dev only
 //   SITE_URL                default https://<SITE_DOMAIN>: where the confirmation link and Turnstile's hostname check point
-//   MAIL_FROM               default "OpenClapper <noreply@<SITE_DOMAIN>>"; its domain must be onboarded to Email Service
+//   MAIL_FROM               default "OpenClapper <noreply@<SITE_DOMAIN>>"; its domain must be verified at Resend
 //   ACCESS_TEAM_DOMAIN      your Zero Trust team domain (the admin view needs it)
 //   ACCESS_AUD              the admin Access application's AUD; without it /admin refuses every request
 //   TURNSTILE_SITEKEY       read by vite.config.ts at build time, not here
 //   TURNSTILE_SECRET        a Worker secret, set by the workflow after the deploy
+//   RESEND_API_KEY          a Worker secret, set by the workflow after the deploy (the confirmation mail)
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

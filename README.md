@@ -6,7 +6,7 @@ experimental code lives in [OpenClapper-dev/core](https://github.com/OpenClapper
 is the community side and will grow the forum, job board and whatever else is not the app.
 
 One Cloudflare Worker serves the static page, the forms' API and the owner's admin view (behind
-Cloudflare Access). Submissions go to D1; the sign-up's confirmation mail goes through Cloudflare Email Service. [docs/](docs/README.md) has the details.
+Cloudflare Access). Submissions go to D1; the sign-up's confirmation mail goes through Resend. [docs/](docs/README.md) has the details.
 
 ```sh
 make init    # once: local dev files, Worker types, local D1 schema

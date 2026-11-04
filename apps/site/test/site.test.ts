@@ -2,17 +2,19 @@
  * The site's Worker: the two forms (Turnstile first, then validation, then storage), the double
  * opt-in, and the admin API behind Access. The Worker's fetch is called directly so each test can set
  * the variables; Turnstile's siteverify and the Access JWKS endpoint are answered by a stubbed fetch,
- * and the mail binding by a fake that records what it was asked to send.
+ * and the mailer by a fake (Env.MAILER) that records what it was asked to send; Resend's API is
+ * tested once against a stubbed fetch.
  */
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import worker, { router, type Env } from "../src/index.ts";
 import { TOKEN_TTL_MS } from "../src/forms.ts";
+import { mailerFor, resendMailer, type Mailer } from "../src/mail.ts";
 
 const TEAM = "team.example.test", AUD = "home-aud", SITE = "https://openclapper.example";
 const sent: { to: string; subject: string; text: string }[] = [];
-const mailer: Env["EMAIL"] = { async send(m) { sent.push({ to: m.to, subject: m.subject, text: m.text }); return { messageId: "m" }; } };
-const base: Env = { ...env, EMAIL: mailer, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, SITE_URL: SITE, MAIL_FROM: "OpenClapper <noreply@openclapper.example>", TURNSTILE_SECRET: "secret", ADMIN_DEV_BYPASS: undefined };
+const mailer: Mailer = { async send(m) { sent.push({ to: m.to, subject: m.subject, text: m.text }); return { messageId: "m" }; } };
+const base: Env = { ...env, MAILER: mailer, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, SITE_URL: SITE, MAIL_FROM: "OpenClapper <noreply@openclapper.example>", TURNSTILE_SECRET: "secret", ADMIN_DEV_BYPASS: undefined };
 
 /** What the stubbed siteverify answers next; reset per test to a pass. */
 let siteverify: Record<string, unknown> = {};
@@ -144,8 +146,8 @@ describe("waiting list", () => {
   });
   test("the Call Sheet alone needs no platform; the mail and the row say what was picked", async () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist({ platforms: [], tester: false, updates: true }) }), 200);
-    expect(sent[0].subject).toContain("OpenClapper updates");
-    expect(sent[0].text).toContain("to join the OpenClapper updates: one mail when the project moves a step:");
+    expect(sent[0].subject).toContain("alpha notification");
+    expect(sent[0].text).toContain("to join the OpenClapper alpha notification: one mail when the alpha starts:");
     const row = await env.DB.prepare("SELECT tester, updates FROM waitlist WHERE email = 'me@example.test'").first<{ tester: number; updates: number }>();
     expect([row!.tester, row!.updates]).toEqual([0, 1]);
     expect((await json(call(base, "POST", "/api/waitlist", { body: waitlist({ email: "t@example.test", platforms: [] }) }), 400)).field).toBe("platforms");
@@ -153,7 +155,7 @@ describe("waiting list", () => {
     expect(sent[1].text).toContain("to join the tester waiting list and the Call Sheet:");
   });
   test("a failed mail keeps the row and answers 502", async () => {
-    const broken: Env = { ...base, EMAIL: { async send() { throw new Error("quota"); } } };
+    const broken: Env = { ...base, MAILER: { async send() { throw new Error("quota"); } } };
     await json(call(broken, "POST", "/api/waitlist", { body: waitlist() }), 502);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM waitlist").first<{ n: number }>())!.n).toBe(1);
   });
@@ -166,7 +168,7 @@ describe("notify (the short page)", () => {
     const row = await env.DB.prepare("SELECT tester, updates, years, systems, confirmed_at FROM waitlist WHERE email = 'soon@example.test'").first<{ tester: number; updates: number; years: string | null; systems: string; confirmed_at: string | null }>();
     expect([row!.tester, row!.updates, row!.years, row!.systems, row!.confirmed_at]).toEqual([0, 1, null, "[]", null]);
     expect(sent).toHaveLength(1);
-    expect(sent[0].subject).toContain("OpenClapper updates");
+    expect(sent[0].subject).toContain("alpha notification");
     const link = sent[0].text.match(/https:\S+/)![0];
     expect((await call(base, "GET", new URL(link).pathname)).headers.get("location")).toBe(`${SITE}/?confirmed=yes#waitlist`);
     await json(call(base, "POST", "/api/notify", { body: { email: "soon@example.test", turnstile: "tok" } }), 200);
@@ -264,5 +266,25 @@ describe("routes", () => {
       "GET /admin/api/requests", "PATCH /admin/api/requests/:id", "DELETE /admin/api/requests/:id",
     ]);
     for (const r of router.list()) expect(tested.has(`${r.method} ${r.pattern}`), `${r.method} ${r.pattern}`).toBe(true);
+  });
+});
+
+describe("resend", () => {
+  const msg = { to: "a@example.test", from: "OpenClapper <noreply@openclapper.example>", subject: "s", text: "t", html: "<p>t</p>" };
+  test("one POST with the key as bearer, the message as Resend wants it; an error carries Resend's message", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const ok = resendMailer("re_key", async (url, init) => { calls.push({ url: String(url), init: init! }); return Response.json({ id: "m1" }); });
+    expect(await ok.send(msg)).toEqual({ id: "m1" });
+    expect(calls[0].url).toBe("https://api.resend.com/emails");
+    expect(new Headers(calls[0].init.headers).get("authorization")).toBe("Bearer re_key");
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ from: msg.from, to: [msg.to], subject: "s", text: "t", html: "<p>t</p>" });
+    const bad = resendMailer("re_key", async () => Response.json({ statusCode: 403, message: "domain is not verified" }, { status: 403 }));
+    await expect(bad.send(msg)).rejects.toThrow("resend 403: domain is not verified");
+  });
+  test("the mailer for a request: the injected one, Resend with a key, a log locally, else a failing send", async () => {
+    expect(mailerFor({ MAILER: mailer }, false)).toBe(mailer);
+    expect(mailerFor({ RESEND_API_KEY: "re_key" }, false)).not.toBe(mailer);
+    await expect(mailerFor({}, true).send(msg)).resolves.toEqual({ id: "local" });
+    await expect(mailerFor({}, false).send(msg)).rejects.toThrow("RESEND_API_KEY");
   });
 });

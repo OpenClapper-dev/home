@@ -32,7 +32,7 @@ const en = {
   pp: {
     title: "Privacy", home: "Home",
     lede: "This page has no analytics, no advertising and no cookies. It stores only the email address you leave in its one form.",
-    hostingH: "Hosting", hosting: "openclapper.org runs on Cloudflare (Cloudflare, Inc.), which serves the page, stores the addresses in a database on its network and sends the one confirmation mail. Like every web server, Cloudflare processes your IP address and request metadata to deliver the page and to keep it reachable, and keeps these in its logs for a short time.",
+    hostingH: "Hosting", hosting: "openclapper.org runs on Cloudflare (Cloudflare, Inc.), which serves the page and stores the addresses in a database on its network. The one confirmation mail is sent through Resend (Resend, Inc.), which processes your address and the mail to deliver it. Like every web server, Cloudflare processes your IP address and request metadata to deliver the page and to keep it reachable, and keeps these in its logs for a short time.",
     botH: "The bot check", bot: "The form carries Cloudflare Turnstile, which tells humans and bots apart without a puzzle. It runs in your browser and sends Cloudflare a few signals about the browser and the request, including your IP address. Your address does not go into that check.",
     listH: "The notification list",
     list1: "Stored: your email address, nothing else. It is used to send you one confirmation mail right away and, later, one mail when the alpha starts. It is not shared, sold or used for anything else.",
@@ -40,7 +40,7 @@ const en = {
     storageH: "Your browser's storage", storage: "The theme and the language are kept in your browser's local storage. Neither leaves your browser.",
     rightsH: "Your rights, and how to reach me",
     rights1: "You can ask at any time what is stored about you, or have it deleted: mail", rights2: "Removal from the list is immediate.",
-    responsible: "Responsible for this site: the maintainer of OpenClapper. Last updated 2026-11-02.",
+    responsible: "Responsible for this site: the maintainer of OpenClapper. Last updated 2026-11-04.",
   },
 };
 export type Dict = typeof en;
@@ -69,7 +69,7 @@ const de: Dict = {
   pp: {
     title: "Datenschutz", home: "Startseite",
     lede: "Diese Seite hat keine Analytics, keine Werbung und keine Cookies. Sie speichert nur die E-Mail-Adresse, die du in ihrem einen Formular hinterlässt.",
-    hostingH: "Hosting", hosting: "openclapper.org läuft bei Cloudflare (Cloudflare, Inc.), das die Seite ausliefert, die Adressen in einer Datenbank in seinem Netz speichert und die eine Bestätigungsmail verschickt. Wie jeder Webserver verarbeitet Cloudflare deine IP-Adresse und Anfragedaten, um die Seite auszuliefern und erreichbar zu halten, und behält sie kurze Zeit in seinen Protokollen.",
+    hostingH: "Hosting", hosting: "openclapper.org läuft bei Cloudflare (Cloudflare, Inc.), das die Seite ausliefert und die Adressen in einer Datenbank in seinem Netz speichert. Die eine Bestätigungsmail wird über Resend (Resend, Inc.) verschickt, das deine Adresse und die Mail zur Zustellung verarbeitet. Wie jeder Webserver verarbeitet Cloudflare deine IP-Adresse und Anfragedaten, um die Seite auszuliefern und erreichbar zu halten, und behält sie kurze Zeit in seinen Protokollen.",
     botH: "Die Bot-Prüfung", bot: "Das Formular trägt Cloudflare Turnstile, das Menschen und Bots ohne Rätsel unterscheidet. Es läuft in deinem Browser und schickt Cloudflare ein paar Signale über Browser und Anfrage, darunter deine IP-Adresse. Deine Adresse fließt nicht in diese Prüfung ein.",
     listH: "Die Benachrichtigungsliste",
     list1: "Gespeichert: deine E-Mail-Adresse, sonst nichts. Sie wird benutzt, um dir sofort eine Bestätigungsmail zu schicken und später eine Mail, wenn die Alpha beginnt. Sie wird nicht weitergegeben, verkauft oder für anderes verwendet.",
@@ -77,7 +77,7 @@ const de: Dict = {
     storageH: "Der Speicher deines Browsers", storage: "Design und Sprache liegen im lokalen Speicher deines Browsers. Nichts davon verlässt deinen Browser.",
     rightsH: "Deine Rechte, und wie du mich erreichst",
     rights1: "Du kannst jederzeit erfragen, was über dich gespeichert ist, oder es löschen lassen: Mail an", rights2: "Die Streichung von der Liste erfolgt sofort.",
-    responsible: "Verantwortlich für diese Seite: der Maintainer von OpenClapper. Zuletzt aktualisiert am 02.11.2026.",
+    responsible: "Verantwortlich für diese Seite: der Maintainer von OpenClapper. Zuletzt aktualisiert am 04.11.2026.",
   },
 };
 

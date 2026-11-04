@@ -1,6 +1,6 @@
 /**
- * The one mail this site sends, through Cloudflare Email Service (the `send_email` binding; the domain
- * of MAIL_FROM must be onboarded on the account): the sign-up's confirmation link, which names what was
+ * The one mail this site sends, through Resend.s REST API (issue #14; the domain of MAIL_FROM must be
+ * verified at Resend): the sign-up.s confirmation link, which names what was
  * picked (the tester waiting list, the Call Sheet, or both). A request's email gets no mail: an
  * unverified address must not make the site send anything. Text and HTML both; no tracking, no images.
  */
@@ -13,7 +13,7 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 /** What the person picked, in words: "the tester waiting list", "the Call Sheet", or both. */
 export function pickedWords(pick: { tester: boolean; updates: boolean }): string {
   if (pick.tester && pick.updates) return "the tester waiting list and the Call Sheet";
-  return pick.updates ? "the OpenClapper updates: one mail when the project moves a step" : "the tester waiting list";
+  return pick.updates ? "the OpenClapper alpha notification: one mail when the alpha starts" : "the tester waiting list";
 }
 
 export async function sendConfirmation(mailer: Mailer, env: { MAIL_FROM: string; SITE_URL: string }, to: string, token: string, pick: { tester: boolean; updates: boolean }): Promise<void> {
@@ -37,6 +37,33 @@ export async function sendConfirmation(mailer: Mailer, env: { MAIL_FROM: string;
 <p style="color:#46464C;font-size:14px">The link works for 7 days. If you did not sign up, ignore this mail: nothing is kept without a confirmation.</p>
 <p style="color:#46464C;font-size:14px">openclapper.org</p>
 </body></html>`;
-  await mailer.send({ to, from: env.MAIL_FROM, subject: `Confirm your email for ${pick.updates && !pick.tester ? "OpenClapper updates" : "the OpenClapper waiting list"}`, text, html });
+  await mailer.send({ to, from: env.MAIL_FROM, subject: `Confirm your email for ${pick.updates && !pick.tester ? "the OpenClapper alpha notification" : "the OpenClapper waiting list"}`, text, html });
 }
 
+
+const RESEND = "https://api.resend.com/emails";
+
+/** Resend's send endpoint: one JSON POST with the API key as a bearer token; anything but 2xx is an error with Resend's message. */
+export function resendMailer(apiKey: string, fetchImpl: typeof fetch = fetch): Mailer {
+  return {
+    async send(m) {
+      const res = await fetchImpl(RESEND, { method: "POST", headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" }, body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, text: m.text, html: m.html }) });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(`resend ${res.status}: ${body?.message ?? "no message"}`);
+      }
+      return res.json();
+    },
+  };
+}
+
+/**
+ * The mailer for a request: tests inject one; a deployment has RESEND_API_KEY; local development without
+ * a key logs the mail (with the link) instead of sending; anything else fails the send, not the request.
+ */
+export function mailerFor(env: { MAILER?: Mailer; RESEND_API_KEY?: string }, local: boolean): Mailer {
+  if (env.MAILER) return env.MAILER;
+  if (env.RESEND_API_KEY) return resendMailer(env.RESEND_API_KEY);
+  if (local) return { async send(m) { console.log(`mail (not sent, no RESEND_API_KEY): to ${m.to}, "${m.subject}"\n${m.text}`); return { id: "local" }; } };
+  return { async send() { throw new Error("RESEND_API_KEY is not set"); } };
+}
