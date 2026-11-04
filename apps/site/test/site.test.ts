@@ -118,9 +118,9 @@ describe("waiting list", () => {
     expect(r1.headers.get("location")).toBe(`${SITE}/?confirmed=yes#waitlist`);
     const after = await env.DB.prepare("SELECT confirmed_at, token FROM waitlist WHERE email = 'me@example.test'").first<{ confirmed_at: string | null; token: string | null }>();
     expect(after!.confirmed_at).not.toBeNull();
-    expect(after!.token).toBeNull();
-    // The same link again: unknown now.
-    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/?confirmed=no#waitlist`);
+    expect(after!.token).not.toBeNull();
+    // The same link again: already confirmed, said so.
+    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/?confirmed=already#waitlist`);
   });
   test("a confirmed address answers like a new one and gets no second mail; an unconfirmed one gets the mail again after the resend window", async () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist() }), 200);

@@ -20,9 +20,12 @@ the Call Sheet: a mail whenever the plan moves a step; at least one); for tester
 could test on (`web`, `android`, `ios`; at least one); about you. All required.
 
 Double opt-in: the Worker stores the row unconfirmed with a 48-hex token and sends the confirmation
-link (`/api/waitlist/confirm/<token>`) through Resend. The link confirms once, clears
-the token, and lands on `/?confirmed=yes#waitlist` (a banner on the page); an unknown, used or older
-than 7-day link lands on `/?confirmed=no#waitlist`.
+link (`/api/waitlist/confirm/<token>`) through Resend. The link confirms once and lands on
+`/?confirmed=yes#waitlist` (a banner on the page). The token stays on the row: the same link opened again
+lands on `/?confirmed=already#waitlist` ("you are already on the list"; whoever has the link got the mail).
+An unknown or older than 7-day link lands on `/?confirmed=no#waitlist`. Signing up again with a confirmed
+address, or within 10 minutes of the last mail, stores and sends nothing; the page answers as for a new
+address either way, so the form never tells whether an address is on the list.
 
 The form never reveals whether an address is on the list: a confirmed address answers like a new one
 (no mail); an unconfirmed one gets the mail again, with a fresh token, at most once per 10 minutes.

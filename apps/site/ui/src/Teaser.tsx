@@ -12,11 +12,12 @@ import { useTurnstile } from "./turnstile.ts";
 
 export const CORE = "https://github.com/OpenClapper-dev/core";
 
-/** The confirmation link lands on /?confirmed=yes|no#waitlist; the state is read once and the URL cleaned. */
-function useConfirmed(): "yes" | "no" | null {
-  const [state] = useState<"yes" | "no" | null>(() => {
+type Confirmed = "yes" | "already" | "no" | null;
+/** The confirmation link lands on /?confirmed=yes|already|no#waitlist; the state is read once and the URL cleaned. */
+function useConfirmed(): Confirmed {
+  const [state] = useState<Confirmed>(() => {
     const v = new URLSearchParams(location.search).get("confirmed");
-    return v === "yes" || v === "no" ? v : null;
+    return v === "yes" || v === "already" || v === "no" ? v : null;
   });
   useEffect(() => { if (state) history.replaceState(null, "", `${location.pathname}${location.hash}`); }, []);
   return state;
@@ -35,7 +36,7 @@ export function Controls() {
 }
 
 /** The one form: an email, the bot check, the double opt-in. */
-function Notify({ confirmed }: { confirmed: "yes" | "no" | null }) {
+function Notify({ confirmed }: { confirmed: Confirmed }) {
   const [t] = useT();
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -63,6 +64,7 @@ function Notify({ confirmed }: { confirmed: "yes" | "no" | null }) {
   return (
     <form class="notify" id="waitlist" onSubmit={submit} noValidate>
       {confirmed === "yes" && <Banner kind="ok" title={t.confirmedTitle} role="status">{t.confirmed}</Banner>}
+      {confirmed === "already" && <Banner kind="ok" title={t.alreadyTitle} role="status">{t.already}</Banner>}
       {confirmed === "no" && <Banner kind="warn" title={t.expiredTitle} role="alert">{t.expired}</Banner>}
       <div class="notify__row">
         <Field label={t.email} required error={errors.email}>

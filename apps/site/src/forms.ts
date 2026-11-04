@@ -100,13 +100,19 @@ export function registerForms(router: Router<Ctx>) {
     return json({ ok: true });
   });
 
-  /** The link in the mail. Always ends on the page: confirmed, or expired/unknown (the page says to sign up again). */
+  /**
+   * The link in the mail. Always ends on the page: confirmed, already confirmed (the token stays on the row
+   * so a second open of the same link says so; whoever has the link got the mail), or expired/unknown
+   * (the page says to sign up again).
+   */
   router.on("GET", "/api/waitlist/confirm/:token", async ({ env }, { token: t }) => {
-    const back = (state: "yes" | "no") => Response.redirect(`${env.SITE_URL.replace(/\/$/, "")}/?confirmed=${state}#waitlist`, 303);
+    const back = (state: "yes" | "already" | "no") => Response.redirect(`${env.SITE_URL.replace(/\/$/, "")}/?confirmed=${state}#waitlist`, 303);
     if (!/^[0-9a-f]{48}$/.test(t)) return back("no");
-    const row = await env.DB.prepare("SELECT id, token_sent_at FROM waitlist WHERE token = ?1 AND confirmed_at IS NULL").bind(t).first<{ id: string; token_sent_at: string }>();
-    if (!row || Date.now() - Date.parse(row.token_sent_at) > TOKEN_TTL_MS) return back("no");
-    await env.DB.prepare("UPDATE waitlist SET confirmed_at = ?2, token = NULL WHERE id = ?1").bind(row.id, new Date().toISOString()).run();
+    const row = await env.DB.prepare("SELECT id, token_sent_at, confirmed_at FROM waitlist WHERE token = ?1").bind(t).first<{ id: string; token_sent_at: string; confirmed_at: string | null }>();
+    if (!row) return back("no");
+    if (row.confirmed_at) return back("already");
+    if (Date.now() - Date.parse(row.token_sent_at) > TOKEN_TTL_MS) return back("no");
+    await env.DB.prepare("UPDATE waitlist SET confirmed_at = ?2 WHERE id = ?1").bind(row.id, new Date().toISOString()).run();
     return back("yes");
   });
 

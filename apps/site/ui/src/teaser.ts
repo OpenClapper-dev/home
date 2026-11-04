@@ -27,7 +27,8 @@ const en = {
   botWait: "The bot check has not finished yet; give it a moment.", botFailed: "The bot check could not load", reload: "Reload the page and try again.",
   doneTitle: "One more step: confirm your email", done: (email: string) => `We sent a link to ${email}. Open it within 7 days and you are on the list. No mail? Check the spam folder, then try again in ten minutes.`,
   confirmedTitle: "You are on the list", confirmed: "Thanks for confirming. One mail when the alpha starts, nothing before.",
-  expiredTitle: "That link does not work any more", expired: "It was used already or is older than 7 days. Leave your email again and a fresh one comes right away.",
+  alreadyTitle: "You are already on the list", already: "This link was used before and your email is confirmed. Nothing more to do.",
+  expiredTitle: "That link does not work any more", expired: "It is older than 7 days or unknown. Leave your email again and a fresh one comes right away.",
   privacy: "Privacy", license: "© 2026 OpenClapper · Apache 2.0",
   pp: {
     title: "Privacy", home: "Home",
@@ -64,7 +65,8 @@ const de: Dict = {
   botWait: "Die Bot-Prüfung ist noch nicht fertig; einen Moment bitte.", botFailed: "Die Bot-Prüfung konnte nicht geladen werden", reload: "Lade die Seite neu und versuch es noch einmal.",
   doneTitle: "Noch ein Schritt: Bestätige deine E-Mail", done: (email: string) => `Wir haben einen Link an ${email} geschickt. Öffne ihn innerhalb von 7 Tagen, dann stehst du auf der Liste. Keine Mail? Schau in den Spam-Ordner und versuch es in zehn Minuten noch einmal.`,
   confirmedTitle: "Du stehst auf der Liste", confirmed: "Danke fürs Bestätigen. Eine Mail, wenn die Alpha beginnt, vorher nichts.",
-  expiredTitle: "Dieser Link funktioniert nicht mehr", expired: "Er wurde schon benutzt oder ist älter als 7 Tage. Hinterlass deine Adresse noch einmal, dann kommt sofort ein neuer.",
+  alreadyTitle: "Du stehst schon auf der Liste", already: "Dieser Link wurde schon benutzt, deine E-Mail ist bestätigt. Es gibt nichts mehr zu tun.",
+  expiredTitle: "Dieser Link funktioniert nicht mehr", expired: "Er ist älter als 7 Tage oder unbekannt. Hinterlass deine Adresse noch einmal, dann kommt sofort ein neuer.",
   privacy: "Datenschutz", license: "© 2026 OpenClapper · Apache 2.0",
   pp: {
     title: "Datenschutz", home: "Startseite",
