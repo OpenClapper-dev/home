@@ -48,14 +48,15 @@ every change, restored on the next visit with a "Start over" link, cleared when 
 Sent submissions are not kept in the browser (the owner's choice). Storage being unavailable just
 means no draft.
 
-## The short page (until the alpha)
+## The short page's form (until the alpha)
 
-Until the alpha starts, openclapper.org shows a short page (`apps/site/ui/src/Teaser.tsx`, strings in
-`teaser.ts`, English and German) **without a form** (issue #12): the confirmation mail of the double
-opt-in needs a sending provider (Workers Paid or Resend) that is not set up yet, and without it no
-address may be collected. The notify route and its form come back with the provider; `parseNotify` stays
-in vocab. The two full forms above stay in the tree, unused, for PR #7. The admin view shows the waiting
-list only: email, signed up, confirmed, remove, and the CSV of the confirmed addresses (issue #10).
+Until the alpha starts, openclapper.org shows a short page
+(`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
+to get one mail when the alpha starts.
+`POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
+row with an empty about-you block, and runs the same double opt-in as the sign-up. The two full forms
+above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
+confirmed, remove, and the CSV of the confirmed addresses (issue #10); it grows with the forms.
 
 ## Turnstile
 
