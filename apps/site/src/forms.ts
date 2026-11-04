@@ -5,7 +5,7 @@
  * confirmed sends the mail again; a confirmed address answers the same as a new one, so the form
  * never tells whether an address is on the list.
  */
-import { parseRequest, parseWaitlist, SubmissionError } from "@openclapper/home-vocab";
+import { parseNotify, parseRequest, parseWaitlist, SubmissionError } from "@openclapper/home-vocab";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import { sendConfirmation } from "./mail.ts";
 import { verifyTurnstile, TurnstileError } from "./turnstile.ts";
@@ -27,7 +27,7 @@ const fieldError = (err: unknown) => {
   throw err;
 };
 
-async function guard(ctx: Ctx, body: Record<string, unknown>, action: "waitlist" | "request") {
+async function guard(ctx: Ctx, body: Record<string, unknown>, action: "waitlist" | "request" | "notify") {
   try {
     await verifyTurnstile(body.turnstile, action, ctx.env, ctx.request.headers.get("cf-connecting-ip"), ctx.local);
   } catch (err) {
@@ -62,7 +62,7 @@ export function registerForms(router: Router<Ctx>) {
         .bind(crypto.randomUUID(), w.email, w.tester ? 1 : 0, w.updates ? 1 : 0, JSON.stringify(w.platforms), ...about, now.toISOString(), t).run();
     }
     try {
-      await sendConfirmation(env.EMAIL, env, w.email, t, w);
+      await sendConfirmation(ctx.mail, env, w.email, t, w);
     } catch (err) {
       // The row stays (unconfirmed, resendable); the person is told to try again.
       console.error("confirmation mail failed", err);
@@ -71,13 +71,48 @@ export function registerForms(router: Router<Ctx>) {
     return json({ ok: true });
   });
 
-  /** The link in the mail. Always ends on the page: confirmed, or expired/unknown (the page says to sign up again). */
+  /**
+   * The short page's form: an email to be told when the contribution phase starts. The same double opt-in
+   * as the sign-up, on the same table, as an updates-only row with an empty about-you block.
+   */
+  router.on("POST", "/api/notify", async (ctx) => {
+    const { env, request } = ctx;
+    const body = await readJson<Record<string, unknown>>(request);
+    let n;
+    try { n = parseNotify(body); } catch (err) { return fieldError(err); }
+    await guard(ctx, body, "notify");
+    const now = new Date();
+    const existing = await env.DB.prepare("SELECT id, confirmed_at, token_sent_at FROM waitlist WHERE email = ?1").bind(n.email).first<{ id: string; confirmed_at: string | null; token_sent_at: string | null }>();
+    if (existing?.confirmed_at) return json({ ok: true });
+    if (existing && existing.token_sent_at && now.getTime() - Date.parse(existing.token_sent_at) < RESEND_AFTER_MS) return json({ ok: true });
+    const t = token();
+    if (existing) {
+      await env.DB.prepare("UPDATE waitlist SET updates = 1, token = ?2, token_sent_at = ?3 WHERE id = ?1").bind(existing.id, t, now.toISOString()).run();
+    } else {
+      await env.DB.prepare("INSERT INTO waitlist (id, email, tester, updates, created_at, token, token_sent_at) VALUES (?1, ?2, 0, 1, ?3, ?4, ?3)").bind(crypto.randomUUID(), n.email, now.toISOString(), t).run();
+    }
+    try {
+      await sendConfirmation(ctx.mail, env, n.email, t, { tester: false, updates: true });
+    } catch (err) {
+      console.error("confirmation mail failed", err);
+      throw new HttpError(502, "the confirmation mail could not be sent; try again in a few minutes");
+    }
+    return json({ ok: true });
+  });
+
+  /**
+   * The link in the mail. Always ends on the page: confirmed, already confirmed (the token stays on the row
+   * so a second open of the same link says so; whoever has the link got the mail), or expired/unknown
+   * (the page says to sign up again).
+   */
   router.on("GET", "/api/waitlist/confirm/:token", async ({ env }, { token: t }) => {
-    const back = (state: "yes" | "no") => Response.redirect(`${env.SITE_URL.replace(/\/$/, "")}/?confirmed=${state}#waitlist`, 303);
+    const back = (state: "yes" | "already" | "no") => Response.redirect(`${env.SITE_URL.replace(/\/$/, "")}/?confirmed=${state}#waitlist`, 303);
     if (!/^[0-9a-f]{48}$/.test(t)) return back("no");
-    const row = await env.DB.prepare("SELECT id, token_sent_at FROM waitlist WHERE token = ?1 AND confirmed_at IS NULL").bind(t).first<{ id: string; token_sent_at: string }>();
-    if (!row || Date.now() - Date.parse(row.token_sent_at) > TOKEN_TTL_MS) return back("no");
-    await env.DB.prepare("UPDATE waitlist SET confirmed_at = ?2, token = NULL WHERE id = ?1").bind(row.id, new Date().toISOString()).run();
+    const row = await env.DB.prepare("SELECT id, token_sent_at, confirmed_at FROM waitlist WHERE token = ?1").bind(t).first<{ id: string; token_sent_at: string; confirmed_at: string | null }>();
+    if (!row) return back("no");
+    if (row.confirmed_at) return back("already");
+    if (Date.now() - Date.parse(row.token_sent_at) > TOKEN_TTL_MS) return back("no");
+    await env.DB.prepare("UPDATE waitlist SET confirmed_at = ?2 WHERE id = ?1").bind(row.id, new Date().toISOString()).run();
     return back("yes");
   });
 

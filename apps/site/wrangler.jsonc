@@ -25,9 +25,8 @@
     "SITE_URL": "http://localhost:5180",
     "MAIL_FROM": "OpenClapper <noreply@openclapper.org>"
   },
-  // Transactional mail (the waiting list's confirmation): Cloudflare Email Service. `wrangler dev`
-  // simulates it (the mail is logged, not sent); the sender domain must be onboarded on the account.
-  "send_email": [{ "name": "EMAIL" }],
+  // Transactional mail (the waiting list's confirmation) goes through Resend's API with the RESEND_API_KEY
+  // secret (docs/deploying.md). Locally without a key the Worker logs the mail instead of sending it.
   "d1_databases": [
     { "binding": "DB", "database_name": "openclapper-home", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ]

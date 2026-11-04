@@ -8,7 +8,8 @@ by `apps/site/test/site.test.ts`, which also fails when a route is added without
 | Route | Body | Answer |
 | --- | --- | --- |
 | `POST /api/waitlist` | `{ email, tester?: boolean (default true), updates?: boolean, platforms?: ("web" \| "android" \| "ios")[] (required when tester), systems: string[], positions: string[], other_position? (required with "other"), years: "lt1" \| "1-3" \| "3-6" \| "6-9" \| "9-12" \| "12+", languages: string[], other_language? (required with "other"), turnstile }` | `200 { ok: true }` always (see forms.md); `400` field error; `403` bot check failed; `502` mail failed |
-| `GET /api/waitlist/confirm/:token` | | `303` to `/?confirmed=yes#waitlist` or `/?confirmed=no#waitlist` |
+| `POST /api/notify` | `{ email, turnstile }` | `200 { ok: true }` always; `400`; `403`; `502` (the short page's form: an updates-only waiting-list row, same double opt-in) |
+| `GET /api/waitlist/confirm/:token` | | `303` to `/?confirmed=yes#waitlist`, `/?confirmed=already#waitlist` (a used link) or `/?confirmed=no#waitlist` |
 | `POST /api/requests` | `{ entries: [{ title?, text, prototype? }], email? (required when an entry has prototype; no mail is sent to it), systems, positions, other_position?, years, languages, other_language?, turnstile }` | `201 { ok: true, id }`; `400`; `403` |
 
 Bodies over 256 KB answer `413`; a content type other than `application/json` answers `415`.

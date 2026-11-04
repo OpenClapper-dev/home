@@ -6,9 +6,8 @@ make dev     # Worker on :8790, page on :5180 (Vite proxies /api and /admin/api 
 ```
 
 Locally there is no Access: `/admin/` is open (`admin@localhost`). The forms use Cloudflare's visible
-Turnstile test key, which always passes. The confirmation mail is not sent: `wrangler dev` simulates the
-`send_email` binding and logs the message (with a path to its text) in the Worker's output; copy the
-link from there to confirm.
+Turnstile test key, which always passes. The confirmation mail is not sent: without a `RESEND_API_KEY` in `.dev.vars` the Worker logs the
+message in its output; copy the link from there to confirm. With a key it really sends through Resend.
 
 ## Checks (run before every commit)
 

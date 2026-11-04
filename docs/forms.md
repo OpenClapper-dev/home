@@ -20,9 +20,12 @@ the Call Sheet: a mail whenever the plan moves a step; at least one); for tester
 could test on (`web`, `android`, `ios`; at least one); about you. All required.
 
 Double opt-in: the Worker stores the row unconfirmed with a 48-hex token and sends the confirmation
-link (`/api/waitlist/confirm/<token>`) through Cloudflare Email Service. The link confirms once, clears
-the token, and lands on `/?confirmed=yes#waitlist` (a banner on the page); an unknown, used or older
-than 7-day link lands on `/?confirmed=no#waitlist`.
+link (`/api/waitlist/confirm/<token>`) through Resend. The link confirms once and lands on
+`/?confirmed=yes#waitlist` (a banner on the page). The token stays on the row: the same link opened again
+lands on `/?confirmed=already#waitlist` ("you are already on the list"; whoever has the link got the mail).
+An unknown or older than 7-day link lands on `/?confirmed=no#waitlist`. Signing up again with a confirmed
+address, or within 10 minutes of the last mail, stores and sends nothing; the page answers as for a new
+address either way, so the form never tells whether an address is on the list.
 
 The form never reveals whether an address is on the list: a confirmed address answers like a new one
 (no mail); an unconfirmed one gets the mail again, with a fresh token, at most once per 10 minutes.
@@ -48,14 +51,15 @@ every change, restored on the next visit with a "Start over" link, cleared when 
 Sent submissions are not kept in the browser (the owner's choice). Storage being unavailable just
 means no draft.
 
-## The short page (until the alpha)
+## The short page's form (until the alpha)
 
-Until the alpha starts, openclapper.org shows a short page (`apps/site/ui/src/Teaser.tsx`, strings in
-`teaser.ts`, English and German) **without a form** (issue #12): the confirmation mail of the double
-opt-in needs a sending provider (Workers Paid or Resend) that is not set up yet, and without it no
-address may be collected. The notify route and its form come back with the provider; `parseNotify` stays
-in vocab. The two full forms above stay in the tree, unused, for PR #7. The admin view shows the waiting
-list only: email, signed up, confirmed, remove, and the CSV of the confirmed addresses (issue #10).
+Until the alpha starts, openclapper.org shows a short page
+(`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
+to get one mail when the alpha starts.
+`POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
+row with an empty about-you block, and runs the same double opt-in as the sign-up, through Resend
+(issue #14). The two full forms above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
+confirmed, remove, and the CSV of the confirmed addresses (issue #10); it grows with the forms.
 
 ## Turnstile
 

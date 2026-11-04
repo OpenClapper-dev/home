@@ -5,7 +5,7 @@
 -- The sign-up: the tester waiting list (picked at the plan's step five), the Call Sheet (a mail when
 -- the plan moves a step), or both; until the contribution phase, the short page's email-only sign-up
 -- (updates only, the about-you block empty). A row is created unconfirmed with a one-time token; the confirmation
--- link sets confirmed_at and clears the token. The email is unique, case-insensitively.
+-- link sets confirmed_at; the token stays, so a second open of the link says "already confirmed". The email is unique, case-insensitively.
 CREATE TABLE waitlist (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -20,7 +20,7 @@ CREATE TABLE waitlist (
   other_language TEXT,                     -- which language "other" is, when picked
   created_at TEXT NOT NULL,
   confirmed_at TEXT,
-  token TEXT UNIQUE,                       -- confirmation token; NULL once confirmed
+  token TEXT UNIQUE,                       -- confirmation token; kept after confirming (a used link says so)
   token_sent_at TEXT,                      -- when the last confirmation mail went out
   invited_at TEXT                          -- set by the owner once an invite went out
 );

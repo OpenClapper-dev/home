@@ -11,7 +11,7 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 
 **Storage**: D1 (`openclapper-home`), three tables (`apps/site/migrations`): `waitlist`, `requests`, `request_entries`. Until the contribution phase only `waitlist` fills, with email-only rows from the short page.
 
-**Mail**: Cloudflare Email Service through the `send_email` binding; the only mail is the waiting list's confirmation link. The sender domain is onboarded on the account once (docs/deploying.md).
+**Mail**: Resend's REST API (`mail.ts`, the `RESEND_API_KEY` secret); the only mail is the waiting list's confirmation link. The sender domain is verified at Resend once (docs/deploying.md). Locally without a key the Worker logs the mail.
 
 **Bot check**: Cloudflare Turnstile. The widget runs on both forms; the Worker verifies the token with siteverify (action and hostname checked) before it touches the database.
 

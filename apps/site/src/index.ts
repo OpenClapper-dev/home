@@ -7,12 +7,15 @@ import { AccessError, verifyAccessJwt } from "./access.ts";
 import { registerAdmin } from "./admin.ts";
 import { registerForms } from "./forms.ts";
 import { HttpError, json, Router } from "./http.ts";
-import type { Mailer } from "./mail.ts";
+import { mailerFor, type Mailer } from "./mail.ts";
 
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
-  EMAIL: Mailer;
+  /** Secret: Resend.s API key, the sender of the confirmation mail (docs/deploying.md). Without it every send fails. */
+  RESEND_API_KEY?: string;
+  /** Tests only: a mailer in place of Resend. */
+  MAILER?: Mailer;
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
   SITE_URL: string;
@@ -33,8 +36,10 @@ export interface Ctx {
   url: URL;
   /** The operator, from the Access JWT; "" outside /admin. */
   admin: string;
-  /** Local development (ADMIN_DEV_BYPASS, on localhost): no Access, and Turnstile's test key is accepted. */
+  /** Local development (ADMIN_DEV_BYPASS, on localhost): no Access, and Turnstile.s test key is accepted. */
   local: boolean;
+  /** Sends the confirmation mail (mail.ts). */
+  mail: Mailer;
 }
 
 export const router = new Router<Ctx>();
@@ -70,7 +75,7 @@ export default {
         // The admin page itself: a static asset, served only after the check above.
         if (!url.pathname.startsWith("/admin/api/")) return env.ASSETS.fetch(request);
       }
-      return await router.handle(request.method, url.pathname, { env, request, url, admin, local });
+      return await router.handle(request.method, url.pathname, { env, request, url, admin, local, mail: mailerFor(env, local) });
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status);
       console.error("unhandled", err);

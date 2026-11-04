@@ -27,6 +27,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
       D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
       D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
@@ -41,7 +42,7 @@ jobs:
       - name: Settings
         run: |
           echo "Environment: ${{ inputs.environment }}"
-          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TURNSTILE_SECRET TURNSTILE_SITEKEY; do
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TURNSTILE_SECRET TURNSTILE_SITEKEY RESEND_API_KEY; do
             [ -n "${!v}" ] || { echo "::error::Set $v in the environment (docs/deploying.md)"; exit 1; }
           done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +63,9 @@ jobs:
       - name: Turnstile secret
         working-directory: apps/site
         run: printf '%s' "$TURNSTILE_SECRET" | pnpm exec wrangler secret put TURNSTILE_SECRET --config wrangler.deploy.jsonc
+      - name: Resend API key
+        working-directory: apps/site
+        run: printf '%s' "$RESEND_API_KEY" | pnpm exec wrangler secret put RESEND_API_KEY --config wrangler.deploy.jsonc
       - name: Admin locked
         if: env.ACCESS_TEAM_DOMAIN == '' || env.ACCESS_AUD == ''
         run: echo "::notice::/admin refuses every request until ACCESS_TEAM_DOMAIN and ACCESS_AUD are set (docs/deploying.md)."
