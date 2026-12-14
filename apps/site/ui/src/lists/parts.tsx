@@ -5,12 +5,13 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { stillUrl, type StillInfo } from "./api.ts";
 
-export function Bar({ children }: { children?: ComponentChildren }) {
+/** `site`: the public pages name the site's two parts in the bar, with the one the page belongs to marked. */
+export function Bar({ children, site }: { children?: ComponentChildren; site?: "community" }) {
   const [theme, setTheme] = useTheme();
   return (
     <header class="l-top">
       <a class="top__brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
-      <nav class="l-top__nav">{children}<IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
+      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}<IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
     </header>
   );
 }

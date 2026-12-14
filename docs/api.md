@@ -9,7 +9,7 @@ by `apps/site/test/site.test.ts` and `lists.test.ts`; the former fails when a ro
 | --- | --- | --- |
 | `POST /api/waitlist` | `{ email, tester?: boolean (default true), updates?: boolean, platforms?: ("web" \| "android" \| "ios")[] (required when tester), systems: string[], positions: string[], other_position? (required with "other"), years: "lt1" \| "1-3" \| "3-6" \| "6-9" \| "9-12" \| "12+", languages: string[], other_language? (required with "other"), turnstile }` | `200 { ok: true }` always (see forms.md); `400` field error; `403` bot check failed; `502` mail failed |
 | `POST /api/notify` | `{ email, turnstile }` | `200 { ok: true }` always; `400`; `403`; `502` (the short page's form: an updates-only waiting-list row, same double opt-in) |
-| `GET /api/waitlist/confirm/:token` | | `303` to `/?confirmed=yes#waitlist`, `/?confirmed=already#waitlist` (a used link) or `/?confirmed=no#waitlist` |
+| `GET /api/waitlist/confirm/:token` | | `303` to `/app?confirmed=yes#waitlist`, `/app?confirmed=already#waitlist` (a used link) or `/app?confirmed=no#waitlist` |
 | `POST /api/requests` | `{ entries: [{ title?, text, prototype? }], email? (required when an entry has prototype; no mail is sent to it), systems, positions, other_position?, years, languages, other_language?, turnstile }` | `201 { ok: true, id }`; `400`; `403` |
 
 Bodies over 256 KB answer `413`; a content type other than `application/json` answers `415`.
@@ -22,6 +22,8 @@ Public, no session. A draft answers `404` to everyone but its author.
 | --- | --- |
 | `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, rating, tags, articles: [{ id, title, spoilers }] }], articles: [{ id, title, spoilers }] }`: per film the published articles related to this list and that film; `articles` are those related to the list but to none of its films |
 | `GET /api/articles/:id` | `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
+| `GET /api/community/lists` | `{ lists: [{ id, title, intro, cover, updated_at, author, films, posters (the first five poster paths) }] }`: published lists of authors who are not blocked, newest first, at most 60 |
+| `GET /api/community/articles` | `{ articles: [{ id, title, spoilers, published_at, author, films (titles) }] }`: the same for articles |
 | `GET /media/covers/:id` | a list's cover picture, cached like a still |
 | `GET /media/stills/:id/:part` | the image (`full` or `thumb`), `cache-control: public, max-age=31536000, immutable`; `304` on `If-None-Match` |
 | `GET /list/:id`, `GET /article/:id` | the page (HTML) with the title in `<title>` and `og:title`, a list's cover as `og:image`; `404` with the same page for an unknown id |

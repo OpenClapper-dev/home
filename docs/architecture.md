@@ -4,7 +4,9 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 
 | Path | What | Who |
 | --- | --- | --- |
-| `/`, `/privacy.html`, `/icons/…` | Static pages (Workers assets, built by Vite from `apps/site/ui`) | everyone |
+| `/` | The front page: two doors, to the application's page and into the community | everyone |
+| `/app`, `/privacy`, `/icons/…` | The application's page (the short page with the alpha notification) and the other static pages (Workers assets, built by Vite from `apps/site/ui`) | everyone |
+| `/community`, `/community/lists`, `/community/articles` | The community page: published lists and articles, newest first (one static page, reading `/api/community/*`) | everyone |
 | `/api/waitlist`, `/api/requests` | The two forms (POST, JSON, Turnstile token inside) | everyone, bots filtered |
 | `/api/waitlist/confirm/:token` | The link in the confirmation mail | whoever has the mail |
 | `/list/<id>`, `/article/<id>` | A published film list or article: one static page (`ui/read.html`), served by the Worker under both, the title written into it | everyone |
@@ -24,4 +26,4 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 
 **Shared code**: `packages/vocab` (positions, submission parsing) is imported by the page and the Worker. `packages/ui` is the design system, copied from core (docs/design.md).
 
-**The pages** are Preact, built with Vite, five entries: the page, the privacy page, the admin view, the public list and article page, the author's pages. The theme (Sun / Set) is set before first paint by an inline script, allowed by hash in the CSP (`apps/site/ui/public/_headers`; `scripts/csp-hash.mjs` keeps the two in step).
+**The pages** are Preact, built with Vite, seven entries: the front page, the application's page, the community page, the privacy page, the admin view, the public list and article page, the author's pages. The theme (Sun / Set) is set before first paint by an inline script, allowed by hash in the CSP (`apps/site/ui/public/_headers`; `scripts/csp-hash.mjs` keeps the two in step).

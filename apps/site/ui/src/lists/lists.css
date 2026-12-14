@@ -99,6 +99,35 @@ button.l-tag[aria-pressed="true"] { background: var(--accent); border-color: var
 dialog.f-modal:has(.l-large) { width: min(1200px, calc(100vw - 2 * var(--space-5))); }
 .l-large { display: block; max-width: 100%; height: auto; max-height: 76vh; margin: 0 auto; object-fit: contain; }
 
+/* The community page (community.tsx): the newest list large, then cards and rows. */
+.c-hub { width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-12); display: flex; flex-direction: column; gap: var(--space-8); }
+.c-hub > header h1 { display: flex; align-items: center; gap: var(--space-3); font: var(--weight-heavy) clamp(34px, 5vw, 52px)/1.05 var(--font-sans); letter-spacing: -0.02em; }
+.c-hub > header h1 img { border-radius: 22%; }
+.c-hub > header p { margin-top: var(--space-3); font-size: 18px; color: var(--text-dim); max-width: 640px; text-wrap: pretty; }
+.c-tabs { display: flex; gap: var(--space-5); margin-top: calc(-1 * var(--space-3)); border-bottom: var(--bw) solid var(--border-subtle); }
+.c-tabs a { padding: var(--space-2) 0; color: var(--text-dim); text-decoration: none; font-weight: var(--weight-semibold); border-bottom: var(--bw-selected) solid transparent; margin-bottom: -1px; }
+.c-tabs a:hover { color: var(--text); }
+.c-tabs a.is-here { color: var(--text); font-weight: var(--weight-bold); border-bottom-color: var(--text); }
+.c-kicker { font: var(--weight-bold) var(--text-micro)/1 var(--font-sans); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-dim); }
+.c-lead { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-6); align-items: center; color: var(--text); text-decoration: none; }
+.c-lead h2 { margin-top: var(--space-2); font: var(--weight-heavy) clamp(26px, 3.4vw, 38px)/1.08 var(--font-sans); letter-spacing: -0.015em; text-wrap: balance; overflow-wrap: anywhere; }
+.c-lead:hover h2, .c-card:hover h3, .c-art:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
+.c-lead p { margin-top: var(--space-3); font-size: 17px; text-wrap: pretty; }
+.c-lead p.l-by { font-size: var(--text-body); }
+.c-sec { display: flex; flex-direction: column; gap: var(--space-4); }
+.c-sec__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
+.c-sec__head h2 { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-sans); }
+.c-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6) var(--space-5); align-items: start; }
+.c-card { display: flex; flex-direction: column; gap: var(--space-2); color: var(--text); text-decoration: none; }
+.c-card h3 { font: var(--weight-bold) var(--text-title)/var(--lh-snug) var(--font-sans); text-wrap: balance; overflow-wrap: anywhere; }
+.c-card p, .c-art p { color: var(--text-dim); font-size: var(--text-body); }
+/* A list without a cover: its first posters in the cover's frame. */
+.c-posters { display: flex; gap: var(--space-1); width: 100%; aspect-ratio: 2.39 / 1; padding: var(--space-2); border-radius: var(--radius-md); background: var(--surface-sunken); border: var(--bw) solid var(--border-subtle); overflow: hidden; }
+.c-posters img { height: 100%; width: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--radius-xs); }
+.c-arts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-8); }
+.c-art { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4) 0; border-top: var(--bw) solid var(--border-subtle); color: var(--text); text-decoration: none; }
+.c-art h3 { font: var(--weight-bold) var(--text-title)/var(--lh-snug) var(--font-sans); overflow-wrap: anywhere; }
+
 /* The author's pages. */
 .l-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .l-actions--next { margin-top: var(--space-8); }
@@ -226,6 +255,8 @@ a.l-row__t1:hover { text-decoration: underline; }
 
 @media (max-width: 900px) {
   .l-preview { position: static; max-height: none; }
+  .c-lead, .c-cards, .c-arts { grid-template-columns: minmax(0, 1fr); }
+  .c-hub { padding-inline: var(--space-4); }
   .l-two, .l-relate, .l-edit { grid-template-columns: minmax(0, 1fr); }
   .l-film { grid-template-columns: 24px 84px minmax(0, 1fr); gap: var(--space-3); }
   .l-film .l-poster { width: 84px; font-size: 20px; }

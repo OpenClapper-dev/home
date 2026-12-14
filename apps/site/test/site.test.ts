@@ -115,12 +115,12 @@ describe("waiting list", () => {
     const path = new URL(link).pathname;
     const r1 = await call(base, "GET", path);
     expect(r1.status).toBe(303);
-    expect(r1.headers.get("location")).toBe(`${SITE}/?confirmed=yes#waitlist`);
+    expect(r1.headers.get("location")).toBe(`${SITE}/app?confirmed=yes#waitlist`);
     const after = await env.DB.prepare("SELECT confirmed_at, token FROM waitlist WHERE email = 'me@example.test'").first<{ confirmed_at: string | null; token: string | null }>();
     expect(after!.confirmed_at).not.toBeNull();
     expect(after!.token).not.toBeNull();
     // The same link again: already confirmed, said so.
-    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/?confirmed=already#waitlist`);
+    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/app?confirmed=already#waitlist`);
   });
   test("a confirmed address answers like a new one and gets no second mail; an unconfirmed one gets the mail again after the resend window", async () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist() }), 200);
@@ -141,8 +141,8 @@ describe("waiting list", () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist() }), 200);
     await env.DB.prepare("UPDATE waitlist SET token_sent_at = ?1").bind(new Date(Date.now() - TOKEN_TTL_MS - 1000).toISOString()).run();
     const path = new URL(sent[0].text.match(/https:\S+/)![0]).pathname;
-    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/?confirmed=no#waitlist`);
-    expect((await call(base, "GET", "/api/waitlist/confirm/not-a-token")).headers.get("location")).toBe(`${SITE}/?confirmed=no#waitlist`);
+    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/app?confirmed=no#waitlist`);
+    expect((await call(base, "GET", "/api/waitlist/confirm/not-a-token")).headers.get("location")).toBe(`${SITE}/app?confirmed=no#waitlist`);
   });
   test("the Call Sheet alone needs no platform; the mail and the row say what was picked", async () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist({ platforms: [], tester: false, updates: true }) }), 200);
@@ -170,7 +170,7 @@ describe("notify (the short page)", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].subject).toContain("alpha notification");
     const link = sent[0].text.match(/https:\S+/)![0];
-    expect((await call(base, "GET", new URL(link).pathname)).headers.get("location")).toBe(`${SITE}/?confirmed=yes#waitlist`);
+    expect((await call(base, "GET", new URL(link).pathname)).headers.get("location")).toBe(`${SITE}/app?confirmed=yes#waitlist`);
     await json(call(base, "POST", "/api/notify", { body: { email: "soon@example.test", turnstile: "tok" } }), 200);
     expect(sent).toHaveLength(1);
     expect((await json(call(base, "POST", "/api/notify", { body: { email: "nope", turnstile: "tok" } }), 400)).field).toBe("email");
@@ -271,7 +271,7 @@ describe("routes", () => {
       "GET /api/me/lists", "POST /api/me/lists", "GET /api/me/lists/:id", "PUT /api/me/lists/:id", "DELETE /api/me/lists/:id", "GET /api/lists/:id", "PUT /api/me/lists/:id/cover", "DELETE /api/me/lists/:id/cover", "GET /media/covers/:id",
       "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id",
       "GET /api/me/stills", "POST /api/me/stills", "PUT /api/me/stills/:id/:part", "PATCH /api/me/stills/:id", "DELETE /api/me/stills/:id", "GET /media/stills/:id/:part",
-      "GET /list/:id", "GET /article/:id",
+      "GET /list/:id", "GET /article/:id", "GET /api/community/lists", "GET /api/community/articles",
     ]);
     for (const r of router.list()) expect(tested.has(`${r.method} ${r.pattern}`), `${r.method} ${r.pattern}`).toBe(true);
   });

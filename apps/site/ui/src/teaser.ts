@@ -1,6 +1,6 @@
 /**
- * The short page until the alpha (issue #8): every string of it and of its privacy
- * page, in English and German. `en` is the source of the keys; `de` must carry every one. The choice
+ * The short page until the alpha (issue #8), now the application's page at /app: every string of it,
+ * of the front page's two doors and of the privacy page, in English and German. `en` is the source of the keys; `de` must carry every one. The choice
  * is kept in localStorage ("lang"), first guessed from the browser, switched by the button on the
  * page and mirrored on <html lang>. The full page's strings stay in copy.ts for later (PR #7).
  */
@@ -12,6 +12,9 @@ const en = {
   lang: "Deutsch", langTitle: "Auf Deutsch lesen",
   brand: "OpenClapper",
   tagline: "An open-source, self-hostable tool for organising film productions.",
+  doorsLine: "An open-source tool for organising film productions, and the people around it.",
+  doorApp: "The application", doorAppText: "Self-hosted, open-source ecosystem for filmmaking.", doorAppGo: "About the application",
+  doorCommunity: "The community", doorCommunityText: "Film lists and articles by the people who make and watch films.", doorCommunityGo: "Into the community",
   goalH: "The goal",
   goal: [
     { h: "Bends to the production", p: "A toolset for organising film productions that adapts to the needs of each production, not the other way around." },
@@ -53,6 +56,9 @@ const de: Dict = {
   lang: "English", langTitle: "Read in English",
   brand: "OpenClapper",
   tagline: "Ein Open-Source-Tool zum Selbsthosten, um Filmproduktionen zu organisieren.",
+  doorsLine: "Ein Open-Source-Tool, um Filmproduktionen zu organisieren, und die Menschen drumherum.",
+  doorApp: "Die Anwendung", doorAppText: "Selbst gehostetes Open-Source-Ökosystem fürs Filmemachen.", doorAppGo: "Über die Anwendung",
+  doorCommunity: "Die Community", doorCommunityText: "Filmlisten und Artikel von Menschen, die Filme machen und schauen.", doorCommunityGo: "In die Community",
   goalH: "Das Ziel",
   goal: [
     { h: "Passt sich der Produktion an", p: "Ein Toolset für die Organisation von Filmproduktionen, das sich den Bedürfnissen der einzelnen Produktion anpasst, nicht umgekehrt." },

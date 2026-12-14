@@ -147,7 +147,7 @@ function Read() {
   }, []);
   return (
     <div class="l-page">
-      <Bar><a href="/me/lists">My lists</a></Bar>
+      <Bar site="community"><a href="/me/lists">My lists</a></Bar>
       {missing && <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no published {kind === "article" ? "article" : "list"} at this address.</p></main>}
       {!missing && !data && <div class="status"><Spinner size="lg" /></div>}
       {data && ("list" in data ? <ListPage data={data} /> : <ArticlePage data={data} />)}

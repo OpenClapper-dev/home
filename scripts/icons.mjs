@@ -1,7 +1,8 @@
 // Builds the site's icons from OpenClapper's icon geometry (core: references/logo-redesign/build-icons.mjs,
 // issue #249; the geometry below is copied from there, unchanged). Outputs, in apps/site/ui/public/icons:
 // the organisation mark as favicon.svg, icon-192.png, icon-512.png and og-1024.png, and the three app
-// tiles (studio.svg, phone.svg, admin.svg) for the page's cards. Run from the repository root with the
+// tiles (studio.svg, phone.svg, admin.svg) and the community's (community.svg: people in the slate) for
+// the front page's two doors. Run from the repository root with the
 // core checkout beside it (it borrows core's sharp): node scripts/icons.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -43,7 +44,12 @@ const glyph = {
   phone(cx, cy, s) { const w = s * 0.52, h = s, x = cx - w / 2, y = cy - h / 2; return rr(x, y, w, h, f2(s * 0.12)) + " " + circle(cx, y + h * 0.26, f2(s * 0.11)); },
   shield(cx, cy, s) { const w = s * 0.8, h = s, x = cx - w / 2, y = cy - h / 2; return `M${f2(x)} ${f2(y + h * 0.12)}Q${f2(cx)} ${f2(y - h * 0.05)} ${f2(x + w)} ${f2(y + h * 0.12)}V${f2(y + h * 0.5)}Q${f2(x + w)} ${f2(y + h * 0.85)} ${f2(cx)} ${f2(y + h)}Q${f2(x)} ${f2(y + h * 0.85)} ${f2(x)} ${f2(y + h * 0.5)}Z ` + circle(cx, cy, f2(s * 0.14)); },
 };
-const SURFACES = { studio: glyph.window(...G), phone: glyph.phone(...G), admin: glyph.shield(...G), org: "" };
+/** Three people, the middle one a little larger: the community (this site's own glyph, not from core). They do not overlap: the path is even-odd. */
+glyph.people = (cx, cy) => {
+  const one = (x, head, r, w, top) => circle(x, cy + head, r) + ` M${f2(x - w / 2)} ${f2(cy + 12)}V${f2(cy + top)}a${f2(w / 2)} ${f2(w / 2)} 0 0 1 ${f2(w)} 0V${f2(cy + 12)}Z`;
+  return [one(cx - 11.5, -4.5, 2.8, 8.5, 4.5), one(cx, -6.5, 3.6, 12, 4), one(cx + 11.5, -4.5, 2.8, 8.5, 4.5)].join(" ");
+};
+const SURFACES = { studio: glyph.window(...G), phone: glyph.phone(...G), admin: glyph.shield(...G), community: glyph.people(G[0], G[1]), org: "" };
 const markPath = (surface) => (MARK + " " + SURFACES[surface]).trim();
 const FAV = { mark: ["M3 6H19V19H3Z", stick(3, 2.6, 20, 3.4, 4, -24, 3, 6, { gap: 0.45, phase: 0.15 })].join(" "), org: "" };
 
@@ -63,5 +69,5 @@ fs.writeFileSync(path.join(out, "favicon.svg"), favicon("org", BLUE) + "\n");
 await png(tileSvg("org", BLUE), 192, path.join(out, "icon-192.png"));
 await png(tileSvg("org", BLUE), 512, path.join(out, "icon-512.png"));
 await png(tileSvg("org", BLUE, { rx: null, scale: 0.9 }), 1024, path.join(out, "og-1024.png"));
-for (const s of ["studio", "phone", "admin"]) fs.writeFileSync(path.join(out, `${s}.svg`), tileSvg(s, BLUE) + "\n");
-console.log("icons: wrote favicon.svg, icon-192.png, icon-512.png, og-1024.png, studio.svg, phone.svg, admin.svg");
+for (const s of ["studio", "phone", "admin", "community"]) fs.writeFileSync(path.join(out, `${s}.svg`), tileSvg(s, BLUE) + "\n");
+console.log("icons: wrote favicon.svg, icon-192.png, icon-512.png, og-1024.png, studio.svg, phone.svg, admin.svg, community.svg");

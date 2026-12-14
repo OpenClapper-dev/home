@@ -146,6 +146,19 @@ that is the only protection of a still that no published article shows yet.
 `article_stills` is rewritten on every save of an article from the stills its body embeds. A still
 in it cannot be deleted.
 
+## The way in
+
+`openclapper.org` is two doors (`ui/index.html`, `src/doors.tsx`, English and German): "The application"
+leads to `/app`, the page that was the front page before (unchanged; the sign-up's confirmation link
+lands there now), "The community" to `/community`. The doors' pictures are the app tiles and the
+community's tile (people in the slate), all written by `scripts/icons.mjs`.
+
+`/community` (`ui/community.html`, `src/lists/community.tsx`) shows what is published, newest first:
+the newest list large, three more lists as cards (the cover, or without one the first posters), six
+articles as rows. `/community/lists` and `/community/articles` are the full sets (at most 60 each, no
+paging yet). Lists and articles of a blocked author are left out. The public pages' bar names both
+parts of the site.
+
 ## Pages
 
 | Page | What |

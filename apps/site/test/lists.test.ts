@@ -365,6 +365,33 @@ describe("articles", () => {
   });
 });
 
+describe("the community page", () => {
+  test("what is published, newest first, with what a card and a row show; drafts and blocked authors stay out", async () => {
+    const me = await signedIn();
+    const other = await signedIn("other@example.test", "Other");
+    await addFilm(me.cookie, 3114);
+    await addFilm(me.cookie, 335);
+    const list = async (cookie: string, title: string, body: Record<string, unknown>) => { const { id } = await json(call("POST", "/api/me/lists", { cookie, body: { title } }), 201); await json(call("PUT", `/api/me/lists/${id}`, { cookie, body: { title, ...body } }), 200); return id as string; };
+    const westerns = await list(me.cookie, "Westerns", { intro: "In order.", published: true, items: [{ film_id: 335 }, { film_id: 3114 }] });
+    await list(me.cookie, "Not yet", { items: [{ film_id: 3114 }] });
+    const theirs = await list(other.cookie, "Theirs", { published: true });
+    const { cover } = await json(call("PUT", `/api/me/lists/${theirs}/cover`, { cookie: other.cookie, raw: PNG }), 201);
+    const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
+    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway", published: true, spoilers: true, films: [3114] } }), 200);
+    await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201); // a draft
+
+    const lists = (await json(call("GET", "/api/community/lists"), 200)).lists;
+    expect(lists.map((l: any) => [l.id, l.title, l.author, l.films, l.cover, l.posters])).toEqual([[theirs, "Theirs", "Other", 0, cover, []], [westerns, "Westerns", "Andrea", 2, null, ["/west.jpg", "/searchers.jpg"]]]);
+    expect(lists[1].intro).toBe("In order.");
+    const articles = (await json(call("GET", "/api/community/articles"), 200)).articles;
+    expect(articles).toMatchObject([{ id: article.id, title: "The doorway", author: "Andrea", spoilers: true, films: ["The Searchers"] }]);
+
+    await json(admin("PATCH", `/admin/api/users/${other.id}`, { status: "blocked" }), 200);
+    expect((await json(call("GET", "/api/community/lists"), 200)).lists.map((l: any) => l.title)).toEqual(["Westerns"]);
+    for (const path of ["/community/lists", "/community/articles"]) expect((await call("GET", path)).status).toBe(200);
+  });
+});
+
 describe("the author's pages", () => {
   test("one page under every /me/... address, signed in or not (the page asks for the sign-in)", async () => {
     for (const path of ["/me", "/me/", "/me/lists", "/me/articles/abcdefgh2345", "/me/stills"]) {

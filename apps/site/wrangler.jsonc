@@ -15,8 +15,8 @@
     "not_found_handling": "404-page",
     // The API, the confirmation link, everything under /admin (verified before an asset is served), the
     // public pages of a list and an article (one static page, served under their URLs), the stills, and
-    // the author's pages (one static page under every /me/... address).
-    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/list/*", "/article/*", "/media/*", "/me", "/me/*"]
+    // the author's pages and the community page (each one static page under several addresses).
+    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/list/*", "/article/*", "/media/*", "/me", "/me/*", "/community/*"]
   },
   "vars": {
     // The Zero Trust team domain and the admin Access application's AUD (not secrets: both are in the

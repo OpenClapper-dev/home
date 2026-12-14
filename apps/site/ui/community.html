@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <title>Community · OpenClapper</title>
+    <meta name="description" content="Film lists and articles by the people who make and watch films." />
+    <meta property="og:title" content="OpenClapper community" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://openclapper.org/community" />
+    <meta property="og:image" content="https://openclapper.org/icons/og-1024.png" />
+    <link rel="canonical" href="https://openclapper.org/community" />
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Theme before first paint, like the Studio: localStorage["theme"] = "sun" | "set", else the OS.
+      (function () {
+        var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+        var o = null;
+        try { o = localStorage.getItem("theme"); } catch (e) {}
+        document.documentElement.setAttribute("data-theme", o === "sun" || o === "set" ? o : mq && mq.matches ? "set" : "sun");
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/lists/community.tsx"></script>
+  </body>
+</html>

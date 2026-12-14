@@ -21,9 +21,9 @@ could test on (`web`, `android`, `ios`; at least one); about you. All required.
 
 Double opt-in: the Worker stores the row unconfirmed with a 48-hex token and sends the confirmation
 link (`/api/waitlist/confirm/<token>`) through Resend. The link confirms once and lands on
-`/?confirmed=yes#waitlist` (a banner on the page). The token stays on the row: the same link opened again
-lands on `/?confirmed=already#waitlist` ("you are already on the list"; whoever has the link got the mail).
-An unknown or older than 7-day link lands on `/?confirmed=no#waitlist`. Signing up again with a confirmed
+`/app?confirmed=yes#waitlist` (a banner on the page). The token stays on the row: the same link opened again
+lands on `/app?confirmed=already#waitlist` ("you are already on the list"; whoever has the link got the mail).
+An unknown or older than 7-day link lands on `/app?confirmed=no#waitlist`. Signing up again with a confirmed
 address, or within 10 minutes of the last mail, stores and sends nothing; the page answers as for a new
 address either way, so the form never tells whether an address is on the list.
 
@@ -53,7 +53,7 @@ means no draft.
 
 ## The short page's form (until the alpha)
 
-Until the alpha starts, openclapper.org shows a short page
+Until the alpha starts, the application's page (`openclapper.org/app`; the front page is the two doors, docs/lists.md) is a short page
 (`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
 to get one mail when the alpha starts.
 `POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
