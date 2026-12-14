@@ -108,16 +108,21 @@ export function registerStills(router: Router<Ctx>) {
    * A still's image. Public: the id is random and long, and an article's reader has no session.
    * Stored images never change, so they are cached for good; conditional requests answer 304.
    */
-  router.on("GET", "/media/stills/:id/:part", async ({ env, request }, { id, part }) => {
+  router.on("GET", "/media/stills/:id/:part", async (ctx, { id, part }) => {
     if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
-    const obj = await env.MEDIA.get(key(id, part as Part), { onlyIf: request.headers });
-    if (!obj) throw new HttpError(404, "not found");
-    const headers = new Headers();
-    obj.writeHttpMetadata(headers);
-    headers.set("etag", obj.httpEtag);
-    headers.set("cache-control", "public, max-age=31536000, immutable");
-    headers.set("x-content-type-options", "nosniff");
-    if (!("body" in obj) || !obj.body) return new Response(null, { status: 304, headers });
-    return new Response(obj.body, { headers });
+    return serveMedia(ctx, key(id, part as Part));
   });
+}
+
+/** An image from the bucket, as it is: stored once under a random key, so cached for good; conditional requests answer 304. */
+export async function serveMedia({ env, request }: Pick<Ctx, "env" | "request">, objectKey: string): Promise<Response> {
+  const obj = await env.MEDIA.get(objectKey, { onlyIf: request.headers });
+  if (!obj) throw new HttpError(404, "not found");
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  headers.set("etag", obj.httpEtag);
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+  headers.set("x-content-type-options", "nosniff");
+  if (!("body" in obj) || !obj.body) return new Response(null, { status: 304, headers });
+  return new Response(obj.body, { headers });
 }

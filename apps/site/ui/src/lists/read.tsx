@@ -9,8 +9,8 @@ import { render } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import "../site.css";
 import "./lists.css";
-import { api, day, type PublicArticle, type PublicList, stillUrl } from "./api.ts";
-import { Bar, credit, DocView, Foot, Poster } from "./parts.tsx";
+import { api, coverUrl, day, type PublicArticle, type PublicList, stillUrl } from "./api.ts";
+import { Bar, credit, DocView, Foot, Poster, Stars } from "./parts.tsx";
 
 const ORDERS = { list: "List order", oldest: "Release year, oldest first", newest: "Release year, newest first", rating: "Rating, highest first", title: "Title, A to Z" } as const;
 type Order = keyof typeof ORDERS;
@@ -58,6 +58,7 @@ function ListPage({ data }: { data: PublicList }) {
   return (
     <main class="l-col">
       {!list.published && <p class="pill pill--soon">Draft: only you can see this page</p>}
+      {list.cover && <img class="l-cover" src={coverUrl(list.cover)} alt="" />}
       <h1>{list.title}</h1>
       <p class="l-by">A list by <b>{list.author}</b> · <span class="num">{items.length} {items.length === 1 ? "film" : "films"}</span> · updated <span class="num">{day(list.updated_at)}</span></p>
       {list.intro && <p class="l-intro">{list.intro}</p>}
@@ -78,11 +79,12 @@ function ListPage({ data }: { data: PublicList }) {
         {shown.map(({ n, item: { film, note, rating, tags: own, articles: about } }) => (
           <li class="l-film" key={film.id} value={n}>
             <span class="l-film__n" aria-hidden="true">{n}</span>
-            <Poster film={film} />
+            <Poster film={film} size="lg" />
             <div class="l-film__body">
               <h2>{film.title} {film.year && <span class="l-film__year num">{film.year}</span>}</h2>
               <p class="l-film__credit">{credit(film)}</p>
-              {(rating !== null || own.length > 0) && <p class="l-tags">{rating !== null && <span class="l-rating num" aria-label={`Rated ${rating} out of 10`}>{rating}<small>/10</small></span>}{own.map((t) => <button type="button" class="l-tag" key={t} aria-pressed={tags.includes(t)} title={`Only films tagged ${t}`} onClick={() => toggle(t)}>{t}</button>)}</p>}
+              {rating !== null && <Stars value={rating} />}
+              {own.length > 0 && <p class="l-tags">{own.map((t) => <button type="button" class="l-tag" key={t} aria-pressed={tags.includes(t)} title={`Only films tagged ${t}`} onClick={() => toggle(t)}>{t}</button>)}</p>}
               {note && <p class="l-film__note">{note}</p>}
               {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}{a.spoilers && <span class="l-spoil"> · spoilers</span>}</a>)}
             </div>
@@ -121,9 +123,9 @@ function ArticlePage({ data }: { data: PublicArticle }) {
         </section>
       )}
       {(films.length > 0 || lists.length > 0) && (
-        <footer class="l-note">
-          {films.length > 0 && <div class="l-note__part"><h2>{films.length === 1 ? "The film" : "The films"}</h2>{films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="sm" /><span><b>{f.title}</b> <span class="num">{f.year}</span>{credit(f) && ` · ${credit(f)}`}</span></div>)}</div>}
-          {lists.length > 0 && <div class="l-note__part"><h2>{lists.length === 1 ? "On the list" : "On the lists"}</h2><ul>{lists.map((l) => <li key={l.id}><a href={`/list/${l.id}`}>{l.title}</a></li>)}</ul></div>}
+        <footer class="l-foot">
+          {films.length > 0 && <div class="l-foot__part"><h2>{films.length === 1 ? "The film" : "The films"}</h2><div class="l-foot__films">{films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="md" /><span><b>{f.title}</b> <span class="num">{f.year}</span>{f.directors.length > 0 && <small>{f.directors.join(", ")}</small>}</span></div>)}</div></div>}
+          {lists.length > 0 && <div class="l-foot__part"><h2>{lists.length === 1 ? "On the list" : "On the lists"}</h2><ul>{lists.map((l) => <li key={l.id}><a href={`/list/${l.id}`}>{l.title}</a></li>)}</ul></div>}
         </footer>
       )}
       <Modal open={!!shown} onClose={() => setOpen(null)} title={shown?.film_title ?? ""}>

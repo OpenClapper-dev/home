@@ -19,7 +19,7 @@ export const LIST_LIMITS = {
   relations: 50,
 } as const;
 
-/** The author's own rating of a film on a list: whole numbers, 1 to this. */
+/** The author's own rating of a film on a list, in half stars: whole numbers, 1 to this (five stars). */
 export const RATING_MAX = 10;
 
 /** Ids of lists, articles and stills: short, random, lowercase (the Worker makes them). */
@@ -206,7 +206,7 @@ export function parseList(v: unknown): ListInput {
     seen.add(film_id);
     let rating: number | null = null;
     if (it.rating !== undefined && it.rating !== null) {
-      if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number from 1 to ${RATING_MAX}`);
+      if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number of half stars, 1 to ${RATING_MAX}`);
       rating = it.rating;
     }
     return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`) };

@@ -5,12 +5,13 @@
  * Saved by the button and by itself once a minute.
  */
 import { Banner, Button, cx, Field, Input, Spinner, Textarea } from "@openclapper/home-ui";
-import { type Film, LIST_LIMITS, RATING_MAX } from "@openclapper/home-vocab";
+import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
-import { api, AUTOSAVE_MS, type EditableList, type Item } from "./api.ts";
+import { api, AUTOSAVE_MS, coverUrl, type EditableList, type Item } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
-import { Poster } from "./parts.tsx";
+import { Poster, StarInput } from "./parts.tsx";
+import { scaled } from "./Stills.tsx";
 
 /** Tags are typed into one field; Enter or a comma adds what was typed. */
 function Tags({ tags, onChange, label }: { tags: string[]; onChange: (t: string[]) => void; label: string }) {
@@ -25,6 +26,41 @@ function Tags({ tags, onChange, label }: { tags: string[]; onChange: (t: string[
       {tags.map((t) => <span class="l-tag" key={t}>{t}<button type="button" aria-label={`Remove the tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>×</button></span>)}
       <input class="l-tags__in" aria-label={label} placeholder="Add a tag" maxLength={LIST_LIMITS.tag} value={text} onInput={(e) => setText(e.currentTarget.value)} onBlur={add}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1)); }} />
+    </div>
+  );
+}
+
+/**
+ * The list's cover picture: wide, optional. It is scaled in the browser to at most 1920 px and stored
+ * at once, apart from the list's Save; the page shows it cut to a wide frame.
+ */
+function Cover({ id, cover, onChange }: { id: string; cover: string | null; onChange: (cover: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const take = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const bitmap = await createImageBitmap(file).catch(() => { throw new Error("this is not an image the browser can read"); });
+      const { blob } = await scaled(bitmap, 1920, 0.86);
+      bitmap.close();
+      onChange((await api<{ cover: string }>("PUT", `/api/me/lists/${id}/cover`, blob)).cover);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const remove = async () => { try { await api("DELETE", `/api/me/lists/${id}/cover`); onChange(null); } catch (e) { setError((e as Error).message); } };
+  return (
+    <div class="f-field">
+      <span class="f-field__label">Thumbnail <span class="meta">· optional</span></span>
+      {cover && <img class="l-cover" src={coverUrl(cover)} alt="" />}
+      <div class="l-actions">
+        <Button kind="secondary" size="sm" loading={busy} onClick={() => input.current?.click()}>{cover ? "Replace" : "Choose a picture"}</Button>
+        {cover && <Button kind="ghost" size="sm" onClick={() => void remove()}>Remove</Button>}
+        <span class="meta">A wide picture works best: it is shown in a wide frame above the title, and when the list is shared.</span>
+      </div>
+      {error && <div class="f-field__error" role="alert">{error}</div>}
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { void take(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
     </div>
   );
 }
@@ -105,6 +141,7 @@ export function ListEditor({ id }: { id: string }) {
       <div class="l-two">
         <div class="l-stack">
           <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>
+          <Cover id={id} cover={list.cover} onChange={(cover) => setData((d) => d && { ...d, list: { ...d.list, cover } })} />
           <Field label="Introduction">{(fid) => <Textarea id={fid} class="l-short" maxLength={LIST_LIMITS.intro} value={list.intro ?? ""} onInput={(e) => change({ intro: e.currentTarget.value })} />}</Field>
           <div class="l-rows">
             {items.length === 0 && <p class="meta l-results__none">No films yet. Search on the right and add the first one.</p>}
@@ -118,11 +155,7 @@ export function ListEditor({ id }: { id: string }) {
                 <div class="l-row__grow l-stack l-stack--tight">
                   <div class="l-row__t1">{it.film.title} <span class="meta num">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span></div>
                   <div class="l-rate">
-                    <label class="meta" for={`r${it.film.id}`}>My rating</label>
-                    <select id={`r${it.film.id}`} class="l-select num" value={it.rating ?? ""} onChange={(e) => item(i, { rating: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>
-                      <option value="">none</option>
-                      {Array.from({ length: RATING_MAX }, (_, k) => RATING_MAX - k).map((n) => <option key={n} value={n}>{n} / {RATING_MAX}</option>)}
-                    </select>
+                    <StarInput value={it.rating} onChange={(rating) => item(i, { rating })} label={`My rating of ${it.film.title}`} />
                     <Tags tags={it.tags} onChange={(tags) => item(i, { tags })} label={`Tags for ${it.film.title}`} />
                   </div>
                   <Textarea class="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note for this list (optional)" maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => item(i, { note: e.currentTarget.value })} />

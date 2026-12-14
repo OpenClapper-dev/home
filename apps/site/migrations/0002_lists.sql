@@ -39,6 +39,7 @@ CREATE TABLE lists (
   user_id TEXT NOT NULL REFERENCES users(id),
   title TEXT NOT NULL,
   intro TEXT,
+  cover TEXT,                              -- the id of its cover picture in R2 (covers/<id>), optional
   published_at TEXT,                       -- NULL: a draft, visible to its author only
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL

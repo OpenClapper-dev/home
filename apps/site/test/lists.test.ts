@@ -9,9 +9,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { COOKIE } from "../src/auth.ts";
 import { REFRESH_AFTER_MS, refreshFilms } from "../src/films.ts";
 import worker, { type Env } from "../src/index.ts";
+import { COVER_BYTES } from "../src/lists.ts";
 import { PART_BYTES } from "../src/stills.ts";
 
-const SHELL = '<!doctype html><html><head><title>OpenClapper</title><meta property="og:title" content="OpenClapper" /><meta property="og:url" content="" /></head><body></body></html>';
+const SHELL = '<!doctype html><html><head><title>OpenClapper</title><meta property="og:title" content="OpenClapper" /><meta property="og:image" content="https://openclapper.example/icons/og-1024.png" /><meta property="og:url" content="" /></head><body></body></html>';
 const assets = { fetch: async () => new Response(SHELL, { headers: { "content-type": "text/html; charset=utf-8" } }) } as unknown as Fetcher;
 const base: Env = { ...env, ASSETS: assets, ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "", SITE_URL: "https://openclapper.example", MAIL_FROM: "x", TURNSTILE_SECRET: "secret", ADMIN_DEV_BYPASS: "true", TMDB_TOKEN: "tmdb-token" };
 
@@ -216,6 +217,40 @@ describe("lists", () => {
     await json(call("GET", `/api/lists/${id}`), 404);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM list_items").first<{ n: number }>())!.n).toBe(0);
     await json(call("GET", "/api/lists/not-an-id"), 404);
+  });
+});
+
+describe("a list's cover", () => {
+  test("one picture, typed by its bytes, replaced under a new address, gone with the list; the shared link shows it", async () => {
+    const me = await signedIn();
+    const stranger = await signedIn("other@example.test", "Other");
+    const { id } = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Westerns" } }), 201);
+    await json(call("PUT", `/api/me/lists/${id}/cover`, { raw: PNG }), 401);
+    await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: stranger.cookie, raw: PNG }), 404);
+    await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: new TextEncoder().encode("<svg>") }), 415);
+    await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: new Uint8Array(COVER_BYTES + 1) }), 413);
+    const first = await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: PNG }), 201);
+    const img = await call("GET", `/media/covers/${first.cover}`);
+    expect([img.status, img.headers.get("content-type"), img.headers.get("cache-control")]).toEqual([200, "image/png", "public, max-age=31536000, immutable"]);
+    await img.arrayBuffer();
+    expect((await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200)).list.cover).toBe(first.cover);
+    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists[0].cover).toBe(first.cover);
+    // A save of the list leaves the cover alone.
+    await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", published: true } }), 200);
+    expect((await json(call("GET", `/api/lists/${id}`), 200)).list.cover).toBe(first.cover);
+    expect(await (await call("GET", `/list/${id}`)).text()).toContain(`property="og:image" content="https://openclapper.example/media/covers/${first.cover}"`);
+    const second = await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: WEBP }), 201);
+    expect(second.cover).not.toBe(first.cover);
+    await json(call("GET", `/media/covers/${first.cover}`), 404);
+    await json(call("DELETE", `/api/me/lists/${id}/cover`, { cookie: stranger.cookie }), 404);
+    await json(call("DELETE", `/api/me/lists/${id}/cover`, { cookie: me.cookie }), 200);
+    await json(call("GET", `/media/covers/${second.cover}`), 404);
+    expect((await json(call("GET", `/api/lists/${id}`), 200)).list.cover).toBeNull();
+    expect(await (await call("GET", `/list/${id}`)).text()).toContain("/icons/og-1024.png");
+    const third = await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: PNG }), 201);
+    await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
+    await json(call("GET", `/media/covers/${third.cover}`), 404);
+    await json(call("GET", "/media/covers/not-an-id"), 404);
   });
 });
 

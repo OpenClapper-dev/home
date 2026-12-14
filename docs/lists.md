@@ -41,9 +41,15 @@ Film data comes from TMDB (themoviedb.org), free for non-commercial use with att
 ## Lists
 
 A list has a title, an optional introduction and films in order. Per film, all optional: a note, the
-author's rating (a whole number from 1 to 10) and free tags (at most 12). A film is on a list once
+author's rating (up to five stars in half stars, stored as a whole number from 1 to 10 and set with
+a star input) and free tags (at most 12). A film is on a list once
 and can be on any number of lists. A list is a draft, visible to its author only, until published;
 its public address is `/list/<id>`.
+
+A list can have a **cover picture** (the editor calls it the thumbnail), optional and wide: scaled in
+the browser to at most 1920 px, stored at once in R2 under a new random id (`covers/<id>`, so the
+address changes with the picture) and served under `/media/covers/<id>`. The page shows it above
+the title in a 2.39:1 frame, cut to fit, and a shared link carries it as `og:image`.
 
 In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
 it, a touch screen has not) or with the two arrows next to it.

@@ -25,13 +25,16 @@ h1.l-h { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-
 /* A poster is 2:3; without one, the film's initials on the sunken surface. */
 .l-poster { flex: none; display: grid; place-items: center; width: 84px; aspect-ratio: 2 / 3; overflow: hidden; background: var(--surface-sunken); border: var(--bw) solid var(--border-subtle); border-radius: var(--radius-xs); color: var(--text-dim); font: var(--weight-heavy) 20px/1 var(--font-sans); }
 .l-poster--sm { width: 40px; font-size: 12px; }
+.l-poster--md { width: 64px; font-size: 16px; }
+.l-poster--lg { width: 126px; font-size: 28px; }
 .l-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* The public list: numbered rows. */
 .l-films { list-style: none; margin: 0; padding: 0; border-top: var(--bw) solid var(--border-subtle); }
-.l-film { display: grid; grid-template-columns: 32px 84px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) 0; border-bottom: var(--bw) solid var(--border-subtle); }
+.l-film { display: grid; grid-template-columns: 32px 126px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) 0; border-bottom: var(--bw) solid var(--border-subtle); }
 .l-film__n { font: var(--weight-heavy) var(--text-heading)/1.2 var(--font-sans); color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.l-film__body { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
+.l-film__body { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
+.l-film__body .l-film__credit { margin-top: calc(-1 * var(--space-1)); }
 .l-film h2 { font: var(--weight-bold) var(--text-heading)/var(--lh-tight) var(--font-sans); }
 .l-film__year { font-weight: var(--weight-regular); color: var(--text-dim); }
 .l-film__credit { color: var(--text-dim); font-size: var(--text-body); }
@@ -48,9 +51,18 @@ h1.l-h { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-
 button.l-tag { background: var(--surface); color: var(--text); font-family: inherit; cursor: pointer; }
 button.l-tag:hover { border-color: var(--border-strong); }
 button.l-tag[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--weight-bold); }
-.l-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); }
-.l-rating { font: var(--weight-heavy) var(--text-body-lg)/1 var(--font-sans); padding: 4px 8px; border: var(--bw-strong) solid var(--border-strong); border-radius: var(--radius-xs); }
-.l-rating small { font-weight: var(--weight-regular); font-size: var(--text-caption); color: var(--text-dim); }
+.l-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+/* A rating: five stars filled by the half, in the ink of a mark, not of the text. */
+.l-stars { display: inline-flex; color: var(--warn-ink); line-height: 0; }
+.l-star { width: 24px; height: 24px; padding: 0 1px; box-sizing: content-box; }
+.l-star__rim { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.l-star__fill { fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.l-star__fill--half { clip-path: inset(0 50% 0 0); }
+.l-stars--input { cursor: pointer; border-radius: var(--radius-xs); padding: 2px 0; }
+.l-stars--input .l-star { width: 22px; height: 22px; }
+/* A list's cover: any picture, shown in one wide frame. */
+.l-cover { display: block; width: 100%; aspect-ratio: 2.39 / 1; object-fit: cover; border-radius: var(--radius-md); background: var(--photo-bg); }
+.l-cover--row { flex: none; width: 96px; border-radius: var(--radius-xs); }
 .l-tag { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: var(--bw) solid var(--border); border-radius: var(--radius-pill); font-size: var(--text-small); white-space: nowrap; }
 .l-tag button { border: 0; background: none; color: var(--text-dim); font: inherit; padding: 0 2px; cursor: pointer; }
 .l-tag button:hover { color: var(--danger); }
@@ -62,11 +74,13 @@ button.l-tag[aria-pressed="true"] { background: var(--accent); border-color: var
 /* An article: a reading column; a still may be as wide as the column. */
 .l-kicker { display: flex; align-items: center; gap: var(--space-3); color: var(--text-dim); font-size: var(--text-body); }
 .l-kicker b { color: var(--text); }
+.l-kicker small { display: block; margin-top: 2px; font-size: var(--text-small); }
+.l-foot__films { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); }
 /* Under an article: the films it is about and the lists it is on, as a footnote. */
-.l-note { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-8); padding-top: var(--space-4); border-top: var(--bw) solid var(--border-subtle); font-size: var(--text-body); }
-.l-note__part { display: flex; flex-direction: column; gap: var(--space-2); }
-.l-note h2 { font: var(--weight-bold) var(--text-micro)/1 var(--font-sans); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-dim); }
-.l-note ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.l-foot { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-8); padding-top: var(--space-4); border-top: var(--bw) solid var(--border-subtle); font-size: var(--text-body); }
+.l-foot__part { display: flex; flex-direction: column; gap: var(--space-2); }
+.l-foot h2 { font: var(--weight-bold) var(--text-micro)/1 var(--font-sans); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-dim); }
+.l-foot ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .l-article { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-3); font-size: 18px; line-height: 1.6; text-wrap: pretty; overflow-wrap: anywhere; }
 /* Three levels of heading under the title, in em so they hold their steps in the page, the preview and the editor. */
 .l-article h2, .ed__b--h1 { font: var(--weight-heavy) 1.7em/1.15 var(--font-sans); letter-spacing: -0.015em; margin-top: var(--space-4); }
@@ -97,7 +111,7 @@ dialog.f-modal:has(.l-large) { width: min(1200px, calc(100vw - 2 * var(--space-5
 a.l-row__t1:hover { text-decoration: underline; }
 .l-row__t2 { color: var(--text-dim); font-size: var(--text-small); }
 .l-results__none { padding: var(--space-4); }
-.l-grip { align-self: center; padding: var(--space-2) var(--space-1); color: var(--text-dim); font-size: 20px; line-height: 1; cursor: grab; user-select: none; border-radius: var(--radius-xs); }
+.l-grip { align-self: flex-start; padding: var(--space-2) var(--space-1); color: var(--text-dim); font-size: 20px; line-height: 1; cursor: grab; user-select: none; border-radius: var(--radius-xs); }
 .l-grip:hover { color: var(--text); background: var(--surface-sunken); }
 .l-grip:active { cursor: grabbing; }
 .l-row.is-dragged { opacity: 0.45; }
@@ -211,7 +225,9 @@ a.l-row__t1:hover { text-decoration: underline; }
 @media (max-width: 900px) {
   .l-preview { position: static; max-height: none; }
   .l-two, .l-relate, .l-edit { grid-template-columns: minmax(0, 1fr); }
-  .l-film { grid-template-columns: 24px 64px minmax(0, 1fr); gap: var(--space-3); }
-  .l-film .l-poster { width: 64px; }
+  .l-film { grid-template-columns: 24px 84px minmax(0, 1fr); gap: var(--space-3); }
+  .l-film .l-poster { width: 84px; font-size: 20px; }
   .l-top, .l-col, .l-wide { padding-inline: var(--space-4); }
 }
+/* In the list editor the cover is a preview, not the page's banner. */
+.f-field > .l-cover { max-width: 420px; }

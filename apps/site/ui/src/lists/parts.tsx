@@ -1,7 +1,8 @@
 /** What the public pages and the author's pages share: the bar, a poster, a film's credit line, and a document rendered. */
-import { type Block, type Doc, type Film, formatTimecode, isTextBlock, posterUrl, type Span } from "@openclapper/home-vocab";
+import { type Block, type Doc, type Film, formatTimecode, isTextBlock, posterUrl, RATING_MAX, type Span } from "@openclapper/home-vocab";
 import { cx, IconButton, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
 import { stillUrl, type StillInfo } from "./api.ts";
 
 export function Bar({ children }: { children?: ComponentChildren }) {
@@ -26,11 +27,56 @@ export function Foot() {
 
 const initials = (title: string) => title.replace(/^(the|a|an)\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
-/** The poster from TMDB's image server; a film without one shows its initials. */
-export function Poster({ film, size }: { film: Pick<Film, "title" | "poster_path">; size?: "sm" }) {
+/** The poster from TMDB's image server, in four sizes; a film without one shows its initials. */
+export function Poster({ film, size }: { film: Pick<Film, "title" | "poster_path">; size?: "sm" | "md" | "lg" }) {
   return (
     <span class={cx("l-poster", size && `l-poster--${size}`)} aria-hidden="true">
-      {film.poster_path ? <img src={posterUrl(film.poster_path, size ? "w92" : "w185")} alt="" loading="lazy" /> : initials(film.title)}
+      {film.poster_path ? <img src={posterUrl(film.poster_path, size === "sm" ? "w92" : size === "lg" ? "w342" : "w185")} alt="" loading="lazy" /> : initials(film.title)}
+    </span>
+  );
+}
+
+/** A five-pointed star on a 24 grid, drawn for this page. */
+const STAR = "M12 2.5 14.35 8.76 21.04 9.06 15.8 13.24 17.58 19.69 12 16 6.42 19.69 8.2 13.24 2.96 9.06 9.65 8.76Z";
+const STARS = RATING_MAX / 2;
+/** Five stars, `halves` of them filled by the half (a rating is kept in half stars). */
+function StarRow({ halves }: { halves: number }) {
+  return (
+    <>
+      {Array.from({ length: STARS }, (_, i) => {
+        const part = Math.max(0, Math.min(2, halves - i * 2));
+        return <svg key={i} class="l-star" viewBox="0 0 24 24" aria-hidden="true"><path class="l-star__rim" d={STAR} />{part > 0 && <path class={part === 1 ? "l-star__fill l-star__fill--half" : "l-star__fill"} d={STAR} />}</svg>;
+      })}
+    </>
+  );
+}
+const starsText = (halves: number) => `${halves / 2} of ${STARS} stars`;
+
+/** A rating as readers see it. */
+export function Stars({ value }: { value: number }) {
+  return <span class="l-stars" role="img" aria-label={starsText(value)} title={starsText(value)}><StarRow halves={value} /></span>;
+}
+
+/**
+ * A rating as its author sets it: point at a star's left or right half and click; clicking the
+ * rating that is set takes it away. With the keyboard it is a slider: arrows move by half a star.
+ */
+export function StarInput({ value, onChange, label }: { value: number | null; onChange: (v: number | null) => void; label: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const at = (e: MouseEvent) => { const box = (e.currentTarget as HTMLElement).getBoundingClientRect(); return Math.max(1, Math.min(RATING_MAX, Math.ceil(((e.clientX - box.left) / box.width) * RATING_MAX))); };
+  const key = (e: KeyboardEvent) => {
+    const now = value ?? 0;
+    const next = e.key === "ArrowRight" || e.key === "ArrowUp" ? now + 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? now - 1 : e.key === "Home" || e.key === "Delete" || e.key === "Backspace" ? 0 : e.key === "End" ? RATING_MAX : null;
+    if (next === null) return;
+    e.preventDefault();
+    const v = Math.max(0, Math.min(RATING_MAX, next));
+    onChange(v === 0 ? null : v);
+  };
+  return (
+    <span class="l-stars l-stars--input" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={STARS} aria-valuenow={(value ?? 0) / 2} aria-valuetext={value ? starsText(value) : "no rating"}
+      title={value ? `${starsText(value)}: click it again to remove` : "Click a star, left half for a half star"}
+      onMouseMove={(e) => setHover(at(e))} onMouseLeave={() => setHover(null)} onClick={(e) => { const v = at(e); onChange(v === value ? null : v); setHover(null); }} onKeyDown={key}>
+      <StarRow halves={hover ?? value ?? 0} />
     </span>
   );
 }

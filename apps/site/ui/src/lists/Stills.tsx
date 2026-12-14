@@ -12,7 +12,7 @@ import { FilmSearch } from "./FilmSearch.tsx";
 const FULL_SIDE = 2560, THUMB_SIDE = 480;
 
 /** The picture scaled down to `side` on its long edge (never up), as WebP, or JPEG where the browser has no WebP encoder. */
-async function scaled(bitmap: ImageBitmap, side: number, quality: number): Promise<{ blob: Blob; width: number; height: number }> {
+export async function scaled(bitmap: ImageBitmap, side: number, quality: number): Promise<{ blob: Blob; width: number; height: number }> {
   const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * k), height = Math.round(bitmap.height * k);
   const canvas = document.createElement("canvas");

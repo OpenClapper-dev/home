@@ -9,7 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import "../site.css";
 import "./lists.css";
-import { api, type ArticleSummary, day, type ListSummary, type User } from "./api.ts";
+import { api, type ArticleSummary, coverUrl, day, type ListSummary, type User } from "./api.ts";
 import { ArticleEditor } from "./ArticleEditor.tsx";
 import { ListEditor } from "./ListEditor.tsx";
 import { Bar } from "./parts.tsx";
@@ -94,6 +94,7 @@ function Home() {
         {lists.length === 0 && <p class="meta l-results__none">No lists yet.</p>}
         {lists.map((l) => (
           <div class="l-row" key={l.id}>
+            {l.cover && <img class="l-cover l-cover--row" src={coverUrl(l.cover)} alt="" loading="lazy" />}
             <div class="l-row__grow"><a class="l-row__t1" href={`#/list/${l.id}`}>{l.title}</a><div class="l-row__t2 num">{l.films} {l.films === 1 ? "film" : "films"} · {l.articles} {l.articles === 1 ? "article" : "articles"} · updated {day(l.updated_at)}</div></div>
             {state(l.published)}<a class="f-btn f-btn--secondary f-btn--sm" href={`#/list/${l.id}`}>Edit</a><a class="f-btn f-btn--ghost f-btn--sm" href={`/list/${l.id}`}>View</a>
           </div>
