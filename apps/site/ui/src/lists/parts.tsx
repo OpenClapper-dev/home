@@ -68,11 +68,13 @@ export function ReviewNote() {
 }
 
 /** An article's state as a pill, the same in the list of articles and in the editor. */
-export function ArticleState({ a, dirty = false }: { a: { approved: boolean; published: boolean; review: boolean; changed: boolean; note: string | null }; dirty?: boolean }) {
-  if (a.review) return <span class="pill pill--soon">In review</span>;
-  if (a.published) return <span class="pill pill--ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</span>;
-  if (a.approved) return <span class="pill pill--later">Offline</span>;
-  return <span class="pill pill--later">{a.note ? "Draft · sent back" : "Draft"}</span>;
+export function ArticleState({ a, dirty = false }: { a: { approved: boolean; published: boolean; review: boolean; changed: boolean; returned: boolean; unread: boolean }; dirty?: boolean }) {
+  const message = a.unread && <span class="pill pill--soon">New message</span>;
+  if (a.review) return <>{message}<span class="pill pill--soon">In review</span></>;
+  if (a.returned) return <>{message}<span class="pill pill--soon">{a.published ? "Public · changes sent back" : "Sent back to you"}</span></>;
+  if (a.published) return <>{message}<span class="pill pill--ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</span></>;
+  if (a.approved) return <>{message}<span class="pill pill--later">Offline</span></>;
+  return <>{message}<span class="pill pill--later">Draft</span></>;
 }
 
 /** TMDB's terms ask for this notice wherever its data shows. */

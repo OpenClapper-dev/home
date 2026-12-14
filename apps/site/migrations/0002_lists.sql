@@ -100,8 +100,10 @@ CREATE TABLE articles (
   live_body TEXT,
   live_spoilers INTEGER NOT NULL DEFAULT 0,
   submitted_at TEXT,                       -- the working copy waits for the owner since
+  returned_at TEXT,                        -- sent back since: with its author, until it is submitted again
   reviewed_at TEXT,
-  review_note TEXT,                        -- what the owner wrote when sending it back
+  author_seen_at TEXT,                     -- when each side last read the conversation (review_messages)
+  owner_seen_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -120,6 +122,17 @@ CREATE TABLE article_lists (
   PRIMARY KEY (article_id, list_id)
 );
 CREATE INDEX article_lists_list ON article_lists(list_id);
+
+-- The conversation about an article in review, between its author and the owner (src/thread.ts). The
+-- steps of the review (submitted, sent back, approved) are lines in it, written by "system".
+CREATE TABLE review_messages (
+  id TEXT PRIMARY KEY,
+  article_id TEXT NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  author TEXT NOT NULL,                    -- owner | author | system
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX review_messages_article ON review_messages(article_id, created_at);
 
 -- The stills library. Every still belongs to one film; the images are in R2 (MEDIA) under
 -- stills/<id>/full and stills/<id>/thumb, a type column is NULL until that image arrived.

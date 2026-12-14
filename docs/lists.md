@@ -123,10 +123,20 @@ which is what everyone else reads. The steps:
 1. The author presses "Submit for review"; a dialog says what the review is and is not. The working
    copy then waits (`submitted_at`) and cannot be changed, only withdrawn.
 2. The owner reads it in the admin view (the "Articles" tab, what waits on top, longest wait first) and approves it, which
-   makes it the approved copy and public, or sends it back with a note, which the author sees in the
-   editor. Questions go by mail; the queue links the author's address.
+   makes it the approved copy and public, or sends it back, which returns it to its author to change
+   and submit again.
 3. A change to a published article is saved the same way and submitted again; until it is approved,
    readers keep the approved copy.
+
+**The conversation** (`src/thread.ts`, `review_messages`, `Thread.tsx`): from its first submission an
+article has a conversation between its author and the owner, shown in the author's editor and next
+to the text in the owner's view. Either can write at any time, the article staying in review
+meanwhile; the steps of the review (submitted, withdrawn, sent back, approved) are lines in it, and
+it stays with the article through every round. Messages are rows in D1, and an open conversation
+asks for new ones every 8 seconds: no socket and no Durable Object, since a review is slow talk,
+often days apart. What matters is that the other one learns of it: the author gets a mail for the
+first message they have not seen (not for each one after it), and when the article is sent back or
+approved; the owner sees a mark on the Articles tab and on the row.
 
 The author can take an approved article offline and put it back without a new review; that changes
 no text. Films and lists an article is related to are not part of the review and take effect on save.

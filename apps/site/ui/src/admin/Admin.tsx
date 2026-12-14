@@ -5,13 +5,14 @@
  * 50 rows a page, so the view holds whatever the site grows to; nothing leaves a table when it is
  * decided, it only changes its state.
  */
-import { Banner, Button, Field, IconButton, Input, Modal, Spinner, Textarea, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Banner, Button, Field, IconButton, Input, Modal, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { Doc, Film } from "@openclapper/home-vocab";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { StillInfo } from "../lists/api.ts";
 import "../lists/lists.css";
 import { DocView } from "../lists/parts.tsx";
+import { Thread } from "../lists/Thread.tsx";
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, credentials: "same-origin", headers: { accept: "application/json", ...(init.body ? { "content-type": "application/json" } : {}) } });
@@ -219,27 +220,27 @@ function Accounts({ onChange }: { onChange: () => void }) {
 
 // ---------- Articles ----------
 
-type ArticleStanding = "review" | "public" | "offline" | "draft";
-interface ArticleRow { id: string; title: string; state: ArticleStanding; approved: boolean; submitted_at: string | null; published_at: string | null; updated_at: string; author: string; author_email: string; films: string[] }
-interface Reading { id: string; title: string; body: Doc; spoilers: boolean; author: string; author_email: string; review: boolean; approved: boolean; published: boolean; films: Film[]; stills: Record<string, StillInfo> }
-const ARTICLE_STATES: Record<ArticleStanding, string> = { review: "To review", public: "Public", offline: "Offline", draft: "Draft" };
-const ARTICLE_PILL: Record<ArticleStanding, "ok" | "soon" | "later"> = { review: "soon", public: "ok", offline: "later", draft: "later" };
+type ArticleStanding = "review" | "returned" | "public" | "offline" | "draft";
+interface ArticleRow { id: string; title: string; state: ArticleStanding; approved: boolean; unread: boolean; submitted_at: string | null; published_at: string | null; updated_at: string; author: string; author_email: string; films: string[] }
+interface Reading { id: string; title: string; body: Doc; spoilers: boolean; author: string; author_email: string; review: boolean; returned: boolean; approved: boolean; published: boolean; films: Film[]; stills: Record<string, StillInfo> }
+const ARTICLE_STATES: Record<ArticleStanding, string> = { review: "To review", returned: "Sent back, with the author", public: "Public", offline: "Offline", draft: "Draft" };
+const ARTICLE_PILL: Record<ArticleStanding, "ok" | "soon" | "later"> = { review: "soon", returned: "later", public: "ok", offline: "later", draft: "later" };
 
 /**
  * Every article. What waits for review is on top, and is decided here: nothing is public before it
  * was read, the one question being whether a person wrote it. Approving makes the submitted text the
- * public one; sending it back returns it to its author with a note. A draft that was never submitted
- * shows by its title only.
+ * public one; sending it back returns it to its author to change and submit again. Next to the text
+ * is the conversation with the author, which stays open as long as it takes. A draft that was never
+ * submitted shows by its title only.
  */
 function Articles({ onChange }: { onChange: () => void }) {
   const t = useTable<ArticleRow>("/admin/api/articles");
   const [open, setOpen] = useState<Reading | null>(null);
-  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const read = async (r: ArticleRow) => { try { setOpen(await api<Reading>(`/admin/api/articles/${r.id}`)); setNote(""); setError(null); } catch (e) { setError((e as Error).message); } };
+  const read = async (r: ArticleRow) => { try { setOpen(await api<Reading>(`/admin/api/articles/${r.id}`)); setError(null); } catch (e) { setError((e as Error).message); } };
   const decide = async (what: "approve" | "return") => {
     if (!open) return;
-    try { await post(`/admin/api/reviews/${open.id}/${what}`, what === "return" ? { note } : {}); setOpen(null); await t.reload(); onChange(); } catch (e) { setError((e as Error).message); }
+    try { await post(`/admin/api/reviews/${open.id}/${what}`); setOpen(null); await t.reload(); onChange(); } catch (e) { setError((e as Error).message); }
   };
   return (
     <section class="sec-box">
@@ -250,25 +251,27 @@ function Articles({ onChange }: { onChange: () => void }) {
             <td><b>{r.title || "Untitled"}</b></td>
             <td>{r.author} · {mail(r.author_email)}</td>
             <td>{r.films.join(", ") || <span class="meta">none</span>}</td>
-            <td><Pill kind={ARTICLE_PILL[r.state]}>{r.state === "review" ? (r.approved ? "to review: a change" : "to review: new") : ARTICLE_STATES[r.state].toLowerCase()}</Pill></td>
+            <td>{r.unread && <><Pill kind="soon">new message</Pill>{" "}</>}<Pill kind={ARTICLE_PILL[r.state]}>{r.state === "review" ? (r.approved ? "to review: a change" : "to review: new") : ARTICLE_STATES[r.state].toLowerCase()}</Pill></td>
             <td class="num meta">{r.state === "review" ? `submitted ${when(r.submitted_at)}` : when(r.updated_at)}</td>
             <td class="tbl__act">
-              {(r.state === "review" || r.approved) && <Button size="sm" kind={r.state === "review" ? "primary" : "secondary"} onClick={() => void read(r)}>Read</Button>}
+              {(r.state === "review" || r.state === "returned" || r.approved) && <Button size="sm" kind={r.state === "review" || r.unread ? "primary" : "secondary"} onClick={() => void read(r)}>Read</Button>}
               {r.state === "public" && <a class="f-btn f-btn--ghost f-btn--sm" href={`/article/${r.id}`} target="_blank" rel="noopener">Page</a>}
             </td>
           </tr>
         ))}
       </Table>
-      <Modal open={!!open} onClose={() => setOpen(null)} title={open ? `By ${open.author}` : ""}>
+      <Modal open={!!open} onClose={() => { setOpen(null); void t.reload(); onChange(); }} title={open ? `By ${open.author}` : ""}>
         {open && (
           <div class="rv-read">
             <h1>{open.title}</h1>
-            <p class="meta">{[open.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", "), open.spoilers ? "spoiler alert" : "", open.review ? (open.approved ? "waits for review: replaces the approved version" : "waits for review: first version") : open.published ? "the approved version, public" : "the approved version, offline"].filter(Boolean).join(" · ")}</p>
+            <p class="meta">{[open.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", "), open.spoilers ? "spoiler alert" : "", open.review ? (open.approved ? "waits for review: replaces the approved version" : "waits for review: first version") : open.returned ? "sent back: with its author, as they left it" : open.published ? "the approved version, public" : "the approved version, offline"].filter(Boolean).join(" · ")}</p>
             <DocView doc={open.body} stills={open.stills} />
-            {open.review && <Field label="A note for the author, when sending it back">{(id) => <Textarea id={id} class="l-short" maxLength={2000} value={note} onInput={(e) => setNote(e.currentTarget.value)} />}</Field>}
+            <h2 class="rv-read__talk">Conversation with {open.author}</h2>
+            <Thread key={open.id} path={`/admin/api/reviews/${open.id}/messages`} me="owner" names={{ owner: "The maintainer", author: open.author }} />
             <div class="l-actions">
-              <a href={`mailto:${open.author_email}`}>Write to {open.author}</a><span class="l-grow" />
-              {open.review && <Button kind="secondary" onClick={() => void decide("return")}>Send back</Button>}
+              <a href={`mailto:${open.author_email}`}>Mail {open.author}</a><span class="l-grow" />
+              {open.review && <span class="meta">It stays in review while you talk.</span>}
+              {open.review && <Button kind="secondary" title="Back to the author, to change it and submit it again" onClick={() => void decide("return")}>Send back</Button>}
               {open.review && <Button kind="approve" onClick={() => void decide("approve")}>Approve and publish</Button>}
             </div>
           </div>
@@ -317,8 +320,8 @@ export function Admin() {
   const [me, setMe] = useState("");
   const [tab, setTab] = useState<Tab>(tabOf);
   /** What waits for the owner, shown on the tabs. */
-  const [waits, setWaits] = useState({ decide: 0, review: 0 });
-  const count = () => { void api<{ decide: number; review: number }>("/admin/api/overview").then(setWaits).catch(() => null); };
+  const [waits, setWaits] = useState({ decide: 0, review: 0, messages: 0 });
+  const count = () => { void api<{ decide: number; review: number; messages: number }>("/admin/api/overview").then(setWaits).catch(() => null); };
   useEffect(() => {
     void api<{ email: string }>("/admin/api/whoami").then((r) => setMe(r.email)).catch(() => null);
     count();
@@ -326,7 +329,8 @@ export function Admin() {
     addEventListener("hashchange", moved);
     return () => removeEventListener("hashchange", moved);
   }, []);
-  const mark: Partial<Record<Tab, number>> = { accounts: waits.decide, articles: waits.review };
+  // Articles: what waits to be read, and conversations with an answer not seen yet.
+  const mark: Partial<Record<Tab, number>> = { accounts: waits.decide, articles: waits.review + waits.messages };
   return (
     <div class="admin">
       <header class="admin__head">

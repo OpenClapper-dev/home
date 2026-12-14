@@ -59,12 +59,14 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `DELETE /api/me/lists/:id` | | its items, relations and cover go, articles stay |
 | `PUT /api/me/lists/:id/cover` | the image itself (up to 2 MB; JPEG, PNG or WebP by its bytes) | `201 { cover }`: the new id, the one before is deleted; `413`, `415` |
 | `DELETE /api/me/lists/:id/cover` | | |
-| `GET /api/me/articles` | | `{ articles: [{ id, title, updated_at, approved, published, review, submitted_at, changed, note, films: [{ id, title, year }], lists, stills }] }` |
+| `GET /api/me/articles` | | `{ articles: [{ id, title, updated_at, approved, published, review, submitted_at, changed, returned, thread, unread, films: [{ id, title, year }], lists, stills }] }` |
 | `POST /api/me/articles` | | `201 { id }`, an empty draft |
-| `GET /api/me/articles/:id` | | `{ article: { id, title, body, spoilers, updated_at, approved, published, review, submitted_at, changed, note }, films, lists: [id] }`: the working copy and where it stands |
+| `GET /api/me/articles/:id` | | `{ article: { id, title, body, spoilers, updated_at, approved, published, review, submitted_at, changed, returned, thread, unread }, films, lists: [id] }`: the working copy and where it stands |
 | `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, spoilers?, films: [id], lists: [id] }`; at most 1 MB | as `GET`; saves the working copy and makes nothing public (`published` only takes an approved article offline or puts it back); `400` with `field` (an unknown film, a list or still that is not the author's); `409` when the text is changed while it waits for review |
 | `POST /api/me/articles/:id/submit` | | as `GET`: the working copy waits for the owner; `400` without a title, `409` when this version is approved already |
 | `POST /api/me/articles/:id/withdraw` | | as `GET`: out of the queue, changeable again |
+| `GET /api/me/articles/:id/messages` | | `{ messages: [{ id, from: "owner" \| "author" \| "system", text, created_at }] }`: the conversation about the review; reading marks it seen |
+| `POST /api/me/articles/:id/messages` | `{ text }` (at most 2000 characters) | `201`, as `GET`; `409` before the article was ever submitted |
 | `DELETE /api/me/articles/:id` | | |
 | `GET /api/me/stills` | | `{ stills: [{ id, film_id, film_title, film_year, width, height, bytes, caption, timecode (seconds or null), created_at, used }] }`, only stills whose two images arrived |
 | `POST /api/me/stills` | `{ film_id, width, height, caption?, timecode? }` | `201 { id }` |
@@ -78,10 +80,10 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | --- | --- |
 | `GET /admin/api/whoami` | `{ email }` of the operator |
 | `GET /admin/api/waitlist` | `?q=&state=confirmed\|pending&page=`: `{ waitlist, total, confirmed, everyone, page, per }`, newest first, 50 a page, the lists as lists, `tester` and `updates` as booleans |
-| `GET /admin/api/overview` | `{ decide, review }`: requests to decide and articles to review |
+| `GET /admin/api/overview` | `{ decide, review, messages }`: requests to decide, articles to review, conversations with an answer not seen yet |
 | `GET /admin/api/accounts` | `?q=&state=&page=`: `{ rows, total, page, per }`; requests and users in one list: `{ user_id, signup_id, username, email, background, motivation, origin: "request" \| "internal", at, state: "unconfirmed" \| "decide" \| "rejected" \| "invited" \| "active" \| "blocked", lists, articles }` |
-| `GET /admin/api/articles` | `?q=&state=review\|public\|offline\|draft&page=`: `{ rows, total, page, per }`, what waits first: `{ id, title, state, approved, submitted_at, published_at, updated_at, author, author_email, films }` |
-| `GET /admin/api/articles/:id` | one article to read: the working copy while it waits, else the approved copy, with `films` and `stills`; `404` for a draft that was never submitted |
+| `GET /admin/api/articles` | `?q=&state=review\|returned\|public\|offline\|draft&page=`: `{ rows, total, page, per }`, what waits first: `{ id, title, state, approved, unread, submitted_at, published_at, updated_at, author, author_email, films }` |
+| `GET /admin/api/articles/:id` | one article to read: the working copy while it waits or is sent back, else the approved copy, with `films` and `stills`; `404` for a draft that was never submitted |
 | `GET /admin/api/lists` | `?q=&state=public\|draft&page=`: `{ rows, total, page, per }`: `{ id, title, state, published_at, updated_at, author, author_email, films, articles }` |
 | `GET /admin/api/waitlist.csv` | the confirmed rows as CSV (email, tester, updates, platforms, systems, positions, other_position, years, languages, other_language, confirmed_at, invited_at) |
 | `PATCH /admin/api/waitlist/:id` | `{ invited: boolean }` |
@@ -89,8 +91,10 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `GET /admin/api/requests` | every submission with its entries |
 | `PATCH /admin/api/requests/:id` | `{ status: "new" \| "seen" \| "done" }` |
 | `DELETE /admin/api/requests/:id` | the entries go with it |
-| `POST /admin/api/reviews/:id/approve` | the submitted working copy becomes the approved one and is public |
-| `POST /admin/api/reviews/:id/return` | `{ note? }`: back to its author with the note; what is public stays |
+| `POST /admin/api/reviews/:id/approve` | the submitted working copy becomes the approved one and is public; the author is told by mail |
+| `POST /admin/api/reviews/:id/return` | `{ note? }`: back to its author to change and submit again, the note as a message in the conversation; what is public stays; the author is told by mail |
+| `GET /admin/api/reviews/:id/messages` | the conversation, as the author's route gives it; reading marks it seen by the owner |
+| `POST /admin/api/reviews/:id/messages` | `{ text }`: the owner writes; the author gets a mail for the first message they have not seen |
 | `GET /admin/api/signups` | every request for an account, newest first: `{ id, email, username, motivation, background, status, created_at, confirmed_at, decided_at }` |
 | `POST /admin/api/signups/:id/approve` | `201 { user, mailed }`: makes the user (name = username) and mails that the account is approved, with the link to set a password; `409` while the email is unconfirmed, when approved already, or when a user has the email |
 | `PATCH /admin/api/signups/:id` | `{ status: "rejected" \| "pending" }`; `409` for an approved request, or when the username was taken meanwhile |

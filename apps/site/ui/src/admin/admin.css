@@ -29,3 +29,4 @@
 .sec-box > .f-banner { margin: 0 var(--space-4) var(--space-4); }
 .users__secret { font-size: var(--text-body-lg); user-select: all; }
 .signup__why { min-width: 260px; max-width: 460px; white-space: pre-line; overflow-wrap: anywhere; }
+.rv-read__talk { margin-top: var(--space-4); padding-top: var(--space-4); border-top: var(--bw) solid var(--border-subtle); font: var(--weight-bold) var(--text-title)/var(--lh-snug) var(--font-sans); }

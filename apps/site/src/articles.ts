@@ -10,6 +10,8 @@
  * (/admin/api/reviews). An author submits the working copy for review; while it waits it cannot be
  * changed, only withdrawn. Approving a change to a published article replaces what is public;
  * until then the public keeps reading the approved copy. The rule is the same for every account.
+ * Author and owner talk about it in the article's conversation (thread.ts), where every step of the
+ * review is a line too; sending an article back returns it to its author to change and submit again.
  */
 import { type Doc, parseArticle, SHORT_ID, stillIds } from "@openclapper/home-vocab";
 import { currentUser, requireUser, shortId } from "./auth.ts";
@@ -17,6 +19,7 @@ import { filmsById } from "./films.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx, Env } from "./index.ts";
 import { stillsOut } from "./stills.ts";
+import { said, tellAuthor } from "./thread.ts";
 import { checked, FieldError } from "./validate.ts";
 
 interface ArticleRow {
@@ -27,13 +30,17 @@ interface ArticleRow {
   published_at: string | null;
   /** Waiting for the owner since. */
   submitted_at: string | null;
+  /** Sent back since: with its author, until it is submitted again. */
+  returned_at: string | null;
   reviewed_at: string | null;
-  /** What the owner wrote when sending a submission back. */
-  review_note: string | null;
+  /** From the query: how many lines the conversation has, and whether the owner wrote since the author last read it. */
+  thread: number; unread: number;
   created_at: string; updated_at: string;
 }
 
-const articleRow = (env: Env, id: string) => (SHORT_ID.test(id) ? env.DB.prepare("SELECT * FROM articles WHERE id = ?1").bind(id).first<ArticleRow>() : null);
+/** What every read of an article adds about its conversation. */
+const TALK = "(SELECT count(*) FROM review_messages m WHERE m.article_id = a.id) AS thread, EXISTS(SELECT 1 FROM review_messages m WHERE m.article_id = a.id AND m.author = 'owner' AND m.created_at > coalesce(a.author_seen_at, '')) AS unread";
+const articleRow = (env: Env, id: string) => (SHORT_ID.test(id) ? env.DB.prepare(`SELECT a.*, ${TALK} FROM articles a WHERE a.id = ?1`).bind(id).first<ArticleRow>() : null);
 
 async function ownArticle(ctx: Ctx, id: string): Promise<ArticleRow> {
   const user = await requireUser(ctx);
@@ -54,15 +61,18 @@ async function relations(env: Env, id: string) {
 /**
  * Where an article stands, for its author: `approved` (an approved copy exists), `published` (it is
  * public), `review` (the working copy waits for the owner), `changed` (the working copy differs from
- * the approved one, so there is something to submit), and the owner's note from the last time it came back.
+ * the approved one, so there is something to submit), `returned` (the owner sent it back), and of its
+ * conversation: `thread` (there is one) and `unread` (the owner wrote since the author last read it).
  */
-const standing = (r: Pick<ArticleRow, "title" | "body" | "spoilers" | "live_title" | "live_body" | "live_spoilers" | "published_at" | "submitted_at" | "review_note">) => ({
+const standing = (r: Pick<ArticleRow, "title" | "body" | "spoilers" | "live_title" | "live_body" | "live_spoilers" | "published_at" | "submitted_at" | "returned_at" | "thread" | "unread">) => ({
   approved: r.live_body !== null,
   published: r.published_at !== null,
   review: r.submitted_at !== null,
   submitted_at: r.submitted_at,
   changed: r.live_body === null || r.title !== r.live_title || r.body !== r.live_body || r.spoilers !== r.live_spoilers,
-  note: r.review_note,
+  returned: r.returned_at !== null,
+  thread: r.thread > 0,
+  unread: r.unread === 1,
 });
 
 async function editable(env: Env, row: ArticleRow) {
@@ -74,7 +84,7 @@ export function registerArticles(router: Router<Ctx>) {
   router.on("GET", "/api/me/articles", async (ctx) => {
     const user = await requireUser(ctx);
     const { results } = await ctx.env.DB.prepare(
-      "SELECT a.id, a.title, a.body, a.spoilers, a.live_title, a.live_body, a.live_spoilers, a.published_at, a.submitted_at, a.review_note, a.updated_at, (SELECT json_group_array(json_object('id', f.id, 'title', f.title, 'year', f.year)) FROM article_films af JOIN films f ON f.id = af.film_id WHERE af.article_id = a.id) AS films, (SELECT count(*) FROM article_lists al WHERE al.article_id = a.id) AS lists, (SELECT count(*) FROM article_stills s WHERE s.article_id = a.id) AS stills FROM articles a WHERE a.user_id = ?1 ORDER BY a.updated_at DESC",
+      `SELECT a.id, a.title, a.body, a.spoilers, a.live_title, a.live_body, a.live_spoilers, a.published_at, a.submitted_at, a.returned_at, a.updated_at, ${TALK}, (SELECT json_group_array(json_object('id', f.id, 'title', f.title, 'year', f.year)) FROM article_films af JOIN films f ON f.id = af.film_id WHERE af.article_id = a.id) AS films, (SELECT count(*) FROM article_lists al WHERE al.article_id = a.id) AS lists, (SELECT count(*) FROM article_stills s WHERE s.article_id = a.id) AS stills FROM articles a WHERE a.user_id = ?1 ORDER BY a.updated_at DESC`,
     ).bind(user.id).all<ArticleRow & { films: string; lists: number; stills: number }>();
     return json({ articles: results.map((r) => ({ id: r.id, title: r.title, updated_at: r.updated_at, ...standing(r), films: JSON.parse(r.films) as { id: number; title: string; year: number | null }[], lists: r.lists, stills: r.stills })) });
   });
@@ -128,21 +138,25 @@ export function registerArticles(router: Router<Ctx>) {
     const row = await ownArticle(ctx, id);
     if (!row.title.trim()) throw new FieldError("title", "an article needs a title before it goes to review");
     if (!standing(row).changed) throw new HttpError(409, "this version is approved already");
-    if (!row.submitted_at) await ctx.env.DB.prepare("UPDATE articles SET submitted_at = ?2, review_note = NULL WHERE id = ?1").bind(id, new Date().toISOString()).run();
+    const now = new Date().toISOString();
+    if (!row.submitted_at) await ctx.env.DB.batch([
+      ctx.env.DB.prepare("UPDATE articles SET submitted_at = ?2, returned_at = NULL WHERE id = ?1").bind(id, now),
+      said(ctx.env, id, "system", row.thread ? "Submitted again for review." : "Submitted for review.", now),
+    ]);
     return json(await editable(ctx.env, (await articleRow(ctx.env, id))!));
   });
 
   /** Takes the submission back, so the article can be changed again. */
   router.on("POST", "/api/me/articles/:id/withdraw", async (ctx, { id }) => {
-    await ownArticle(ctx, id);
-    await ctx.env.DB.prepare("UPDATE articles SET submitted_at = NULL WHERE id = ?1").bind(id).run();
+    const row = await ownArticle(ctx, id);
+    if (row.submitted_at) await ctx.env.DB.batch([ctx.env.DB.prepare("UPDATE articles SET submitted_at = NULL WHERE id = ?1").bind(id), said(ctx.env, id, "system", "Withdrawn by the author.")]);
     return json(await editable(ctx.env, (await articleRow(ctx.env, id))!));
   });
 
   router.on("DELETE", "/api/me/articles/:id", async (ctx, { id }) => {
     await ownArticle(ctx, id);
     await ctx.env.DB.batch([
-      ...["article_films", "article_lists", "article_stills"].map((t) => ctx.env.DB.prepare(`DELETE FROM ${t} WHERE article_id = ?1`).bind(id)),
+      ...["article_films", "article_lists", "article_stills", "review_messages"].map((t) => ctx.env.DB.prepare(`DELETE FROM ${t} WHERE article_id = ?1`).bind(id)),
       ctx.env.DB.prepare("DELETE FROM articles WHERE id = ?1").bind(id),
     ]);
     return json({ ok: true });
@@ -173,22 +187,42 @@ export function registerArticles(router: Router<Ctx>) {
 
   // What waits is listed and read through the owner's table of articles (overview.ts); here is the decision.
 
-  /** The working copy becomes the approved one and is public. */
-  router.on("POST", "/admin/api/reviews/:id/approve", async ({ env }, { id }) => {
+  /** Whom a decision is told to. */
+  const authorOf = (env: Env, userId: string) => env.DB.prepare("SELECT email, name FROM users WHERE id = ?1").bind(userId).first<{ email: string; name: string }>();
+
+  /** The working copy becomes the approved one and is public; the author is told by mail. */
+  router.on("POST", "/admin/api/reviews/:id/approve", async (ctx, { id }) => {
+    const { env } = ctx;
     const row = await articleRow(env, id);
     if (!row || !row.submitted_at) throw new HttpError(404, "nothing to review");
     const now = new Date().toISOString();
-    await env.DB.prepare("UPDATE articles SET live_title = title, live_body = body, live_spoilers = spoilers, published_at = coalesce(published_at, ?2), submitted_at = NULL, reviewed_at = ?2, review_note = NULL WHERE id = ?1").bind(id, now).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE articles SET live_title = title, live_body = body, live_spoilers = spoilers, published_at = coalesce(published_at, ?2), submitted_at = NULL, returned_at = NULL, reviewed_at = ?2 WHERE id = ?1").bind(id, now),
+      said(env, id, "system", "Approved and published.", now),
+    ]);
+    const author = await authorOf(env, row.user_id);
+    if (author) await tellAuthor(ctx, { id, title: row.title, ...author }, "approved");
     return json({ ok: true });
   });
 
-  /** JSON { note? }: back to its author, with what the owner wants to say. What is public stays as it is. */
-  router.on("POST", "/admin/api/reviews/:id/return", async ({ env, request }, { id }) => {
-    const b = await readJson<{ note?: unknown }>(request);
+  /**
+   * JSON { note? }: back to its author to change and submit again; the note, when there is one, is
+   * the owner's message in the conversation. What is public stays as it is. The author is told by mail.
+   */
+  router.on("POST", "/admin/api/reviews/:id/return", async (ctx, { id }) => {
+    const { env } = ctx;
+    const b = await readJson<{ note?: unknown }>(ctx.request);
     const note = typeof b.note === "string" ? b.note.trim().slice(0, 2000) : "";
     const row = await articleRow(env, id);
     if (!row || !row.submitted_at) throw new HttpError(404, "nothing to review");
-    await env.DB.prepare("UPDATE articles SET submitted_at = NULL, reviewed_at = ?2, review_note = ?3 WHERE id = ?1").bind(id, new Date().toISOString(), note || null).run();
+    const now = new Date();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE articles SET submitted_at = NULL, returned_at = ?2, reviewed_at = ?2 WHERE id = ?1").bind(id, now.toISOString()),
+      ...(note ? [said(env, id, "owner", note, now.toISOString())] : []),
+      said(env, id, "system", "Sent back to the author.", new Date(now.getTime() + 1).toISOString()),
+    ]);
+    const author = await authorOf(env, row.user_id);
+    if (author) await tellAuthor(ctx, { id, title: row.title, ...author }, "returned");
     return json({ ok: true });
   });
 }

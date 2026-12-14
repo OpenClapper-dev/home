@@ -87,6 +87,26 @@ export async function sendAccountMail(mailer: Mailer, env: { MAIL_FROM: string; 
   await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
 }
 
+/**
+ * What an author is told by mail about an article in review: the owner wrote in its conversation,
+ * it came back, or it is public. The mail says that and links there; the words themselves stay on the site.
+ */
+export async function sendReviewMail(mailer: Mailer, env: { MAIL_FROM: string }, to: string, name: string, title: string, link: string, kind: "message" | "approved" | "returned"): Promise<void> {
+  const say = {
+    message: { subject: `A message about your article "${title}"`, line: `The maintainer wrote to you about your article "${title}", ${name}.`, button: "Read and answer" },
+    returned: { subject: `Your article "${title}" is back with you`, line: `Your article "${title}" came back from review, ${name}: see what the maintainer wrote, change what you want, and submit it again.`, button: "Open the article" },
+    approved: { subject: `Your article "${title}" is public`, line: `Your article "${title}" is approved and public, ${name}.`, button: "See it" },
+  }[kind];
+  const text = [say.line, "", link, "", "openclapper.org"].join("\n");
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+<p>${escapeHtml(say.line)}</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
+<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p style="color:#46464C;font-size:14px">openclapper.org</p>
+</body></html>`;
+  await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
+}
+
 const RESEND = "https://api.resend.com/emails";
 
 /** Resend's send endpoint: one JSON POST with the API key as a bearer token; anything but 2xx is an error with Resend's message. */

@@ -17,10 +17,10 @@ export interface ListSummary { id: string; title: string; cover: string | null; 
 export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string }; items: Item[] }
 /**
  * Where an article stands (apps/site/src/articles.ts): an approved copy exists, it is public, the
- * working copy waits for the owner, the working copy differs from the approved one, and the owner's
- * note from the last time it came back.
+ * working copy waits for the owner, the working copy differs from the approved one, the owner sent it
+ * back, there is a conversation about it, and the owner wrote in it since the author last read it.
  */
-export interface Standing { approved: boolean; published: boolean; review: boolean; submitted_at: string | null; changed: boolean; note: string | null }
+export interface Standing { approved: boolean; published: boolean; review: boolean; submitted_at: string | null; changed: boolean; returned: boolean; thread: boolean; unread: boolean }
 export interface ArticleSummary extends Standing { id: string; title: string; updated_at: string; films: { id: number; title: string; year: number | null }[]; lists: number; stills: number }
 export interface EditableArticle { article: Standing & { id: string; title: string; body: Doc; spoilers: boolean; updated_at: string }; films: Film[]; lists: string[] }
 /** A still as the library lists it. */

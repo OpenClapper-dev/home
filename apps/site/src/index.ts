@@ -17,6 +17,7 @@ import { registerOverview } from "./overview.ts";
 import { registerPages } from "./pages.ts";
 import { registerSignup } from "./signup.ts";
 import { registerStills } from "./stills.ts";
+import { registerThread } from "./thread.ts";
 import { FieldError } from "./validate.ts";
 
 export interface Env {
@@ -68,6 +69,7 @@ registerPages(router);
 registerCommunity(router);
 registerSignup(router);
 registerOverview(router);
+registerThread(router);
 
 const isLocal = (url: URL) => url.hostname === "localhost" || url.hostname === "127.0.0.1";
 

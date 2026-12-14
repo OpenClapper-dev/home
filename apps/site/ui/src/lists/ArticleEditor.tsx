@@ -4,7 +4,8 @@
  * preview can be hidden (kept in localStorage); shown, it follows the caret: it scrolls to the block
  * that is being written, as far as that block shows in it. Saved by the button and by itself once a minute.
  * Saving makes nothing public: an article is submitted for the owner's review, and while it waits it
- * cannot be changed, only withdrawn.
+ * cannot be changed, only withdrawn. Once submitted, the article has a conversation with the owner
+ * (Thread.tsx), which stays with it.
  */
 import { Banner, Button, Check, Chip, Field, Input, Modal, Spinner } from "@openclapper/home-ui";
 import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
@@ -13,6 +14,7 @@ import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, type EditableArticle, type ListSummary, type Still, type StillInfo } from "./api.ts";
 import { Editor } from "./Editor.tsx";
 import { FilmSearch } from "./FilmSearch.tsx";
+import { Thread } from "./Thread.tsx";
 import { ArticleState, DocView, EnglishNote, Poster, ReviewNote } from "./parts.tsx";
 import { ME, navigate } from "./route.ts";
 
@@ -74,7 +76,7 @@ export function ArticleEditor({ id }: { id: string }) {
   const { article, films } = data;
   const change = (next: Partial<EditableArticle>) => { version.current++; setData({ ...data, ...next }); setDirty(true); };
   /** What the Worker says about where the article stands, taken over without touching the text in the editor. */
-  const stand = (saved: EditableArticle) => setData((d) => d && { ...d, article: { ...d.article, approved: saved.article.approved, published: saved.article.published, review: saved.article.review, submitted_at: saved.article.submitted_at, changed: saved.article.changed, note: saved.article.note, updated_at: saved.article.updated_at } });
+  const stand = (saved: EditableArticle) => setData((d) => d && { ...d, article: { ...d.article, approved: saved.article.approved, published: saved.article.published, review: saved.article.review, submitted_at: saved.article.submitted_at, changed: saved.article.changed, returned: saved.article.returned, thread: saved.article.thread, unread: saved.article.unread, updated_at: saved.article.updated_at } });
   const save = async (published = article.published): Promise<boolean> => {
     setBusy(true);
     const sent = version.current;
@@ -121,8 +123,14 @@ export function ArticleEditor({ id }: { id: string }) {
         <Button loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
       </div>
       {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
-      {locked && <Banner kind="info" title="Waiting for review" role="status">{article.published ? "The version that is public stays public until this one is approved. " : "The article is not public yet. "}It cannot be changed while it waits; withdraw it to keep writing.</Banner>}
-      {!locked && article.note && <Banner kind="warn" title="Back from review, with a note" role="status">{article.note}</Banner>}
+      {locked && <Banner kind="info" title="Waiting for review" role="status">{article.published ? "The version that is public stays public until this one is approved. " : "The article is not public yet. "}It cannot be changed while it waits; withdraw it to keep writing. You can talk with the maintainer below in the meantime.</Banner>}
+      {!locked && article.returned && <Banner kind="warn" title="Back from review" role="status">The maintainer sent the article back to you: see the conversation below, change what you want, and submit it again.</Banner>}
+      {article.thread && (
+        <details class="th-box" open={locked || article.returned || article.unread}>
+          <summary>Conversation with the maintainer{article.unread && <span class="pill pill--soon">New message</span>}</summary>
+          <Thread key={id} path={`/api/me/articles/${id}/messages`} me="author" names={{ owner: "The maintainer", author: "You" }} />
+        </details>
+      )}
       {!locked && article.published && (dirty || article.changed) && <Banner kind="info" title="Readers still see the approved version" role="status">Your changes are saved here and go public once you submit them and they are approved.</Banner>}
       <Modal open={asking} onClose={() => setAsking(false)} title="Submit for review">
         <ReviewNote />

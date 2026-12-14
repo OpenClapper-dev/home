@@ -74,7 +74,7 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["review_messages", "article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 /** An article becomes public the only way there is: its author submits it, the owner approves it. */
@@ -435,19 +435,60 @@ describe("the review of articles", () => {
     await json(call("GET", `/api/articles/${id}`), 404);
     expect(await waiting()).toMatchObject([{ id, title: "First", author: "Andrea", author_email: "andrea@example.test", state: "review", approved: false }]);
     expect(await json(admin("GET", `/admin/api/articles/${id}`), 200)).toMatchObject({ id, title: "First", review: true, approved: false, published: false, body: text("one") });
-    expect(await json(admin("GET", "/admin/api/overview"), 200)).toEqual({ decide: 0, review: 1 });
-    // Sent back with a word: out of the queue, changeable again, the note with it.
+    expect(await json(admin("GET", "/admin/api/overview"), 200)).toEqual({ decide: 0, review: 1, messages: 0 });
+    // The two talk in the article's conversation, where the steps of the review are lines too.
+    const author = (method: string, body?: unknown) => call(method, `/api/me/articles/${id}/messages`, { cookie: me.cookie, body });
+    const owner = (method: string, body?: unknown) => admin(method, `/admin/api/reviews/${id}/messages`, body);
+    const lines = (r: any) => r.messages.map((m: any) => [m.from, m.text]);
+    expect(lines(await json(author("GET"), 200))).toEqual([["system", "Submitted for review."]]);
+    await json(call("GET", `/api/me/articles/${id}/messages`, { cookie: stranger.cookie }), 404);
+    await json(call("GET", `/admin/api/reviews/${id}/messages`), 401);
+    await json(owner("POST", { text: " " }), 400);
+    sent.length = 0;
+    await json(owner("POST", { text: "Is the second half yours, or a summary?" }), 201);
+    await json(owner("POST", { text: "I ask because it reads differently." }), 201);
+    // One mail for what the author has not seen, not one per message.
+    expect(sent.map((m) => [m.to, m.subject])).toEqual([["andrea@example.test", 'A message about your article "First"']]);
+    expect(sent[0].text).toContain(`https://openclapper.example/me/articles/${id}`);
+    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ thread: true, unread: true });
+    expect(lines(await json(author("POST", { text: "All mine. I wrote it on a train." }), 201)).slice(-1)).toEqual([["author", "All mine. I wrote it on a train."]]);
+    await json(author("GET"), 200);
+    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article.unread).toBe(false);
+    // The owner sees that an answer waits, until he read it.
+    expect((await json(admin("GET", "/admin/api/overview"), 200)).messages).toBe(1);
+    expect((await waiting())[0].unread).toBe(true);
+    await json(owner("GET"), 200);
+    expect((await json(admin("GET", "/admin/api/overview"), 200)).messages).toBe(0);
+    await json(owner("POST", { text: "Thank you." }), 201);
+    expect(sent).toHaveLength(2); // the author had read: a new mail
+
+    // Sent back with a word: out of the queue, with its author, changeable again; the word is in the conversation.
+    sent.length = 0;
     await json(admin("POST", `/admin/api/reviews/${id}/return`, { note: " Let us talk about the second half. " }), 200);
+    expect(sent.map((m) => m.subject)).toEqual(['Your article "First" is back with you']);
+    expect(lines(await json(author("GET"), 200)).slice(-2)).toEqual([["owner", "Let us talk about the second half."], ["system", "Sent back to the author."]]);
+    expect((await json(admin("GET", "/admin/api/articles?state=returned"), 200)).rows).toMatchObject([{ id, state: "returned" }]);
+    expect(await json(admin("GET", `/admin/api/articles/${id}`), 200)).toMatchObject({ review: false, returned: true, body: text("one") });
     expect(await waiting()).toEqual([]);
-    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, note: "Let us talk about the second half.", published: false });
+    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, returned: true, published: false });
     await json(admin("POST", `/admin/api/reviews/${id}/return`, {}), 404);
     await json(admin("POST", `/admin/api/reviews/${id}/approve`), 404);
     // Withdrawing works like that from the author's side.
     await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
     await json(call("POST", `/api/me/articles/${id}/withdraw`, { cookie: stranger.cookie }), 404);
-    expect((await json(call("POST", `/api/me/articles/${id}/withdraw`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, note: null });
+    expect((await json(call("POST", `/api/me/articles/${id}/withdraw`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, returned: false });
+    expect(lines(await json(author("GET"), 200)).slice(-2)).toEqual([["system", "Submitted again for review."], ["system", "Withdrawn by the author."]]);
     await json(put({ body: text("two") }), 200);
+    sent.length = 0;
     await publish(me.cookie, id);
+    expect(sent.map((m) => [m.subject, m.text.includes(`https://openclapper.example/article/${id}`)])).toEqual([['Your article "First" is public', true]]);
+    expect(lines(await json(author("GET"), 200)).slice(-1)).toEqual([["system", "Approved and published."]]);
+    // An article that was never submitted has no conversation to write in.
+    const quiet = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
+    await json(call("POST", `/api/me/articles/${quiet.id}/messages`, { cookie: me.cookie, body: { text: "Hello?" } }), 409);
+    await json(admin("POST", `/admin/api/reviews/${quiet.id}/messages`, { text: "Hello?" }), 409);
+    await json(admin("GET", "/admin/api/reviews/aaaaaaaaaaaa/messages"), 404);
+    await json(call("DELETE", `/api/me/articles/${quiet.id}`, { cookie: me.cookie }), 200);
     expect((await json(call("GET", `/api/articles/${id}`), 200)).article).toMatchObject({ title: "First", body: text("two"), published: true });
     expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ approved: true, published: true, review: false, changed: false });
     await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 409); // nothing new to read
