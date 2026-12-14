@@ -4,7 +4,7 @@
  * two images go up as the bodies of two PUTs (apps/site/src/stills.ts).
  */
 import { Banner, Button, Spinner } from "@openclapper/home-ui";
-import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
+import { type Film, formatTimecode, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, type Still, stillUrl } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
@@ -73,6 +73,16 @@ export function Stills() {
     if (text.trim() === (s.caption ?? "")) return;
     try { await api("PATCH", `/api/me/stills/${s.id}`, { caption: text }); await load(); } catch (e) { setError((e as Error).message); }
   };
+  /** Where in the film the still is: typed as 1:23:45, checked by the Worker; an empty field clears it. */
+  const timecode = async (s: Still, input: HTMLInputElement) => {
+    const text = input.value.trim();
+    if (text === (s.timecode === null ? "" : formatTimecode(s.timecode))) return;
+    try {
+      const r = await api<{ timecode: number | null }>("PATCH", `/api/me/stills/${s.id}`, { timecode: text || null });
+      input.value = r.timecode === null ? "" : formatTimecode(r.timecode);
+      await load();
+    } catch (e) { setError(`${(e as Error).message} (${s.film_title})`); }
+  };
   const remove = async (s: Still) => {
     if (!confirm("Delete this still?")) return;
     try { await api("DELETE", `/api/me/stills/${s.id}`); await load(); } catch (e) { setError((e as Error).message); }
@@ -92,6 +102,7 @@ export function Stills() {
                 <a href={stillUrl(s.id, "full")} target="_blank" rel="noopener"><img src={stillUrl(s.id, "thumb")} alt={s.caption ?? `Still from ${g.title}`} loading="lazy" style={{ aspectRatio: `${s.width} / ${s.height}` }} /></a>
                 <figcaption>
                   <input class="ed__caption" defaultValue={s.caption ?? ""} placeholder="Caption (optional)" maxLength={LIST_LIMITS.caption} aria-label="Caption" onBlur={(e) => void caption(s, e.currentTarget.value)} />
+                  <input class="ed__caption l-timecode num" defaultValue={s.timecode === null ? "" : formatTimecode(s.timecode)} placeholder="1:23:45" maxLength={8} inputMode="numeric" aria-label="Time in the film" title="Time in the film (optional)" onBlur={(e) => void timecode(s, e.currentTarget)} />
                   <span class="meta num">{s.used ? `used ${s.used}×` : "unused"}</span>
                   <Button kind="ghost" size="sm" disabled={s.used > 0} title={s.used > 0 ? "An article embeds this still" : undefined} onClick={() => void remove(s)}>Delete</Button>
                 </figcaption>

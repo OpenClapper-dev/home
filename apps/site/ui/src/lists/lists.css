@@ -136,6 +136,7 @@ a.l-row__t1:hover { text-decoration: underline; }
 .l-tile img { display: block; width: 100%; height: auto; border-radius: var(--radius-xs); background: var(--photo-bg); }
 .l-tile figcaption { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
 .l-tile figcaption .meta { white-space: nowrap; }
+.l-timecode { flex: 0 0 76px; min-width: 0; text-align: center; }
 .l-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); min-height: 120px; padding: var(--space-4); border: var(--bw-strong) dashed var(--border); border-radius: var(--radius-md); color: var(--text-dim); font-size: var(--text-body); text-align: center; }
 .l-drop.is-over { border-color: var(--accent); background: var(--accent-tint); color: var(--text); }
 .l-drop__error { color: var(--danger); font-weight: var(--weight-semibold); }
@@ -146,8 +147,8 @@ a.l-row__t1:hover { text-decoration: underline; }
 .ed__tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-bottom: var(--bw) solid var(--border-subtle); border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--surface-sunken); }
 .ed__doc { display: flex; flex-direction: column; gap: var(--space-3); min-height: 360px; padding: var(--space-4); font-size: var(--text-body-lg); line-height: 1.6; }
 .ed__b { outline: 0; min-height: 1.6em; overflow-wrap: anywhere; white-space: pre-wrap; }
-/* The hint shows in the block that is being written, and in a document that is still empty: not on every empty line. */
-.ed__b:not(.ed__b--ol):empty:focus::before, .ed__b:not(.ed__b--ol):only-child:empty::before { content: attr(data-ph); color: var(--text-disabled); pointer-events: none; }
+/* The hint shows only in a document that is still empty: not on every empty line, nor at the caret. */
+.ed__b:not(.ed__b--ol):only-child:empty::before { content: attr(data-ph); color: var(--text-disabled); pointer-events: none; }
 .ed__b a { cursor: text; }
 .ed__b--quote { padding-left: var(--space-4); border-left: var(--bw-selected) solid var(--border-strong); color: var(--text-dim); }
 .ed__b--li { display: list-item; list-style: disc; margin-left: 1.2em; }
@@ -192,6 +193,14 @@ a.l-row__t1:hover { text-decoration: underline; }
 .ed__thumbs button:hover, .ed__thumbs button:focus-visible { border-color: var(--accent); color: var(--text); }
 .ed__thumbs img { display: block; width: 100%; height: auto; border-radius: var(--radius-xs); background: var(--photo-bg); }
 .ed__thumbs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Room between two blocks: three sizes, the same on the page and in the editor, where it is a box one can see. */
+.l-space--s, .ed__space--s { min-height: 24px; }
+.l-space--m, .ed__space--m { min-height: 56px; }
+.l-space--l, .ed__space--l { min-height: 112px; }
+.ed__space { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border: var(--bw) dashed var(--border); border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--text-dim); font-size: var(--text-small); }
+.ed__space-name { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-2); font-weight: var(--weight-semibold); }
+.ed__space .ed__tool { min-width: 28px; height: 24px; }
+.ed__space--s .f-btn--sm, .ed__space--s .ed__tool { height: 20px; }
 .ed__still { margin: 0; padding: var(--space-2); border: var(--bw) solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); }
 .ed__still img { display: block; width: 100%; height: auto; border-radius: var(--radius-xs); background: var(--photo-bg); }
 .ed__still figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--text-small); }

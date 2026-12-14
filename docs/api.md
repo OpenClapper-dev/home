@@ -21,7 +21,7 @@ Public, no session. A draft answers `404` to everyone but its author.
 | Route | Answer |
 | --- | --- |
 | `GET /api/lists/:id` | `{ list: { id, title, intro, author, published, published_at, updated_at }, items: [{ film, note, rating, tags, articles: [{ id, title, spoilers }] }], articles: [{ id, title, spoilers }] }`: per film the published articles related to this list and that film; `articles` are those related to the list but to none of its films |
-| `GET /api/articles/:id` | `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption } } }` |
+| `GET /api/articles/:id` | `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
 | `GET /media/stills/:id/:part` | the image (`full` or `thumb`), `cache-control: public, max-age=31536000, immutable`; `304` on `If-None-Match` |
 | `GET /list/:id`, `GET /article/:id` | the page (HTML) with the title in `<title>` and `og:title`; `404` with the same page for an unknown id |
 
@@ -50,10 +50,10 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `GET /api/me/articles/:id` | | `{ article: { id, title, body, published, spoilers, updated_at }, films, lists: [id] }` |
 | `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, spoilers?, films: [id], lists: [id] }`; at most 1 MB | as `GET`; `400` with `field` (an unknown film, a list or still that is not the author's, a title missing on publish) |
 | `DELETE /api/me/articles/:id` | | |
-| `GET /api/me/stills` | | `{ stills: [{ id, film_id, film_title, film_year, width, height, bytes, caption, created_at, used }] }`, only stills whose two images arrived |
-| `POST /api/me/stills` | `{ film_id, width, height, caption? }` | `201 { id }` |
+| `GET /api/me/stills` | | `{ stills: [{ id, film_id, film_title, film_year, width, height, bytes, caption, timecode (seconds or null), created_at, used }] }`, only stills whose two images arrived |
+| `POST /api/me/stills` | `{ film_id, width, height, caption?, timecode? }` | `201 { id }` |
 | `PUT /api/me/stills/:id/:part` | the image itself (`full` up to 5 MB, `thumb` up to 400 KB; JPEG, PNG or WebP by its bytes) | `201`; `200 { already: true }` when stored; `413`, `415` |
-| `PATCH /api/me/stills/:id` | `{ caption }` | |
+| `PATCH /api/me/stills/:id` | `{ caption?, timecode? }`, each changed only when sent; `timecode` is seconds or `"1:23:45"`, `null` clears it | `{ ok, caption, timecode }`; `400` with `field` |
 | `DELETE /api/me/stills/:id` | | `409` while an article embeds it |
 
 ## Admin (behind Access)

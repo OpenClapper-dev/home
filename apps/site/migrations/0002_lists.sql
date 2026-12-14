@@ -96,6 +96,7 @@ CREATE TABLE stills (
   height INTEGER NOT NULL,
   bytes INTEGER NOT NULL DEFAULT 0,
   caption TEXT,
+  timecode INTEGER,                        -- where in the film, in seconds
   created_at TEXT NOT NULL
 );
 CREATE INDEX stills_user ON stills(user_id, film_id);

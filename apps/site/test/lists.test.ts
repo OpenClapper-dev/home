@@ -252,6 +252,11 @@ describe("stills", () => {
     await json(call("GET", `/media/stills/${id}/poster`), 404);
 
     await json(call("PATCH", `/api/me/stills/${id}`, { cookie: me.cookie, body: { caption: "Closing shot" } }), 200);
+    // Where in the film: typed as a time, kept as seconds; sending one field leaves the other.
+    expect(await json(call("PATCH", `/api/me/stills/${id}`, { cookie: me.cookie, body: { timecode: "1:58:07" } }), 200)).toMatchObject({ caption: "Closing shot", timecode: 7087 });
+    expect((await json(call("PATCH", `/api/me/stills/${id}`, { cookie: me.cookie, body: { timecode: "nope" } }), 400)).field).toBe("timecode");
+    expect((await json(call("GET", "/api/me/stills", { cookie: me.cookie }), 200)).stills[0]).toMatchObject({ caption: "Closing shot", timecode: 7087 });
+    expect(await json(call("PATCH", `/api/me/stills/${id}`, { cookie: me.cookie, body: { timecode: null } }), 200)).toMatchObject({ caption: "Closing shot", timecode: null });
     await json(call("PATCH", `/api/me/stills/${id}`, { cookie: stranger.cookie, body: { caption: "x" } }), 404);
     const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
     await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { body: { blocks: [{ type: "still", id, caption: "" }] } } }), 200);
@@ -277,7 +282,7 @@ describe("articles", () => {
 
     await json(call("POST", "/api/me/articles"), 401);
     const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    const body = { blocks: [{ type: "h1", spans: [{ text: "The doorway" }] }, { type: "p", spans: [{ text: "Twice, " }, { text: "framed", b: true, href: "https://example.org/" }] }, { type: "still", id: still, caption: "Twelve years later" }, { type: "li", spans: [{ text: "one" }] }] };
+    const body = { blocks: [{ type: "h1", spans: [{ text: "The doorway" }] }, { type: "p", spans: [{ text: "Twice, " }, { text: "framed", b: true, href: "https://example.org/" }] }, { type: "still", id: still, caption: "Twelve years later" }, { type: "space", size: "l" }, { type: "li", spans: [{ text: "one" }] }] };
     const put = (over: Record<string, unknown>, cookie = me.cookie) => call("PUT", `/api/me/articles/${id}`, { cookie, body: { title: "The doorway, twice", body, films: [3114], lists: [list.id, draftList.id], ...over } });
     expect((await json(put({ films: [42] }), 400)).field).toBe("films");
     expect((await json(put({ lists: [theirs.id] }), 400)).field).toBe("lists");

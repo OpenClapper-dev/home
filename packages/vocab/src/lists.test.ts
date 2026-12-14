@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isSafeHref, parseArticle, parseDoc, parseList, parseTags, stillIds } from "./lists.ts";
+import { formatTimecode, isSafeHref, parseArticle, parseDoc, parseList, parseTags, parseTimecode, stillIds } from "./lists.ts";
 import type { SubmissionError } from "./submissions.ts";
 
 const field = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as SubmissionError).field; } return null; };
@@ -25,6 +25,7 @@ test("document: known blocks only, marks kept, equal runs joined, empty runs dro
     { type: "li", spans: [] },
     { type: "h2", spans: [{ text: "x" }] },
     { type: "ol", spans: [{ text: "one" }] },
+    { type: "space", size: "m" },
   ] });
   assert.deepEqual(doc.blocks, [
     { type: "p", spans: [{ text: "ab" }, { text: "c", b: true, i: true, href: "https://example.org/x" }] },
@@ -32,15 +33,24 @@ test("document: known blocks only, marks kept, equal runs joined, empty runs dro
     { type: "li", spans: [] },
     { type: "h2", spans: [{ text: "x" }] },
     { type: "ol", spans: [{ text: "one" }] },
+    { type: "space", size: "m" },
   ]);
   assert.deepEqual(stillIds({ blocks: [...doc.blocks, doc.blocks[1]] }), ["abcdefgh2345"]);
   assert.equal(field(() => parseDoc({ blocks: [{ type: "script", spans: [] }] })), "body.0");
   assert.equal(field(() => parseDoc({ blocks: [{ type: "h4", spans: [] }] })), "body.0");
+  assert.equal(field(() => parseDoc({ blocks: [{ type: "space", size: "xl" }] })), "body.0");
   assert.equal(field(() => parseDoc({ blocks: [{ type: "p", spans: [{ text: "x", href: "javascript:alert(1)" }] }] })), "body.0");
   assert.equal(field(() => parseDoc({ blocks: [{ type: "still", id: "../x" }] })), "body.0");
   assert.equal(field(() => parseDoc("<p>")), "body");
   assert.equal(isSafeHref("mailto:a@example.org"), true);
   assert.equal(isSafeHref("data:text/html,x"), false);
+});
+
+test("timecode: typed as h:mm:ss, m:ss or seconds, kept as seconds", () => {
+  assert.deepEqual([parseTimecode("1:23:45"), parseTimecode("83:45"), parseTimecode(" 7 "), parseTimecode(5025), parseTimecode(""), parseTimecode(null)], [5025, 5025, 7, 5025, null, null]);
+  assert.equal(formatTimecode(5025), "1:23:45");
+  assert.equal(formatTimecode(7), "0:00:07");
+  for (const bad of ["1:75:00", "abc", "1:2:3:4", -1, 1.5, 90000]) assert.equal(field(() => parseTimecode(bad)), "timecode");
 });
 
 test("article: related to any number of films and lists, also none; a title only once it is published", () => {

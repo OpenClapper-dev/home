@@ -80,6 +80,7 @@ An article's body is a document of blocks (`Doc`), stored as JSON. It is never H
 | --- | --- |
 | `p`, `h1`, `h2`, `h3`, `quote`, `li`, `ol` | `spans`: runs of text, each with optional `b`, `i` and `href` (http, https or mailto only). The three headings are levels under the article's title (the page's `h2` to `h4`). `li` is an item of a bullet list, `ol` of a numbered one; consecutive items of one kind render as one list. |
 | `still` | the `id` of a still in the author's library and the `caption` it carries in this article |
+| `space` | empty room between two blocks, `size` `s`, `m` or `l`. Empty paragraphs are not shown on the page, so room has to be asked for. In the editor it is a dashed box with its three sizes. |
 
 `parseDoc` checks every block; the Worker refuses what it does not know. A new kind of block (the
 "special components" to come) is added in `lists.ts` first, then to `DocView` (`parts.tsx`) and the editor.
@@ -103,9 +104,15 @@ the browser supports that; on a still it always does.
 - **Links**: "Link" (or Ctrl+K) opens a small field at the selection for the address; inside a link
   it shows that link's address, to change or remove. With nothing selected, the address itself is
   written and linked. An address pasted onto selected text links that text.
+- **Space**: puts a space block after the block the caret is in.
 - **Stills**: "Still" opens the library in a dialog, grouped by film (the films the article is
   related to first), with a search over film and caption. The still goes in after the block the
   caret was in.
+
+Both editors (list and article) save with the button and **by themselves once a minute** when
+something changed (`AUTOSAVE_MS`); a save keeps what was typed while it ran, the bar says when it
+last saved, and leaving the page with unsaved changes asks first. Autosave saves the state as it is,
+so changes to a published list or article go public with it.
 
 The preview can be hidden ("Hide preview", kept in the browser); the editor is then one centred
 column. Shown, it stays in view and follows the caret: every element of the rendered document
@@ -116,6 +123,9 @@ Known limits: a selection cannot span two blocks; no undo across a split or a jo
 between blocks only from a block's first or last position.
 
 ## Stills
+
+A still can carry the **time in its film** (optional): typed in the library as `1:23:45` (or `83:45`,
+or seconds), stored as seconds, shown in front of the caption wherever the still is embedded.
 
 The library holds the author's stills, each belonging to **one film**; an article embeds stills of
 any film (the caption under it names the film). Uploading: the browser scales the picture to at most

@@ -2,12 +2,13 @@
  * One list as its author edits it: title, introduction, the films in order with an optional note, a
  * rating and free tags. Saved whole. A film is moved by dragging its handle onto another row (the
  * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
+ * Saved by the button and by itself once a minute.
  */
 import { Banner, Button, cx, Field, Input, Spinner, Textarea } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS, RATING_MAX } from "@openclapper/home-vocab";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
-import { api, type EditableList, type Item } from "./api.ts";
+import { api, AUTOSAVE_MS, type EditableList, type Item } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { Poster } from "./parts.tsx";
 
@@ -35,11 +36,24 @@ export function ListEditor({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   /** While a row is dragged: which one, and the gap it would drop into (0 = above the first row). */
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
+  /** Changes are counted, so a save knows whether more came in while it ran. */
+  const version = useRef(0);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /** Autosave: once a minute, when something changed. The latest save is reached through a ref. */
+  const auto = useRef<() => void>(() => {});
+  useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
+  // Leaving with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
   useEffect(() => { api<EditableList>("GET", `/api/me/lists/${id}`).then(setData).catch((e: Error) => setError(e.message)); }, [id]);
   if (!data) return error ? <Banner kind="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
 
   const { list, items } = data;
-  const change = (next: Partial<EditableList["list"]>, nextItems: Item[] = items) => { setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
+  const change = (next: Partial<EditableList["list"]>, nextItems: Item[] = items) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
   const item = (i: number, next: Partial<Item>) => change({}, items.map((it, k) => (k === i ? { ...it, ...next } : it)));
   const move = (i: number, step: -1 | 1) => { const next = [...items]; [next[i], next[i + step]] = [next[i + step], next[i]]; change({}, next); };
   /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
@@ -61,12 +75,17 @@ export function ListEditor({ id }: { id: string }) {
   };
   const save = async (published = list.published) => {
     setBusy(true);
+    const sent = version.current;
     try {
-      setData(await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, rating: it.rating, tags: it.tags })) }));
-      setDirty(false);
+      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, rating: it.rating, tags: it.tags })) });
+      // What was typed while the save ran stays; only what the save decided comes back.
+      setData((d) => d && { ...d, list: { ...d.list, published: saved.list.published, updated_at: saved.list.updated_at } });
+      setDirty(version.current !== sent);
+      setSavedAt(new Date());
       setError(null);
     } catch (e) { const a = e as ApiError; setError(a.field ? `${a.message} (${a.field})` : a.message); } finally { setBusy(false); }
   };
+  auto.current = () => { if (dirty && !busy && !drag) void save(); };
   const remove = async () => {
     if (!confirm(`Delete the list "${list.title}"? Its articles stay.`)) return;
     try { await api("DELETE", `/api/me/lists/${id}`); location.hash = "#/"; } catch (e) { setError((e as Error).message); }
@@ -76,7 +95,7 @@ export function ListEditor({ id }: { id: string }) {
     <main class="l-wide">
       <div class="l-actions">
         <a href="#/">My lists</a><span class="l-grow" />
-        <span class="meta">{dirty ? "Unsaved changes" : "Saved"}</span>
+        <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
         <span class={`pill ${list.published ? "pill--ok" : "pill--soon"}`}>{list.published ? "Public" : "Draft"}</span>
         <a class="f-btn f-btn--ghost" href={`/list/${id}`} target="_blank" rel="noopener">View</a>
         <Button kind="secondary" disabled={busy} onClick={() => void save(!list.published)}>{list.published ? "Unpublish" : "Publish"}</Button>

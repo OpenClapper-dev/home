@@ -1,5 +1,5 @@
 /** What the public pages and the author's pages share: the bar, a poster, a film's credit line, and a document rendered. */
-import { type Block, type Doc, type Film, posterUrl, type Span } from "@openclapper/home-vocab";
+import { type Block, type Doc, type Film, formatTimecode, isTextBlock, posterUrl, type Span } from "@openclapper/home-vocab";
 import { cx, IconButton, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
 import { stillUrl, type StillInfo } from "./api.ts";
@@ -51,7 +51,7 @@ export function StillFigure({ still, caption, onOpen }: { still: StillInfo; capt
   return (
     <figure class="l-fig">
       {onOpen ? <button type="button" class="l-fig__open" onClick={() => onOpen(still.id)} aria-label="Open the still large">{img}</button> : img}
-      <figcaption><b>{still.film_title}</b>{caption && ` · ${caption}`}</figcaption>
+      <figcaption><b>{still.film_title}</b>{still.timecode !== null && <> · <span class="num" title="Time in the film">{formatTimecode(still.timecode)}</span></>}{caption && ` · ${caption}`}</figcaption>
     </figure>
   );
 }
@@ -66,7 +66,7 @@ export function DocView({ doc, stills, onOpen }: { doc: Doc; stills: Record<stri
   let items: { b: Block; i: number }[] = [];
   const flush = () => {
     if (!items.length) return;
-    const lis = items.map(({ b, i }) => <li key={i} data-b={i}>{b.type !== "still" && spans(b.spans)}</li>);
+    const lis = items.map(({ b, i }) => <li key={i} data-b={i}>{isTextBlock(b) && spans(b.spans)}</li>);
     out.push(items[0].b.type === "ol" ? <ol key={`l${out.length}`}>{lis}</ol> : <ul key={`l${out.length}`}>{lis}</ul>);
     items = [];
   };
@@ -74,6 +74,7 @@ export function DocView({ doc, stills, onOpen }: { doc: Doc; stills: Record<stri
     if (b.type === "li" || b.type === "ol") { if (items.length && items[0].b.type !== b.type) flush(); items.push({ b, i }); return; }
     flush();
     if (b.type === "still") { const s = stills[b.id]; if (s) out.push(<div key={i} data-b={i}><StillFigure still={s} caption={b.caption} onOpen={onOpen} /></div>); }
+    else if (b.type === "space") out.push(<div key={i} data-b={i} class={`l-space l-space--${b.size}`} aria-hidden="true" />);
     else if (b.spans.length === 0) return;
     else if (b.type === "h1") out.push(<h2 key={i} data-b={i}>{spans(b.spans)}</h2>);
     else if (b.type === "h2") out.push(<h3 key={i} data-b={i}>{spans(b.spans)}</h3>);

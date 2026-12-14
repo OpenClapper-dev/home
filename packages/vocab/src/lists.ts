@@ -57,7 +57,28 @@ export type TextKind = (typeof TEXT_KINDS)[number];
 export interface TextBlock { type: TextKind; spans: Span[] }
 /** A still from the author's library, with the caption it carries in this article. */
 export interface StillBlock { type: "still"; id: string; caption: string }
-export type Block = TextBlock | StillBlock;
+export const SPACES = ["s", "m", "l"] as const;
+export type SpaceSize = (typeof SPACES)[number];
+/** Empty room between two blocks, in one of three sizes. Empty paragraphs are not shown, so room is asked for. */
+export interface SpaceBlock { type: "space"; size: SpaceSize }
+export type Block = TextBlock | StillBlock | SpaceBlock;
+export const isTextBlock = (b: Block): b is TextBlock => b.type !== "still" && b.type !== "space";
+
+/** Where in its film a still is, in seconds. Typed as 1:23:45, 83:45 or plain seconds; shown as h:mm:ss. */
+export const TIMECODE_MAX = 24 * 3600 - 1;
+export function parseTimecode(v: unknown, field = "timecode"): number | null {
+  if (v === undefined || v === null || v === "") return null;
+  let seconds: number;
+  if (typeof v === "number") seconds = v;
+  else if (typeof v === "string" && /^\d{1,5}(:[0-5]?\d){0,2}$/.test(v.trim())) seconds = v.trim().split(":").reduce((n, part) => n * 60 + Number(part), 0);
+  else throw new SubmissionError(field, "a time in the film looks like 1:23:45");
+  if (!Number.isInteger(seconds) || seconds < 0 || seconds > TIMECODE_MAX) throw new SubmissionError(field, "a time in the film looks like 1:23:45");
+  return seconds;
+}
+export function formatTimecode(seconds: number): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${Math.floor(seconds / 3600)}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+}
 export interface Doc { blocks: Block[] }
 
 export const EMPTY_DOC: Doc = { blocks: [] };
@@ -104,6 +125,10 @@ export function parseDoc(v: unknown, field = "body"): Doc {
       const caption = typeof b.caption === "string" ? b.caption.trim() : "";
       if (caption.length > LIST_LIMITS.caption) throw new SubmissionError(f, `the caption is longer than ${LIST_LIMITS.caption} characters`);
       return { type: "still", id: b.id, caption };
+    }
+    if (b.type === "space") {
+      if (!(SPACES as readonly string[]).includes(b.size as string)) throw new SubmissionError(f, "a space is s, m or l");
+      return { type: "space", size: b.size as SpaceSize };
     }
     if (!(TEXT_KINDS as readonly string[]).includes(b.type as string)) throw new SubmissionError(f, "unknown kind of block");
     if (!Array.isArray(b.spans)) throw new SubmissionError(f, "expected text");

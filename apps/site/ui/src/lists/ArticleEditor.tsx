@@ -2,13 +2,13 @@
  * One article as its author writes it: the title, what it is related to (any films, any of the
  * author's lists, or nothing), the editor, and next to it the article as readers will see it. The
  * preview can be hidden (kept in localStorage); shown, it follows the caret: it scrolls to the block
- * that is being written, as far as that block shows in it.
+ * that is being written, as far as that block shows in it. Saved by the button and by itself once a minute.
  */
 import { Banner, Button, Check, Chip, Field, Input, Spinner } from "@openclapper/home-ui";
 import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
-import { api, type EditableArticle, type ListSummary, type Still, type StillInfo } from "./api.ts";
+import { api, AUTOSAVE_MS, type EditableArticle, type ListSummary, type Still, type StillInfo } from "./api.ts";
 import { Editor } from "./Editor.tsx";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { DocView, Poster } from "./parts.tsx";
@@ -20,6 +20,19 @@ export function ArticleEditor({ id }: { id: string }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Changes are counted, so a save knows whether more came in while it ran. */
+  const version = useRef(0);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /** Autosave: once a minute, when something changed. The latest save is reached through a ref. */
+  const auto = useRef<() => void>(() => {});
+  useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
+  // Leaving with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [preview, setPreview] = useState(() => { try { return localStorage.getItem("article-preview") !== "off"; } catch { return true; } });
   const pane = useRef<HTMLElement>(null);
   const togglePreview = () => { try { localStorage.setItem("article-preview", preview ? "off" : "on"); } catch { /* no storage */ } setPreview(!preview); };
@@ -53,17 +66,20 @@ export function ArticleEditor({ id }: { id: string }) {
   if (!data) return error ? <Banner kind="danger" title="Could not load the article" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
 
   const { article, films } = data;
-  const change = (next: Partial<EditableArticle>) => { setData({ ...data, ...next }); setDirty(true); };
+  const change = (next: Partial<EditableArticle>) => { version.current++; setData({ ...data, ...next }); setDirty(true); };
   const save = async (published = article.published) => {
     setBusy(true);
+    const sent = version.current;
     try {
       const saved = await api<EditableArticle>("PUT", `/api/me/articles/${id}`, { title: article.title, body: article.body, published, spoilers: article.spoilers, films: films.map((f) => f.id), lists: data.lists });
-      // The editor keeps its own text; only what the save decided comes back into the page.
-      setData({ ...data, article: { ...article, published: saved.article.published, updated_at: saved.article.updated_at } });
-      setDirty(false);
+      // The editor keeps its own text, and what was typed while the save ran stays; only what the save decided comes back.
+      setData((d) => d && { ...d, article: { ...d.article, published: saved.article.published, updated_at: saved.article.updated_at } });
+      setDirty(version.current !== sent);
+      setSavedAt(new Date());
       setError(null);
     } catch (e) { const a = e as ApiError; setError(a.message); } finally { setBusy(false); }
   };
+  auto.current = () => { if (dirty && !busy) void save(); };
   const remove = async () => {
     if (!confirm("Delete this article? Its stills stay in the library.")) return;
     try { await api("DELETE", `/api/me/articles/${id}`); location.hash = "#/"; } catch (e) { setError((e as Error).message); }
@@ -77,7 +93,7 @@ export function ArticleEditor({ id }: { id: string }) {
     <main class={`l-wide ${preview ? "l-wide--xl" : "l-wide--one"}`}>
       <div class="l-actions">
         <a href="#/">My lists</a><span class="l-grow" />
-        <span class="meta">{dirty ? "Unsaved changes" : "Saved"}</span>
+        <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
         <Button kind="ghost" aria-pressed={preview} onClick={togglePreview}>{preview ? "Hide preview" : "Show preview"}</Button>
         <span class={`pill ${article.published ? "pill--ok" : "pill--soon"}`}>{article.published ? "Public" : "Draft"}</span>
         <a class="f-btn f-btn--ghost" href={`/article/${id}`} target="_blank" rel="noopener">View</a>
