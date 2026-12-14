@@ -10,6 +10,9 @@
 .l-col { width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-12); display: flex; flex-direction: column; gap: var(--space-4); }
 .l-col--narrow { max-width: 420px; }
 .l-wide { width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--space-4) var(--space-6) var(--space-12); display: flex; flex-direction: column; gap: var(--space-4); }
+/* The article editor: wide with the preview next to it, one centred column without. */
+.l-wide--xl { max-width: 1560px; }
+.l-wide--one { max-width: 900px; }
 .l-col > h1 { font: var(--weight-heavy) clamp(36px, 6.5vw, 60px)/1.04 var(--font-sans); letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 h1.l-h { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-sans); letter-spacing: 0; }
 .l-by { color: var(--text-dim); font-size: var(--text-body); }
@@ -118,7 +121,9 @@ a.l-row__t1:hover { text-decoration: underline; }
 .l-tags--edit { flex: 1; min-width: 160px; margin-top: 0; padding: 2px 6px; min-height: var(--control-sm); border: var(--bw) solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .l-tags--edit:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .l-tags__in { flex: 1; min-width: 80px; border: 0; outline: 0; background: transparent; color: var(--text); font: var(--weight-regular) var(--text-small)/1 var(--font-sans); height: 24px; }
-.l-preview { min-width: 0; padding: var(--space-5); border: var(--bw) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface); }
+.l-edit--one { grid-template-columns: minmax(0, 1fr); }
+/* The preview stays in view while the text is written and scrolls by itself (ArticleEditor follows the caret). */
+.l-preview { position: sticky; top: var(--space-3); max-height: calc(100dvh - 2 * var(--space-3)); overflow-y: auto; overscroll-behavior: contain; min-width: 0; padding: var(--space-5); border: var(--bw) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface); }
 .l-preview h1 { font: var(--weight-heavy) 36px/1.06 var(--font-sans); letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .l-preview .l-article { font-size: 16px; }
 
@@ -141,7 +146,8 @@ a.l-row__t1:hover { text-decoration: underline; }
 .ed__tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-bottom: var(--bw) solid var(--border-subtle); border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--surface-sunken); }
 .ed__doc { display: flex; flex-direction: column; gap: var(--space-3); min-height: 360px; padding: var(--space-4); font-size: var(--text-body-lg); line-height: 1.6; }
 .ed__b { outline: 0; min-height: 1.6em; overflow-wrap: anywhere; white-space: pre-wrap; }
-.ed__b:not(.ed__b--ol):empty::before { content: attr(data-ph); color: var(--text-disabled); pointer-events: none; }
+/* The hint shows in the block that is being written, and in a document that is still empty: not on every empty line. */
+.ed__b:not(.ed__b--ol):empty:focus::before, .ed__b:not(.ed__b--ol):only-child:empty::before { content: attr(data-ph); color: var(--text-disabled); pointer-events: none; }
 .ed__b a { cursor: text; }
 .ed__b--quote { padding-left: var(--space-4); border-left: var(--bw-selected) solid var(--border-strong); color: var(--text-dim); }
 .ed__b--li { display: list-item; list-style: disc; margin-left: 1.2em; }
@@ -151,15 +157,25 @@ a.l-row__t1:hover { text-decoration: underline; }
 .ed__doc, .ed__b:not(.ed__b--ol), .ed__still { counter-reset: ed-ol; }
 .ed__b--li + .ed__b--li, .ed__b--ol + .ed__b--ol { margin-top: calc(-1 * var(--space-2)); }
 .ed__sep { width: var(--bw); align-self: stretch; margin: 2px var(--space-1); background: var(--border-subtle); }
-.ed__tools .f-btn.is-on { background: var(--surface); border-color: var(--border-strong); font-weight: var(--weight-bold); }
+.ed__tool { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border: var(--bw-strong) solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text); cursor: pointer; }
+.ed__tool:hover { background: var(--surface); border-color: var(--border); }
+.ed__tool.is-on { background: var(--surface); border-color: var(--border-strong); }
+.ed__ico { width: 20px; height: 20px; flex: none; }
+.ed__ico--text { display: inline-grid; place-items: center; width: auto; min-width: 20px; font: var(--weight-bold) 15px/1 var(--font-sans); letter-spacing: -0.02em; }
+.ed__ico--bold { font-weight: var(--weight-heavy); font-size: 17px; }
+.ed__ico--quote { font: var(--weight-bold) 30px/0.6 Georgia, "Times New Roman", serif; padding-top: 11px; }
+.ed__item .ed__ico--quote { font-size: 26px; padding-top: 9px; }
+.ed__ico--italic { font: italic var(--weight-semibold) 17px/1 Georgia, "Times New Roman", serif; }
 
 /* On top of the text: the menu of a right click and the link's address, where the pointer or the selection is. */
 .ed__menu, .ed__link { position: fixed; z-index: 20; background: var(--surface-raised); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--elev-2); }
 .ed__menu { width: 224px; padding: var(--space-1); display: flex; flex-direction: column; }
 .ed__menu hr { width: 100%; margin: var(--space-1) 0; border: 0; border-top: var(--bw) solid var(--border-subtle); }
-.ed__item { height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: var(--weight-regular) var(--text-body)/1 var(--font-sans); text-align: left; cursor: pointer; }
+.ed__item { display: flex; align-items: center; gap: var(--space-3); height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: var(--weight-regular) var(--text-body)/1 var(--font-sans); text-align: left; cursor: pointer; }
 .ed__item:hover, .ed__item:focus-visible { background: var(--accent-tint); }
-.ed__item.is-on { font-weight: var(--weight-bold); }
+.ed__item.is-on { font-weight: var(--weight-bold); background: var(--surface-sunken); }
+.ed__item .ed__ico { width: 18px; height: 18px; min-width: 22px; color: var(--text-dim); }
+.ed__item .ed__ico--text { font-size: 13px; }
 .ed__link { width: min(352px, calc(100vw - 16px)); padding: var(--space-2); }
 .ed__link form { display: flex; align-items: center; gap: var(--space-2); }
 .ed__link .f-input { flex: 1; min-width: 0; height: var(--control-sm); }
@@ -184,6 +200,7 @@ a.l-row__t1:hover { text-decoration: underline; }
 .ed__caption:focus { border-color: var(--accent); outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
 
 @media (max-width: 900px) {
+  .l-preview { position: static; max-height: none; }
   .l-two, .l-relate, .l-edit { grid-template-columns: minmax(0, 1fr); }
   .l-film { grid-template-columns: 24px 64px minmax(0, 1fr); gap: var(--space-3); }
   .l-film .l-poster { width: 64px; }

@@ -1,10 +1,12 @@
 /**
  * One article as its author writes it: the title, what it is related to (any films, any of the
- * author's lists, or nothing), the editor, and next to it the article as readers will see it.
+ * author's lists, or nothing), the editor, and next to it the article as readers will see it. The
+ * preview can be hidden (kept in localStorage); shown, it follows the caret: it scrolls to the block
+ * that is being written, as far as that block shows in it.
  */
 import { Banner, Button, Check, Chip, Field, Input, Spinner } from "@openclapper/home-ui";
 import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import { api, type EditableArticle, type ListSummary, type Still, type StillInfo } from "./api.ts";
 import { Editor } from "./Editor.tsx";
@@ -18,6 +20,29 @@ export function ArticleEditor({ id }: { id: string }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState(() => { try { return localStorage.getItem("article-preview") !== "off"; } catch { return true; } });
+  const pane = useRef<HTMLElement>(null);
+  const togglePreview = () => { try { localStorage.setItem("article-preview", preview ? "off" : "on"); } catch { /* no storage */ } setPreview(!preview); };
+  /** The block the caret is in, by its place in the document. */
+  const caretAt = useRef(0);
+  /**
+   * The preview to the block the caret is in; an empty block shows nothing there, so the nearest one
+   * above it. `gently`: only when that block is not fully in view, so writing does not move the preview
+   * with every letter.
+   */
+  const follow = (index: number, gently = false) => {
+    caretAt.current = index;
+    const box = pane.current;
+    if (!box) return;
+    let el: HTMLElement | null = null;
+    for (let i = index; i >= 0 && !el; i--) el = box.querySelector<HTMLElement>(`[data-b="${i}"]`);
+    const frame = box.getBoundingClientRect(), at = el?.getBoundingClientRect();
+    if (gently && at && at.top >= frame.top && at.bottom <= frame.bottom) return;
+    const top = at ? at.top - frame.top + box.scrollTop : 0;
+    box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: "smooth" });
+  };
+  // After the text changed, the block being written may have grown out of view, or only now shows at all.
+  useEffect(() => { if (data) follow(caretAt.current, true); }, [data?.article.body]);
   useEffect(() => {
     Promise.all([
       api<EditableArticle>("GET", `/api/me/articles/${id}`).then(setData),
@@ -49,10 +74,11 @@ export function ArticleEditor({ id }: { id: string }) {
   const stills: Record<string, StillInfo> = Object.fromEntries(library.map((s) => [s.id, s]));
 
   return (
-    <main class="l-wide">
+    <main class={`l-wide ${preview ? "l-wide--xl" : "l-wide--one"}`}>
       <div class="l-actions">
         <a href="#/">My lists</a><span class="l-grow" />
         <span class="meta">{dirty ? "Unsaved changes" : "Saved"}</span>
+        <Button kind="ghost" aria-pressed={preview} onClick={togglePreview}>{preview ? "Hide preview" : "Show preview"}</Button>
         <span class={`pill ${article.published ? "pill--ok" : "pill--soon"}`}>{article.published ? "Public" : "Draft"}</span>
         <a class="f-btn f-btn--ghost" href={`/article/${id}`} target="_blank" rel="noopener">View</a>
         <Button kind="secondary" disabled={busy} onClick={() => void save(!article.published)}>{article.published ? "Unpublish" : "Publish"}</Button>
@@ -74,12 +100,14 @@ export function ArticleEditor({ id }: { id: string }) {
           <p class="meta">A list shows this article under each of its films that the article is related to. Related to a list but to none of its films, it is linked once for the whole list.</p>
         </section>
       </div>
-      <div class="l-edit">
-        <Editor key={id} initial={article.body} library={ordered} onChange={(body: Doc) => change({ article: { ...article, body } })} />
-        <section class="l-preview" aria-label="Preview">
-          <h1>{article.title || "Untitled"}</h1>
-          <DocView doc={article.body} stills={stills} />
-        </section>
+      <div class={preview ? "l-edit" : "l-edit l-edit--one"}>
+        <Editor key={id} initial={article.body} library={ordered} onChange={(body: Doc) => change({ article: { ...article, body } })} onActive={follow} />
+        {preview && (
+          <section class="l-preview" aria-label="Preview" ref={pane}>
+            <h1>{article.title || "Untitled"}</h1>
+            <DocView doc={article.body} stills={stills} />
+          </section>
+        )}
       </div>
       <p class="meta"><button type="button" class="f-linkbtn" onClick={() => void remove()}>Delete this article</button></p>
     </main>

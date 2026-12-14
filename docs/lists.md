@@ -94,8 +94,8 @@ makes it a paragraph again. What leaves the editor is read from the DOM into spa
 pasted markup never reaches a document; paste inserts plain text. The preview next to it renders the
 same document with the component the public page uses.
 
-The same actions are in two places: the toolbar on top (it shows the kind of the block the caret is
-in) and a **menu on a right click** in the text, where the pointer is, so nobody has to scroll up in a
+The same actions are in two places: the toolbar on top (icons drawn for it in `Editor.tsx`, no icon
+library; it shows the kind of the block the caret is in) and a **menu on a right click** in the text, where the pointer is, so nobody has to scroll up in a
 long article. Shift with a right click gives the browser's own menu (spelling, copy and paste) where
 the browser supports that; on a still it always does.
 
@@ -106,6 +106,11 @@ the browser supports that; on a still it always does.
 - **Stills**: "Still" opens the library in a dialog, grouped by film (the films the article is
   related to first), with a search over film and caption. The still goes in after the block the
   caret was in.
+
+The preview can be hidden ("Hide preview", kept in the browser); the editor is then one centred
+column. Shown, it stays in view and follows the caret: every element of the rendered document
+carries the place of its block (`data-b`), and the preview scrolls to the block being written, or to
+the nearest one above it when that block is empty.
 
 Known limits: a selection cannot span two blocks; no undo across a split or a join; arrow keys move
 between blocks only from a block's first or last position.

@@ -9,6 +9,7 @@
  */
 import { Button, cx, IconButton, Input } from "@openclapper/home-ui";
 import { type Block, type Doc, isSafeHref, joinSpans, type Span, type TextBlock, type TextKind } from "@openclapper/home-vocab";
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Still, stillUrl } from "./api.ts";
 
@@ -18,15 +19,40 @@ let nextKey = 1;
 const row = (block: Block): Row => ({ key: nextKey++, block });
 const emptyP = (): Row => row({ type: "p", spans: [] });
 
-/** The kinds of text block, as the toolbar (short) and the menu (long) name them. */
-const KINDS: { kind: TextKind; short: string; label: string; placeholder: string }[] = [
-  { kind: "p", short: "Text", label: "Paragraph", placeholder: "Write…" },
-  { kind: "h1", short: "H1", label: "Heading 1", placeholder: "Heading 1" },
-  { kind: "h2", short: "H2", label: "Heading 2", placeholder: "Heading 2" },
-  { kind: "h3", short: "H3", label: "Heading 3", placeholder: "Heading 3" },
-  { kind: "quote", short: "Quote", label: "Quote", placeholder: "Quote" },
-  { kind: "li", short: "• List", label: "Bullet list", placeholder: "List item" },
-  { kind: "ol", short: "1. List", label: "Numbered list", placeholder: "List item" },
+/**
+ * The editor's own icons, drawn for it on a 24 grid in the line weight of the text: no icon library.
+ * Bold, italic and the headings are letters, as everywhere.
+ */
+const svg = (children: ComponentChildren) => <svg class="ed__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{children}</svg>;
+const letters = (text: string, style?: string) => <span class={`ed__ico ed__ico--text ${style ?? ""}`} aria-hidden="true">{text}</span>;
+const lines = <path d="M10 6.5h10M10 12h10M10 17.5h10" />;
+const ICON = {
+  bold: letters("B", "ed__ico--bold"),
+  italic: letters("I", "ed__ico--italic"),
+  // Two links of a chain.
+  link: svg(<><path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M13.5 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1-1" /></>),
+  // A pilcrow.
+  p: svg(<path d="M18 4h-7.5a4 4 0 0 0 0 8H13M13 4v16M17 4v16" />),
+  h1: letters("H1"),
+  h2: letters("H2"),
+  h3: letters("H3"),
+  quote: letters("“", "ed__ico--quote"),
+  li: svg(<>{lines}<path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="3" /></>),
+  // The numbers as three short strokes of growing weight would not read; they are a 1, a 2 and a 3 in outline.
+  ol: svg(<>{lines}<path d="M3.6 5.2 5 4.5v4" stroke-width="1.5" /><path d="M3.5 10.8c.3-.6 2.5-.8 2.3.5-.1.8-2.3 1.6-2.3 2.5h2.5" stroke-width="1.5" /><path d="M3.5 15.8h2.3l-1.3 1.6c1.7 0 1.8 2.3 0 2.3-.5 0-.9-.2-1.1-.5" stroke-width="1.5" /></>),
+  // A frame with a horizon: a still.
+  still: svg(<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.3" /><path d="m4 17.5 5-4.5 3.5 3 3-3.5 5 5.5" /></>),
+} as const;
+
+/** The kinds of text block, as the toolbar and the menu name them. */
+const KINDS: { kind: TextKind; label: string; placeholder: string }[] = [
+  { kind: "p", label: "Paragraph", placeholder: "Write…" },
+  { kind: "h1", label: "Heading 1", placeholder: "Heading 1" },
+  { kind: "h2", label: "Heading 2", placeholder: "Heading 2" },
+  { kind: "h3", label: "Heading 3", placeholder: "Heading 3" },
+  { kind: "quote", label: "Quote", placeholder: "Quote" },
+  { kind: "li", label: "Bullet list", placeholder: "List item" },
+  { kind: "ol", label: "Numbered list", placeholder: "List item" },
 ];
 const PLACEHOLDER = Object.fromEntries(KINDS.map((k) => [k.kind, k.placeholder])) as Record<TextKind, string>;
 const isListKind = (k: TextKind) => k === "li" || k === "ol";
@@ -165,7 +191,8 @@ function StillPicker({ library, onPick, onClose }: { library: Still[]; onPick: (
 /** What is open on top of the text: the menu of a right click, the link's address, or the stills. */
 type Open = { type: "menu"; x: number; y: number } | { type: "link"; x: number; y: number; href: string; linked: boolean } | { type: "still" } | null;
 
-export function Editor({ initial, onChange, library }: { initial: Doc; onChange: (doc: Doc) => void; library: Still[] }) {
+/** `onActive` is told which block the caret is in (its place in the document), so the preview can follow. */
+export function Editor({ initial, onChange, library, onActive }: { initial: Doc; onChange: (doc: Doc) => void; library: Still[]; onActive?: (index: number) => void }) {
   const [rows, setRows] = useState<Row[]>(() => (initial.blocks.length ? initial.blocks.map(row) : [emptyP()]));
   const [open, setOpen] = useState<Open>(null);
   /** The block the caret was last in, as state: the toolbar shows its kind. */
@@ -203,6 +230,12 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); removeEventListener("scroll", moved); removeEventListener("resize", moved); };
   }, [open]);
   useEffect(() => { if (open?.type === "link") pop.current?.querySelector("input")?.select(); }, [open]);
+  // The caret's block by its place in the document, which changes when blocks are added above it.
+  const told = useRef(-1);
+  useEffect(() => {
+    const index = active === null ? -1 : rows.findIndex((r) => r.key === active);
+    if (index !== -1 && index !== told.current) { told.current = index; onActive?.(index); }
+  });
 
   const at = (key: number) => rows.findIndex((r) => r.key === key);
   const isText = (r: Row | undefined): r is Row & { block: TextBlock } => !!r && r.block.type !== "still";
@@ -341,18 +374,19 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
     else if (currentKey() === null) { const last = [...rows].reverse().find(isText); if (last) placeCaret(els.current.get(last.key)!, textLength(last.block.spans)); }
     setOpen({ type: "menu", x: Math.max(8, Math.min(e.clientX, innerWidth - 232)), y: Math.max(8, Math.min(e.clientY, innerHeight - 452)) });
   };
-  const item = (label: string, run: () => void, on = false) => <button type="button" role="menuitem" class={cx("ed__item", on && "is-on")} onMouseDown={keep} onClick={() => { setOpen(null); run(); }}>{on && "✓ "}{label}</button>;
+  const item = (icon: ComponentChildren, label: string, run: () => void, on = false) => <button type="button" role="menuitem" class={cx("ed__item", on && "is-on")} aria-current={on || undefined} onMouseDown={keep} onClick={() => { setOpen(null); run(); }}>{icon}<span>{label}</span></button>;
+  const tool = (icon: ComponentChildren, label: string, run: () => void, on?: boolean, hint?: string) => <button type="button" class={cx("ed__tool", on && "is-on")} aria-label={label} aria-pressed={on} title={hint ? `${label} (${hint})` : label} onMouseDown={keep} onClick={run}>{icon}</button>;
 
   return (
     <div class="ed">
       <div class="ed__tools" role="toolbar" aria-label="Formatting">
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => mark("bold")} aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></Button>
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => mark("italic")} aria-label="Italic" title="Italic (Ctrl+I)"><i>I</i></Button>
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={askLink} title="Link (Ctrl+K)">Link</Button>
+        {tool(ICON.bold, "Bold", () => mark("bold"), undefined, "Ctrl+B")}
+        {tool(ICON.italic, "Italic", () => mark("italic"), undefined, "Ctrl+I")}
+        {tool(ICON.link, "Link", askLink, undefined, "Ctrl+K")}
         <span class="ed__sep" />
-        {KINDS.map((k) => <Button key={k.kind} kind="ghost" size="sm" class={cx(activeKind === k.kind && "is-on")} aria-pressed={activeKind === k.kind} title={k.label} aria-label={k.label} onMouseDown={keep} onClick={() => kind(k.kind)}>{k.short}</Button>)}
+        {KINDS.map((k) => tool(ICON[k.kind], k.label, () => kind(k.kind), activeKind === k.kind))}
         <span class="ed__sep" />
-        <Button kind="secondary" size="sm" onMouseDown={keep} onClick={() => setOpen({ type: "still" })}>Still</Button>
+        {tool(ICON.still, "Insert a still", () => setOpen({ type: "still" }))}
       </div>
       <div class="ed__doc" onContextMenu={menu}>
         {rows.map((r) => isText(r)
@@ -372,13 +406,13 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
       </div>
       {open?.type === "menu" && (
         <div ref={pop} class="ed__menu" role="menu" aria-label="Formatting" style={{ left: `${open.x}px`, top: `${open.y}px` }}>
-          {item("Bold", () => mark("bold"))}
-          {item("Italic", () => mark("italic"))}
-          {item("Link…", askLink)}
+          {item(ICON.bold, "Bold", () => mark("bold"))}
+          {item(ICON.italic, "Italic", () => mark("italic"))}
+          {item(ICON.link, "Link…", askLink)}
           <hr />
-          {KINDS.map((k) => item(k.label, () => kind(k.kind), activeKind === k.kind))}
+          {KINDS.map((k) => item(ICON[k.kind], k.label, () => kind(k.kind), activeKind === k.kind))}
           <hr />
-          {item("Insert a still…", () => setOpen({ type: "still" }))}
+          {item(ICON.still, "Insert a still…", () => setOpen({ type: "still" }))}
         </div>
       )}
       {open?.type === "link" && (

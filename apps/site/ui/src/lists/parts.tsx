@@ -59,26 +59,27 @@ export function StillFigure({ still, caption, onOpen }: { still: StillInfo; capt
 /**
  * A document as the reader sees it. Consecutive items of one kind become one list; a still that is
  * gone leaves nothing. The article's title is the page's h1, so the three heading levels are h2 to h4.
+ * Every element carries the place of its block (data-b): the editor's preview scrolls to it.
  */
 export function DocView({ doc, stills, onOpen }: { doc: Doc; stills: Record<string, StillInfo>; onOpen?: (id: string) => void }) {
   const out: ComponentChildren[] = [];
-  let items: Block[] = [];
+  let items: { b: Block; i: number }[] = [];
   const flush = () => {
     if (!items.length) return;
-    const lis = items.map((b, i) => <li key={i}>{b.type !== "still" && spans(b.spans)}</li>);
-    out.push(items[0].type === "ol" ? <ol key={`l${out.length}`}>{lis}</ol> : <ul key={`l${out.length}`}>{lis}</ul>);
+    const lis = items.map(({ b, i }) => <li key={i} data-b={i}>{b.type !== "still" && spans(b.spans)}</li>);
+    out.push(items[0].b.type === "ol" ? <ol key={`l${out.length}`}>{lis}</ol> : <ul key={`l${out.length}`}>{lis}</ul>);
     items = [];
   };
   doc.blocks.forEach((b, i) => {
-    if (b.type === "li" || b.type === "ol") { if (items.length && items[0].type !== b.type) flush(); items.push(b); return; }
+    if (b.type === "li" || b.type === "ol") { if (items.length && items[0].b.type !== b.type) flush(); items.push({ b, i }); return; }
     flush();
-    if (b.type === "still") { const s = stills[b.id]; if (s) out.push(<StillFigure key={i} still={s} caption={b.caption} onOpen={onOpen} />); }
+    if (b.type === "still") { const s = stills[b.id]; if (s) out.push(<div key={i} data-b={i}><StillFigure still={s} caption={b.caption} onOpen={onOpen} /></div>); }
     else if (b.spans.length === 0) return;
-    else if (b.type === "h1") out.push(<h2 key={i}>{spans(b.spans)}</h2>);
-    else if (b.type === "h2") out.push(<h3 key={i}>{spans(b.spans)}</h3>);
-    else if (b.type === "h3") out.push(<h4 key={i}>{spans(b.spans)}</h4>);
-    else if (b.type === "quote") out.push(<blockquote key={i}>{spans(b.spans)}</blockquote>);
-    else out.push(<p key={i}>{spans(b.spans)}</p>);
+    else if (b.type === "h1") out.push(<h2 key={i} data-b={i}>{spans(b.spans)}</h2>);
+    else if (b.type === "h2") out.push(<h3 key={i} data-b={i}>{spans(b.spans)}</h3>);
+    else if (b.type === "h3") out.push(<h4 key={i} data-b={i}>{spans(b.spans)}</h4>);
+    else if (b.type === "quote") out.push(<blockquote key={i} data-b={i}>{spans(b.spans)}</blockquote>);
+    else out.push(<p key={i} data-b={i}>{spans(b.spans)}</p>);
   });
   flush();
   return <div class="l-article">{out}</div>;
