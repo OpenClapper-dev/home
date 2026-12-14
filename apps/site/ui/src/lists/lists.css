@@ -116,6 +116,8 @@ dialog.f-modal:has(.rv-read) { width: min(900px, calc(100vw - 2 * var(--space-5)
 
 /* The conversation about a review (Thread.tsx): steps of the review as small lines, messages as blocks, the reader's own on the right. */
 .th-box { border: var(--bw) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface); }
+.l-approved { margin-top: calc(-1 * var(--space-2)); }
+.th-box > summary .meta { font-weight: var(--weight-regular); }
 .th-box > summary { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); font-weight: var(--weight-bold); cursor: pointer; }
 .th-box[open] > summary { border-bottom: var(--bw) solid var(--border-subtle); }
 .th-box > .th { padding: var(--space-3) var(--space-4) var(--space-4); }

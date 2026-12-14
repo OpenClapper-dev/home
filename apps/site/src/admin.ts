@@ -102,24 +102,24 @@ export function registerAdmin(router: Router<Ctx>) {
    * Everyone the owner deals with, in one list: the requests for an account and the users, a request
    * and the user made from it as one row. `state`: unconfirmed (the request's email), decide,
    * rejected, invited (a user who has not set a password yet), active, blocked. `origin`: request, or
-   * internal for a user the owner made.
+   * internal for a user the owner made. `trusted`: the user's articles need no review.
    */
   router.on("GET", "/admin/api/accounts", async ({ env, url }) => {
     const t = tableQuery(url);
     const [users, signups] = await env.DB.batch<Record<string, unknown>>([
-      env.DB.prepare("SELECT u.id, u.email, u.name, u.status, u.created_at, u.password_hash != ?1 AS password_set, (SELECT count(*) FROM lists l WHERE l.user_id = u.id) AS lists, (SELECT count(*) FROM articles a WHERE a.user_id = u.id) AS articles FROM users u").bind(NO_PASSWORD),
+      env.DB.prepare("SELECT u.id, u.email, u.name, u.status, u.trusted, u.created_at, u.password_hash != ?1 AS password_set, (SELECT count(*) FROM lists l WHERE l.user_id = u.id) AS lists, (SELECT count(*) FROM articles a WHERE a.user_id = u.id) AS articles FROM users u").bind(NO_PASSWORD),
       env.DB.prepare("SELECT id, email, username, motivation, background, status, created_at, confirmed_at FROM signups"),
     ]);
-    type U = { id: string; email: string; name: string; status: string; created_at: string; password_set: number; lists: number; articles: number };
+    type U = { id: string; email: string; name: string; status: string; trusted: number; created_at: string; password_set: number; lists: number; articles: number };
     type S = { id: string; email: string; username: string; motivation: string; background: string; status: string; created_at: string; confirmed_at: string | null };
     const byEmail = new Map((users.results as unknown as U[]).map((u) => [u.email.toLowerCase(), u]));
     const userState = (u: U) => (u.status === "blocked" ? "blocked" : u.password_set ? "active" : "invited");
     const rows = (signups.results as unknown as S[]).map((s) => {
       const u = byEmail.get(s.email.toLowerCase());
       if (u) byEmail.delete(s.email.toLowerCase());
-      return { user_id: u?.id ?? null, signup_id: s.id, username: u?.name ?? s.username, email: s.email, background: s.background, motivation: s.motivation, origin: "request", at: s.created_at, state: u ? userState(u) : s.status === "rejected" ? "rejected" : s.confirmed_at ? "decide" : "unconfirmed", lists: u?.lists ?? 0, articles: u?.articles ?? 0 };
+      return { user_id: u?.id ?? null, signup_id: s.id, username: u?.name ?? s.username, email: s.email, background: s.background, motivation: s.motivation, origin: "request", trusted: u?.trusted === 1, at: s.created_at, state: u ? userState(u) : s.status === "rejected" ? "rejected" : s.confirmed_at ? "decide" : "unconfirmed", lists: u?.lists ?? 0, articles: u?.articles ?? 0 };
     });
-    for (const u of byEmail.values()) rows.push({ user_id: u.id, signup_id: null as unknown as string, username: u.name, email: u.email, background: null as unknown as string, motivation: null as unknown as string, origin: "internal", at: u.created_at, state: userState(u), lists: u.lists, articles: u.articles });
+    for (const u of byEmail.values()) rows.push({ user_id: u.id, signup_id: null as unknown as string, username: u.name, email: u.email, background: null as unknown as string, motivation: null as unknown as string, origin: "internal", trusted: u.trusted === 1, at: u.created_at, state: userState(u), lists: u.lists, articles: u.articles });
     // What needs a decision first, then the newest.
     rows.sort((a, b) => Number(b.state === "decide") - Number(a.state === "decide") || b.at.localeCompare(a.at));
     // Searched and paged like the other tables (`?q=` in username, email and what they wrote; `?state=`), here in memory: the rows come from two tables.
@@ -155,11 +155,17 @@ export function registerAdmin(router: Router<Ctx>) {
     return json({ ok: true });
   });
 
-  /** JSON { status: active | blocked }. A blocked user is signed out at once; lists and articles stay. */
+  /**
+   * JSON { status?: active | blocked, trusted?: boolean }, one or both. A blocked user is signed out at
+   * once; lists and articles stay. A trusted user's articles are public without the owner's review
+   * (articles.ts); taking the trust back changes nothing that is public already.
+   */
   router.on("PATCH", "/admin/api/users/:id", async ({ env, request }, { id }) => {
-    const b = await readJson<{ status?: unknown }>(request);
-    const status = assertEnum(b.status, "status", USER_STATUSES);
-    const r = await env.DB.prepare("UPDATE users SET status = ?2 WHERE id = ?1").bind(id, status).run();
+    const b = await readJson<{ status?: unknown; trusted?: unknown }>(request);
+    if (b.status === undefined && b.trusted === undefined) throw new HttpError(400, "status or trusted is required");
+    const status = b.status === undefined ? null : assertEnum(b.status, "status", USER_STATUSES);
+    if (b.trusted !== undefined && typeof b.trusted !== "boolean") throw new HttpError(400, "trusted must be a boolean");
+    const r = await env.DB.prepare("UPDATE users SET status = coalesce(?2, status), trusted = coalesce(?3, trusted) WHERE id = ?1").bind(id, status, b.trusted === undefined ? null : b.trusted ? 1 : 0).run();
     if (!r.meta.changes) return json({ error: "not found" }, 404);
     if (status === "blocked") await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id).run();
     return json({ ok: true });

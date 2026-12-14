@@ -17,6 +17,8 @@
         document.documentElement.setAttribute("data-theme", o === "sun" || o === "set" ? o : mq && mq.matches ? "set" : "sun");
       })();
     </script>
+    <!-- Turnstile (the bot check on "forgot your password") is the one script from another origin; the CSP in public/_headers allows it. -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
   </head>
   <body>
     <div id="app"></div>

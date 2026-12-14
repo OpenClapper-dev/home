@@ -10,6 +10,9 @@
  * (/admin/api/reviews). An author submits the working copy for review; while it waits it cannot be
  * changed, only withdrawn. Approving a change to a published article replaces what is public;
  * until then the public keeps reading the approved copy. The rule is the same for every account.
+ * The one exception is an author the owner marked as trusted (users.trusted): their submission is
+ * approved at once, without the owner. Everything else stays as it is: the two copies, and that
+ * nothing is public before it is published on purpose.
  * Author and owner talk about it in the article's conversation (thread.ts), where every step of the
  * review is a line too; sending an article back returns it to its author to change and submit again.
  */
@@ -64,27 +67,36 @@ async function relations(env: Env, id: string) {
  * the approved one, so there is something to submit), `returned` (the owner sent it back), and of its
  * conversation: `thread` (there is one) and `unread` (the owner wrote since the author last read it).
  */
-const standing = (r: Pick<ArticleRow, "title" | "body" | "spoilers" | "live_title" | "live_body" | "live_spoilers" | "published_at" | "submitted_at" | "returned_at" | "thread" | "unread">) => ({
+const standing = (r: Pick<ArticleRow, "title" | "body" | "spoilers" | "live_title" | "live_body" | "live_spoilers" | "published_at" | "submitted_at" | "returned_at" | "reviewed_at" | "thread" | "unread">) => ({
   approved: r.live_body !== null,
   published: r.published_at !== null,
   review: r.submitted_at !== null,
   submitted_at: r.submitted_at,
+  /** When the approved copy was approved. */
+  approved_at: r.live_body !== null ? r.reviewed_at : null,
   changed: r.live_body === null || r.title !== r.live_title || r.body !== r.live_body || r.spoilers !== r.live_spoilers,
   returned: r.returned_at !== null,
   thread: r.thread > 0,
   unread: r.unread === 1,
 });
 
+/** Whether the owner marked this author as trusted: their articles are public without a review. */
+const isTrusted = async (env: Env, userId: string) => (await env.DB.prepare("SELECT trusted FROM users WHERE id = ?1").bind(userId).first<{ trusted: number }>())?.trusted === 1;
+
+/** The working copy becomes the approved one and is public: what an approval does, and what a trusted author's own publishing does. */
+const approval = (env: Env, id: string, now: string) =>
+  env.DB.prepare("UPDATE articles SET live_title = title, live_body = body, live_spoilers = spoilers, published_at = coalesce(published_at, ?2), submitted_at = NULL, returned_at = NULL, reviewed_at = ?2 WHERE id = ?1").bind(id, now);
+
 async function editable(env: Env, row: ArticleRow) {
   const rel = await relations(env, row.id);
-  return { article: { id: row.id, title: row.title, body: JSON.parse(row.body) as Doc, spoilers: row.spoilers === 1, updated_at: row.updated_at, ...standing(row) }, films: rel.films, lists: rel.lists.map((l) => l.id) };
+  return { article: { id: row.id, title: row.title, body: JSON.parse(row.body) as Doc, spoilers: row.spoilers === 1, updated_at: row.updated_at, ...standing(row), trusted: await isTrusted(env, row.user_id) }, films: rel.films, lists: rel.lists.map((l) => l.id) };
 }
 
 export function registerArticles(router: Router<Ctx>) {
   router.on("GET", "/api/me/articles", async (ctx) => {
     const user = await requireUser(ctx);
     const { results } = await ctx.env.DB.prepare(
-      `SELECT a.id, a.title, a.body, a.spoilers, a.live_title, a.live_body, a.live_spoilers, a.published_at, a.submitted_at, a.returned_at, a.updated_at, ${TALK}, (SELECT json_group_array(json_object('id', f.id, 'title', f.title, 'year', f.year)) FROM article_films af JOIN films f ON f.id = af.film_id WHERE af.article_id = a.id) AS films, (SELECT count(*) FROM article_lists al WHERE al.article_id = a.id) AS lists, (SELECT count(*) FROM article_stills s WHERE s.article_id = a.id) AS stills FROM articles a WHERE a.user_id = ?1 ORDER BY a.updated_at DESC`,
+      `SELECT a.id, a.title, a.body, a.spoilers, a.live_title, a.live_body, a.live_spoilers, a.published_at, a.submitted_at, a.returned_at, a.reviewed_at, a.updated_at, ${TALK}, (SELECT json_group_array(json_object('id', f.id, 'title', f.title, 'year', f.year)) FROM article_films af JOIN films f ON f.id = af.film_id WHERE af.article_id = a.id) AS films, (SELECT count(*) FROM article_lists al WHERE al.article_id = a.id) AS lists, (SELECT count(*) FROM article_stills s WHERE s.article_id = a.id) AS stills FROM articles a WHERE a.user_id = ?1 ORDER BY a.updated_at DESC`,
     ).bind(user.id).all<ArticleRow & { films: string; lists: number; stills: number }>();
     return json({ articles: results.map((r) => ({ id: r.id, title: r.title, updated_at: r.updated_at, ...standing(r), films: JSON.parse(r.films) as { id: number; title: string; year: number | null }[], lists: r.lists, stills: r.stills })) });
   });
@@ -133,13 +145,17 @@ export function registerArticles(router: Router<Ctx>) {
     return json(await editable(env, (await articleRow(env, id))!));
   });
 
-  /** Hands the working copy to the owner. It needs a title, and something that is not approved already. */
+  /**
+   * Hands the working copy to the owner. It needs a title, and something that is not approved already.
+   * For a trusted author this is publishing: the working copy is approved at once.
+   */
   router.on("POST", "/api/me/articles/:id/submit", async (ctx, { id }) => {
     const row = await ownArticle(ctx, id);
     if (!row.title.trim()) throw new FieldError("title", "an article needs a title before it goes to review");
     if (!standing(row).changed) throw new HttpError(409, "this version is approved already");
     const now = new Date().toISOString();
-    if (!row.submitted_at) await ctx.env.DB.batch([
+    if (await isTrusted(ctx.env, row.user_id)) await ctx.env.DB.batch([approval(ctx.env, id, now), ...(row.thread ? [said(ctx.env, id, "system", "Published by its author (a trusted account).", now)] : [])]);
+    else if (!row.submitted_at) await ctx.env.DB.batch([
       ctx.env.DB.prepare("UPDATE articles SET submitted_at = ?2, returned_at = NULL WHERE id = ?1").bind(id, now),
       said(ctx.env, id, "system", row.thread ? "Submitted again for review." : "Submitted for review.", now),
     ]);
@@ -197,7 +213,7 @@ export function registerArticles(router: Router<Ctx>) {
     if (!row || !row.submitted_at) throw new HttpError(404, "nothing to review");
     const now = new Date().toISOString();
     await env.DB.batch([
-      env.DB.prepare("UPDATE articles SET live_title = title, live_body = body, live_spoilers = spoilers, published_at = coalesce(published_at, ?2), submitted_at = NULL, returned_at = NULL, reviewed_at = ?2 WHERE id = ?1").bind(id, now),
+      approval(env, id, now),
       said(env, id, "system", "Approved and published.", now),
     ]);
     const author = await authorOf(env, row.user_id);

@@ -63,6 +63,7 @@ export function ReviewNote() {
       <p><b>I read every article before it is public.</b> There is one reason: to keep AI slop off this platform.</p>
       <p>I will not change your text, and I do not judge your opinions. This is not censorship.</p>
       <p>I do my best not to turn anything down outright. If I am not sure about something, I write to you and we talk it through.</p>
+      <p>This is not forever. I cannot say after how many articles, but once I see that you are someone to trust, I mark your account as trusted, and from then on you publish without me looking first.</p>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx, Env } from "./index.ts";
 import { sendAccountMail } from "./mail.ts";
 import { burnVerification, hashPassword, passwordProblem, verifyPassword } from "./password.ts";
+import { TurnstileError, verifyTurnstile } from "./turnstile.ts";
 
 export const COOKIE = "openclapper_home_session";
 const DAY_MS = 86_400_000;
@@ -33,6 +34,8 @@ export function shortId(length = 12): string {
 
 /** A hash nothing verifies against: the account has no password yet (its owner sets one through the link in the mail). */
 export const NO_PASSWORD = "!";
+/** An address that forgot its password gets at most one mail per this. */
+const FORGOT_AFTER_MS = 10 * 60_000;
 /** How long the link in an account mail works. The mail says 7 days. */
 export const PASSWORD_LINK_TTL_MS = 7 * 86_400_000;
 
@@ -148,6 +151,28 @@ export function registerAuth(router: Router<Ctx>) {
   });
 
   router.on("GET", "/api/me", async (ctx) => json({ user: await requireUser(ctx) }));
+
+  /**
+   * JSON { email, turnstile }: "I forgot my password". Mails the account's owner a link to set a new
+   * one, behind the bot check and at most once in ten minutes. The answer is the same whether the
+   * address has an account or not, so the form tells nobody who is a member.
+   */
+  router.on("POST", "/api/auth/forgot", async (ctx) => {
+    const { env, request } = ctx;
+    const b = await readJson<{ email?: unknown; turnstile?: unknown }>(request);
+    if (typeof b.email !== "string" || !b.email.trim()) return json({ error: "email is required", field: "email" }, 400);
+    try {
+      await verifyTurnstile(b.turnstile, "forgot", env, request.headers.get("cf-connecting-ip"), ctx.local);
+    } catch (err) {
+      if (err instanceof TurnstileError) { console.warn(`turnstile: ${err.message}`); throw new HttpError(403, "the bot check did not pass; reload the page and try again"); }
+      throw err;
+    }
+    const user = await env.DB.prepare("SELECT u.id, u.email, u.name, u.password_hash, (SELECT max(created_at) FROM password_links l WHERE l.user_id = u.id) AS last FROM users u WHERE u.email = ?1 AND u.status = 'active'").bind(b.email.trim()).first<{ id: string; email: string; name: string; password_hash: string; last: string | null }>();
+    if (user && !(user.last && Date.now() - Date.parse(user.last) < FORGOT_AFTER_MS)) {
+      try { await mailPasswordLink(ctx, user, user.password_hash === NO_PASSWORD ? "created" : "reset"); } catch (err) { console.error("password mail failed", err); }
+    }
+    return json({ ok: true });
+  });
 
   /** Whom a password link is for, so the page can say so; 404 once it was used or ran out. */
   router.on("GET", "/api/auth/password-link/:token", async ({ env }, { token }) => {

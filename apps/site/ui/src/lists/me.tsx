@@ -9,6 +9,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import "../site.css";
+import { useTurnstile } from "../turnstile.ts";
 import "./lists.css";
 import { api, type ArticleSummary, coverUrl, day, type ListSummary, type User } from "./api.ts";
 import { ArticleEditor } from "./ArticleEditor.tsx";
@@ -17,7 +18,43 @@ import { ArticleState, Bar, noteAccount } from "./parts.tsx";
 import { ME, navigate, useRoute } from "./route.ts";
 import { Stills } from "./Stills.tsx";
 
+/**
+ * "I forgot my password": the address, the bot check, and a mail with a link to set a new one. The
+ * answer is the same whether the address has an account or not.
+ */
+function Forgot({ onBack }: { onBack: () => void }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const ts = useTurnstile("forgot");
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    if (!ts.token) { setError("The bot check has not finished yet; give it a moment."); return; }
+    setBusy(true);
+    try { await api("POST", "/api/auth/forgot", { email, turnstile: ts.token }); setDone(true); setError(null); } catch (err) { setError((err as Error).message); } finally { setBusy(false); ts.reset(); }
+  };
+  return (
+    <main class="l-col l-col--narrow">
+      <h1 class="l-h">Forgot your password?</h1>
+      {done
+        ? <Banner kind="ok" title="Look into your mail" role="status">If {email} has an account here, a mail with a link to set a new password is on its way. The link works once, for 7 days. No mail? Check the spam folder, then try again in ten minutes.</Banner>
+        : (
+          <form class="l-stack" onSubmit={submit}>
+            <p class="l-by">Give the email address of your account and we mail you a link to set a new password.</p>
+            <Field label="Email" required>{(id) => <Input id={id} type="email" autoComplete="username" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}</Field>
+            <div class="turnstile" ref={ts.ref} />
+            {(error || ts.failed) && <Banner kind="danger" title={error ?? "The bot check could not load"} role="alert">{ts.failed && !error ? "Reload the page and try again." : undefined}</Banner>}
+            <Button type="submit" loading={busy}>Mail me the link</Button>
+          </form>
+        )}
+      <p class="meta"><button type="button" class="f-linkbtn" onClick={onBack}>Back to the sign-in</button></p>
+    </main>
+  );
+}
+
 function SignIn({ onUser }: { onUser: (u: User) => void }) {
+  const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,6 +64,7 @@ function SignIn({ onUser }: { onUser: (u: User) => void }) {
     setBusy(true);
     try { onUser((await api<{ user: User }>("POST", "/api/auth/login", { email, password })).user); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
+  if (forgot) return <Forgot onBack={() => setForgot(false)} />;
   return (
     <main class="l-col l-col--narrow">
       <h1 class="l-h">Sign in</h1>
@@ -35,6 +73,7 @@ function SignIn({ onUser }: { onUser: (u: User) => void }) {
         <Field label="Password" required>{(id) => <Input id={id} type="password" autoComplete="current-password" required value={password} onInput={(e) => setPassword(e.currentTarget.value)} />}</Field>
         {error && <Banner kind="danger" title="Could not sign in" role="alert">{error}</Banner>}
         <Button type="submit" loading={busy}>Sign in</Button>
+        <p class="meta"><button type="button" class="f-linkbtn" onClick={() => setForgot(true)}>Forgot your password?</button></p>
         <p class="meta">No account yet? <a href="/join">Ask for one</a>: every account is approved by a person.</p>
       </form>
     </main>

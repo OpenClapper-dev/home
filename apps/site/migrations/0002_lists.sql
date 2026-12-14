@@ -7,6 +7,7 @@ CREATE TABLE users (
   name TEXT NOT NULL,                      -- shown as the author of lists and articles
   password_hash TEXT NOT NULL,             -- pbkdf2-sha256$<iterations>$<salt>$<hash> (src/password.ts); "!" until the user set one
   status TEXT NOT NULL DEFAULT 'active',   -- active | blocked
+  trusted INTEGER NOT NULL DEFAULT 0,      -- set by the owner: this author's articles are public without a review
   created_at TEXT NOT NULL
 );
 

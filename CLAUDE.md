@@ -29,7 +29,7 @@ The owner talks to you in English.
 - **Shared rules go in `packages/vocab`** and the Worker validates with them.
 - **Both forms are anonymous and behind Turnstile.** Nothing is stored before siteverify passed. The waiting list is double opt-in; the form never reveals whether an address is on the list.
 - **Migrations**: production is live (first deploy 2026-11-03) and holds real people's addresses. A new numbered file for every change, never edit an applied one, and ask before anything destructive.
-- **Articles are reviewed**: nothing an author writes in an article is public before the owner approved it (the approved copy in `live_*`); every public read uses that copy. No account is exempt. Lists are not reviewed.
+- **Articles are reviewed**: nothing an author writes in an article is public before the owner approved it (the approved copy in `live_*`); every public read uses that copy. The one exception is an author the owner marked as trusted (`users.trusted`), whose own publishing approves. Lists are not reviewed.
 - **Film lists**: only the Worker calls TMDB, only for a signed-in author; public pages read our own data. An article body is a document of blocks (`packages/vocab`), never HTML or Markdown from a person. No editor or Markdown library.
 - **Match the surrounding code**: terse doc comments on exported functions explaining *why*; plain CSS on the design tokens, never hard-coded colours; both themes (Sun and Set) must stay high contrast. No new dependencies without a reason.
 - **One version** in the root `package.json`.

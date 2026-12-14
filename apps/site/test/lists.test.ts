@@ -48,6 +48,9 @@ async function signedIn(email = "andrea@example.test", name = "Andrea") {
   return { id: made.user.id as string, password, cookie: cookie.match(new RegExp(`${COOKIE}=([^;]+)`))![1] };
 }
 
+/** What the stubbed Turnstile siteverify answers (the "forgot password" form is behind it). */
+let siteverify: Record<string, unknown> = { success: true, action: "forgot", hostname: "openclapper.example" };
+
 // ---------- TMDB, stubbed ----------
 const tmdbCalls: string[] = [];
 let tmdbStatus = 200;
@@ -59,6 +62,7 @@ beforeAll(() => {
   const real = globalThis.fetch;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.href === "https://challenges.cloudflare.com/turnstile/v0/siteverify") return Response.json(siteverify);
     if (url.hostname !== "api.themoviedb.org") return real(input, init);
     tmdbCalls.push(`${url.pathname}${url.search}`.replace(/[?&]api_key=[0-9a-f]+/, ""));
     const bearer = new Headers(init?.headers).get("authorization");
@@ -167,6 +171,30 @@ describe("users and sessions", () => {
     await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
     await json(call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "yet-another-long-password" } }), 403);
     await json(admin("PATCH", "/admin/api/users/nobody", { status: "active" }), 404);
+  });
+  test("a forgotten password: a mailed link, behind the bot check, at most one in ten minutes, and the same answer for any address", async () => {
+    const me = await signedIn();
+    sent.length = 0;
+    const forgot = (email: unknown, turnstile: unknown = "tok") => call("POST", "/api/auth/forgot", { body: { email, turnstile } });
+    expect((await json(forgot(""), 400)).field).toBe("email");
+    await json(forgot("andrea@example.test", null), 403);
+    siteverify = { success: true, action: "signup", hostname: "openclapper.example" };
+    await json(forgot("andrea@example.test"), 403);
+    siteverify = { success: true, action: "forgot", hostname: "openclapper.example" };
+    expect(sent).toHaveLength(0);
+    expect(await json(forgot("nobody@example.test"), 200)).toEqual(await json(forgot("ANDREA@example.test"), 200));
+    expect(sent.map((m) => [m.to, m.subject])).toEqual([["andrea@example.test", "Set a new password for your OpenClapper community account"]]);
+    await json(forgot("andrea@example.test"), 200);
+    expect(sent).toHaveLength(1); // inside ten minutes: no second mail
+    await json(call("GET", "/api/me", { cookie: me.cookie }), 200); // asking changes nothing
+    const set = await call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "remembered-this-time" } });
+    expect(set.status).toBe(200);
+    await set.text();
+    await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: "remembered-this-time" } }), 200);
+    // A blocked account gets nothing.
+    await json(admin("PATCH", `/admin/api/users/${me.id}`, { status: "blocked" }), 200);
+    await json(forgot("andrea@example.test"), 200);
+    expect(sent).toHaveLength(1);
   });
   test("a change sent by another site's page is refused", async () => {
     const me = await signedIn();
@@ -514,6 +542,39 @@ describe("the review of articles", () => {
     expect((await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 200)).article.published).toBe(false);
     await json(put({ title: "Second", body: text("three"), spoilers: true, published: true }), 200);
     await json(call("GET", `/api/articles/${id}`), 200);
+  });
+});
+
+describe("a trusted account", () => {
+  test("the owner marks an author as trusted: their articles are public when they publish, without a review; the mark can be taken back", async () => {
+    const me = await signedIn();
+    const text = (t: string) => ({ blocks: [{ type: "p", spans: [{ text: t }] }] });
+    const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
+    const put = (body: Record<string, unknown>) => call("PUT", `/api/me/articles/${id}`, { cookie: me.cookie, body: { title: "On trust", ...body } });
+    expect((await json(put({ body: text("one") }), 200)).article.trusted).toBe(false);
+    await json(admin("PATCH", `/admin/api/users/${me.id}`, {}), 400);
+    await json(admin("PATCH", `/admin/api/users/${me.id}`, { trusted: "yes" }), 400);
+    await json(admin("PATCH", `/admin/api/users/${me.id}`, { trusted: true }), 200);
+    expect((await json(admin("GET", "/admin/api/accounts"), 200)).rows[0]).toMatchObject({ trusted: true, state: "active" });
+    // Saving still publishes nothing; publishing is on purpose, and immediate.
+    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ trusted: true, published: false });
+    await json(call("GET", `/api/articles/${id}`), 404);
+    sent.length = 0;
+    const out = await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
+    expect(out.article).toMatchObject({ published: true, approved: true, review: false, changed: false, thread: false });
+    expect(typeof out.article.approved_at).toBe("string");
+    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("one"));
+    expect([sent.length, (await json(admin("GET", "/admin/api/overview"), 200)).review]).toEqual([0, 0]);
+    // A change waits for the author's own "publish", not for the owner.
+    await json(put({ body: text("two"), published: true }), 200);
+    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("one"));
+    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
+    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("two"));
+    // Trust taken back: what is public stays, the next change goes to review.
+    await json(admin("PATCH", `/admin/api/users/${me.id}`, { trusted: false }), 200);
+    await json(put({ body: text("three"), published: true }), 200);
+    expect((await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: true, trusted: false });
+    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("two"));
   });
 });
 

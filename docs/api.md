@@ -43,6 +43,7 @@ Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure,
 | `POST /api/auth/logout` | | `200`, the cookie cleared |
 | `POST /api/auth/password` | `{ current, next }` (10 to 200 characters) | `200`; the other sessions end; `400` with `field` |
 | `GET /api/me` | | `{ user: { id, email, name } }` or `401` |
+| `POST /api/auth/forgot` | `{ email, turnstile }` | `200 { ok: true }` whatever the address: an active account gets a mail with a link to set a new password, at most one in ten minutes; `403` bot check failed |
 | `GET /api/auth/password-link/:token` | | `{ name, email }`: whom the link in an account mail is for; `404` once used or after 7 days |
 | `POST /api/auth/password-link/:token` | `{ password }` (10 to 200 characters) | `200 { user }` and the cookie: the password is set, the link used up, other sessions ended; `400` with `field`; `403` blocked; `404` |
 
@@ -61,9 +62,9 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `DELETE /api/me/lists/:id/cover` | | |
 | `GET /api/me/articles` | | `{ articles: [{ id, title, updated_at, approved, published, review, submitted_at, changed, returned, thread, unread, films: [{ id, title, year }], lists, stills }] }` |
 | `POST /api/me/articles` | | `201 { id }`, an empty draft |
-| `GET /api/me/articles/:id` | | `{ article: { id, title, body, spoilers, updated_at, approved, published, review, submitted_at, changed, returned, thread, unread }, films, lists: [id] }`: the working copy and where it stands |
+| `GET /api/me/articles/:id` | | `{ article: { id, title, body, spoilers, updated_at, approved, approved_at, published, review, submitted_at, changed, returned, thread, unread, trusted }, films, lists: [id] }`: the working copy and where it stands |
 | `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, spoilers?, films: [id], lists: [id] }`; at most 1 MB | as `GET`; saves the working copy and makes nothing public (`published` only takes an approved article offline or puts it back); `400` with `field` (an unknown film, a list or still that is not the author's); `409` when the text is changed while it waits for review |
-| `POST /api/me/articles/:id/submit` | | as `GET`: the working copy waits for the owner; `400` without a title, `409` when this version is approved already |
+| `POST /api/me/articles/:id/submit` | | as `GET`: the working copy waits for the owner, or for a trusted author is approved and public at once; `400` without a title, `409` when this version is approved already |
 | `POST /api/me/articles/:id/withdraw` | | as `GET`: out of the queue, changeable again |
 | `GET /api/me/articles/:id/messages` | | `{ messages: [{ id, from: "owner" \| "author" \| "system", text, created_at }] }`: the conversation about the review; reading marks it seen |
 | `POST /api/me/articles/:id/messages` | `{ text }` (at most 2000 characters) | `201`, as `GET`; `409` before the article was ever submitted |
@@ -81,7 +82,7 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `GET /admin/api/whoami` | `{ email }` of the operator |
 | `GET /admin/api/waitlist` | `?q=&state=confirmed\|pending&page=`: `{ waitlist, total, confirmed, everyone, page, per }`, newest first, 50 a page, the lists as lists, `tester` and `updates` as booleans |
 | `GET /admin/api/overview` | `{ decide, review, messages }`: requests to decide, articles to review, conversations with an answer not seen yet |
-| `GET /admin/api/accounts` | `?q=&state=&page=`: `{ rows, total, page, per }`; requests and users in one list: `{ user_id, signup_id, username, email, background, motivation, origin: "request" \| "internal", at, state: "unconfirmed" \| "decide" \| "rejected" \| "invited" \| "active" \| "blocked", lists, articles }` |
+| `GET /admin/api/accounts` | `?q=&state=&page=`: `{ rows, total, page, per }`; requests and users in one list: `{ user_id, signup_id, username, email, background, motivation, origin: "request" \| "internal", trusted, at, state: "unconfirmed" \| "decide" \| "rejected" \| "invited" \| "active" \| "blocked", lists, articles }` |
 | `GET /admin/api/articles` | `?q=&state=review\|returned\|public\|offline\|draft&page=`: `{ rows, total, page, per }`, what waits first: `{ id, title, state, approved, unread, submitted_at, published_at, updated_at, author, author_email, films }` |
 | `GET /admin/api/articles/:id` | one article to read: the working copy while it waits or is sent back, else the approved copy, with `films` and `stills`; `404` for a draft that was never submitted |
 | `GET /admin/api/lists` | `?q=&state=public\|draft&page=`: `{ rows, total, page, per }`: `{ id, title, state, published_at, updated_at, author, author_email, films, articles }` |
@@ -102,6 +103,6 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `GET /admin/api/users` | the site's users with their counts of lists and articles; never a password |
 | `POST /admin/api/users` | `{ email, name }` → `201 { user, mailed }`: a user without a password, and the mail with the link to set one; `409` for a known email |
 | `POST /admin/api/users/:id/password` | mails the user a (new) link to set a password; `502` when the mail failed |
-| `PATCH /admin/api/users/:id` | `{ status: "active" \| "blocked" }`; blocking ends the sessions |
+| `PATCH /admin/api/users/:id` | `{ status?: "active" \| "blocked", trusted?: boolean }`, one or both; blocking ends the sessions; a trusted user's articles are public without a review |
 
 Anything under `/admin` without a valid Access JWT of the admin application answers `401`, the page included.

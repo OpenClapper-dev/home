@@ -20,9 +20,10 @@ export interface EditableList { list: { id: string; title: string; intro: string
  * working copy waits for the owner, the working copy differs from the approved one, the owner sent it
  * back, there is a conversation about it, and the owner wrote in it since the author last read it.
  */
-export interface Standing { approved: boolean; published: boolean; review: boolean; submitted_at: string | null; changed: boolean; returned: boolean; thread: boolean; unread: boolean }
+export interface Standing { approved: boolean; published: boolean; review: boolean; submitted_at: string | null; approved_at: string | null; changed: boolean; returned: boolean; thread: boolean; unread: boolean }
 export interface ArticleSummary extends Standing { id: string; title: string; updated_at: string; films: { id: number; title: string; year: number | null }[]; lists: number; stills: number }
-export interface EditableArticle { article: Standing & { id: string; title: string; body: Doc; spoilers: boolean; updated_at: string }; films: Film[]; lists: string[] }
+/** `trusted`: the owner trusts this author, whose articles are public without a review. */
+export interface EditableArticle { article: Standing & { id: string; title: string; body: Doc; spoilers: boolean; updated_at: string; trusted: boolean }; films: Film[]; lists: string[] }
 /** A still as the library lists it. */
 export interface Still { id: string; film_id: number; film_title: string; film_year: number | null; width: number; height: number; bytes: number; caption: string | null; timecode: number | null; used: number }
 /** A still as a page shows it. */

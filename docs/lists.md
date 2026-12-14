@@ -29,7 +29,15 @@ account is approved" on approval, "an account was made for you" for a user the o
 link for a new password when the owner sends one ("Send link"; the current password keeps working
 until a new one is set). A link works once, for 7 days, one per user at a time, stored only as its
 SHA-256 (`password_links`). When a mail fails the account stands and the link can be sent again.
-A user changes the password under their name at `/me/account`.
+A user changes the password under their name at `/me/account`, and one who forgot it asks for a link
+on the sign-in page ("Forgot your password?", `POST /api/auth/forgot`): behind Turnstile, at most one
+mail in ten minutes, and the same answer whether the address has an account or not.
+
+**Trusted accounts**: the owner can mark a user as trusted (`users.trusted`, in the row's menu). That
+author's articles need no review: "Publish" approves their working copy at once. Everything else is
+as for anyone: saving publishes nothing, and a change to a published article is public only when
+published. Taking the trust back leaves what is public and sends the next change to review. The
+note on the review says that this is where it leads.
 
 ## The admin view
 
@@ -37,7 +45,9 @@ One tab per table: alpha notifications, accounts, articles, lists. Every table i
 (`?q=`), filtered by state (`?state=`) and paged (`?page=`, 50 rows) by the Worker
 (`src/overview.ts`, `tableQuery`), so the view holds whatever the site grows to. Nothing leaves a
 table when it is decided: an approved article or request stays, in its new state. The tabs carry a
-count of what waits for the owner (requests to decide, articles to review). The articles tab puts
+count of what waits for the owner (requests to decide, articles to review). In the accounts table a
+click on a row opens the account in full (what the person wrote is cut to a line in the table), and
+the three dots at its end hold what can be done with it. The articles tab puts
 what waits on top and is where it is read and decided; a draft that was never submitted shows by its
 title only and cannot be read there.
 

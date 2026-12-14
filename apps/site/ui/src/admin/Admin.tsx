@@ -134,7 +134,7 @@ function Notifications() {
 // ---------- Accounts: requests and users in one list ----------
 
 type AccountState = "unconfirmed" | "decide" | "rejected" | "invited" | "active" | "blocked";
-interface Account { user_id: string | null; signup_id: string | null; username: string; email: string; background: "industry" | "fan" | null; motivation: string | null; origin: "request" | "internal"; at: string; state: AccountState; lists: number; articles: number }
+interface Account { user_id: string | null; signup_id: string | null; username: string; email: string; background: "industry" | "fan" | null; motivation: string | null; origin: "request" | "internal"; trusted: boolean; at: string; state: AccountState; lists: number; articles: number }
 const ACCOUNT_STATES: Record<AccountState, string> = { decide: "To decide", unconfirmed: "Email unconfirmed", invited: "Invited, no password yet", active: "Active", rejected: "Rejected", blocked: "Blocked" };
 const ACCOUNT_PILL: Record<AccountState, "ok" | "soon" | "later"> = { decide: "soon", unconfirmed: "later", invited: "soon", active: "ok", rejected: "later", blocked: "later" };
 
@@ -170,49 +170,112 @@ function NewUser({ open, onClose, onMade }: { open: boolean; onClose: () => void
   );
 }
 
+const relation = (a: Account) => (a.background === "industry" ? "works in filmmaking" : a.background === "fan" ? "film lover" : null);
+/** Where an account came from: a request through the sign-up page, or the owner made it. */
+const origin = (a: Account) => (a.origin === "internal" ? "internal" : "sign-up");
+
+interface Action { label: string; hint?: string; run: () => void; disabled?: boolean; danger?: boolean }
+
+/**
+ * Requests for an account and users, in one list. A row shows the short of it; a click on it opens
+ * the whole (what the person wrote, in full), and the three dots hold what can be done: approve or
+ * reject a request, send the link to set a password, trust, block.
+ */
 function Accounts({ onChange }: { onChange: () => void }) {
   const t = useTable<Account>("/admin/api/accounts");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
+  /** The row whose dialog is open, by its key, so the dialog shows the row as the table has it now. */
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const keyOf = (a: Account) => a.signup_id ?? a.user_id!;
   const run = async (fn: () => Promise<string | void>) => {
     try { const said = await fn(); setError(null); if (said) setNote(said); await t.reload(); onChange(); } catch (e) { setError((e as Error).message); }
   };
-  const approve = (a: Account) => run(async () => {
-    if (!confirm(`Approve ${a.username} (${a.email})? They get a mail that the account is approved, with the link to set a password.`)) return;
-    const r = await post<{ mailed: boolean }>(`/admin/api/signups/${a.signup_id}/approve`);
-    return r.mailed ? `${a.username} is approved, and the mail is on its way.` : `${a.username} is approved, but the mail could not be sent. Use "Send link" on the row.`;
-  });
-  const link = (a: Account) => run(async () => { await post(`/admin/api/users/${a.user_id}/password`); return `A link to set a password was mailed to ${a.email}.`; });
-  const decide = (a: Account, status: "rejected" | "pending") => run(() => patch(`/admin/api/signups/${a.signup_id}`, { status }).then(() => undefined));
-  const block = (a: Account) => run(() => patch(`/admin/api/users/${a.user_id}`, { status: a.state === "blocked" ? "active" : "blocked" }).then(() => undefined));
-  const remove = (a: Account) => run(async () => { if (confirm(`Remove the request of ${a.email}? The address can ask again.`)) await api(`/admin/api/signups/${a.signup_id}`, { method: "DELETE" }); });
+  // The menu closes on a press outside it, on Escape, and when the page moves under it.
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: Event) => { if (!pop.current?.contains(e.target as Node)) setMenu(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null); };
+    const moved = () => setMenu(null);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    addEventListener("scroll", moved, { passive: true, capture: true });
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); removeEventListener("scroll", moved, { capture: true }); };
+  }, [menu]);
+
+  /** What can be done with an account in its state; the menu and the dialog offer the same. */
+  const actionsOf = (a: Account): Action[] => {
+    const user = `/admin/api/users/${a.user_id}`, request = `/admin/api/signups/${a.signup_id}`;
+    const out: Action[] = [];
+    if (a.state === "decide" || a.state === "unconfirmed") {
+      out.push({ label: "Approve", hint: a.state === "unconfirmed" ? "The email address is not confirmed yet" : "Makes the account and mails that it is approved, with the link to set a password", disabled: a.state === "unconfirmed", run: () => void run(async () => {
+        if (!confirm(`Approve ${a.username} (${a.email})? They get a mail that the account is approved, with the link to set a password.`)) return;
+        const r = await post<{ mailed: boolean }>(`${request}/approve`);
+        return r.mailed ? `${a.username} is approved, and the mail is on its way.` : `${a.username} is approved, but the mail could not be sent. Send the link again from the row's menu.`;
+      }) });
+      out.push({ label: "Reject", hint: "The username is free again; it can be taken back", run: () => void run(() => patch(request, { status: "rejected" }).then(() => undefined)) });
+    }
+    if (a.state === "rejected") out.push({ label: "Take the rejection back", run: () => void run(() => patch(request, { status: "pending" }).then(() => undefined)) });
+    if (a.state === "invited") out.push({ label: "Send the invitation again", hint: "Mails the link to set a first password", run: () => void run(async () => { await post(`${user}/password`); return `The link to set a password was mailed to ${a.email} again.`; }) });
+    if (a.state === "active") out.push({ label: "Send a password reset link", hint: "Mails a link to set a new password; the current one works until then", run: () => void run(async () => { await post(`${user}/password`); return `A link to set a new password was mailed to ${a.email}.`; }) });
+    if (a.user_id && a.state !== "blocked") out.push(a.trusted
+      ? { label: "Take the trust back", hint: "Articles go through review again; what is public stays", run: () => void run(() => patch(user, { trusted: false }).then(() => undefined)) }
+      : { label: "Mark as trusted", hint: "This author's articles are public without a review", run: () => void run(async () => { if (!confirm(`Trust ${a.username}? Their articles will be public as soon as they publish them, without your review.`)) return; await patch(user, { trusted: true }); return `${a.username} is trusted: their articles need no review any more.`; }) });
+    if (a.user_id) out.push({ label: a.state === "blocked" ? "Unblock" : "Block", hint: a.state === "blocked" ? undefined : "Signs the user out and refuses the sign-in; lists and articles stay", danger: a.state !== "blocked", run: () => void run(() => patch(user, { status: a.state === "blocked" ? "active" : "blocked" }).then(() => undefined)) });
+    if (a.signup_id && !a.user_id) out.push({ label: "Remove the request", hint: "The address can ask again", danger: true, run: () => void run(async () => { if (confirm(`Remove the request of ${a.email}?`)) { await api(request, { method: "DELETE" }); setOpenKey(null); } }) });
+    return out;
+  };
+  const rows = t.data?.rows ?? [];
+  const open = rows.find((a) => keyOf(a) === openKey) ?? null;
+  const menuOf = menu ? rows.find((a) => keyOf(a) === menu.key) ?? null : null;
+  const state = (a: Account) => <><Pill kind={ACCOUNT_PILL[a.state]}>{ACCOUNT_STATES[a.state].toLowerCase()}</Pill>{a.trusted && <>{" "}<Pill kind="ok">trusted</Pill></>}</>;
   return (
     <section class="sec-box">
       <Toolbar t={t} label="by name, email or text" states={ACCOUNT_STATES}><Button size="sm" onClick={() => setMaking(true)}>New user</Button></Toolbar>
       {note && <Banner kind="ok" title="Done" role="status" action={<Button size="sm" kind="secondary" onClick={() => setNote(null)}>Hide</Button>}>{note}</Banner>}
-      <Table head={["Username", "Email", "Relation to film", "Why", "Asked", "State", "Lists", "Articles", ""]} empty={t.data?.rows.length === 0} error={t.error ?? error} loaded={!!t.data}>
-        {t.data?.rows.map((a) => (
-          <tr key={a.signup_id ?? a.user_id}>
-            <td><b>{a.username}</b></td>
-            <td>{mail(a.email)}</td>
-            <td>{a.background === "industry" ? "works in filmmaking" : a.background === "fan" ? "film lover" : <span class="meta">not asked</span>}</td>
-            <td class="signup__why">{a.motivation ?? <span class="meta">not asked</span>}</td>
-            <td class="num meta">{a.origin === "internal" ? <>internal<br />{when(a.at)}</> : when(a.at)}</td>
-            <td><Pill kind={ACCOUNT_PILL[a.state]}>{ACCOUNT_STATES[a.state].toLowerCase()}</Pill></td>
+      <Table head={["Username", "Email", "Relation", "Why", "From", "Date", "State", "Lists", "Articles", ""]} empty={rows.length === 0} error={t.error ?? error} loaded={!!t.data}>
+        {rows.map((a) => (
+          <tr key={keyOf(a)} class="tbl__row" onClick={() => setOpenKey(keyOf(a))}>
+            <td><button type="button" class="tbl__open" onClick={() => setOpenKey(keyOf(a))}>{a.username}</button></td>
+            <td>{a.email}</td>
+            <td>{relation(a) ?? <span class="meta">not asked</span>}</td>
+            <td><span class="tbl__clip">{a.motivation ?? <span class="meta">not asked</span>}</span></td>
+            <td>{origin(a)}</td>
+            <td class="num meta tbl__date">{when(a.at)}</td>
+            <td class="tbl__state">{state(a)}</td>
             <td class="num">{a.user_id ? a.lists : ""}</td>
             <td class="num">{a.user_id ? a.articles : ""}</td>
-            <td class="tbl__act">
-              {(a.state === "decide" || a.state === "unconfirmed") && <Button size="sm" disabled={a.state === "unconfirmed"} title={a.state === "unconfirmed" ? "The email address is not confirmed yet" : undefined} onClick={() => void approve(a)}>Approve</Button>}
-              {(a.state === "decide" || a.state === "unconfirmed") && <Button size="sm" kind="secondary" onClick={() => void decide(a, "rejected")}>Reject</Button>}
-              {a.state === "rejected" && <Button size="sm" kind="secondary" onClick={() => void decide(a, "pending")}>Take back</Button>}
-              {(a.state === "invited" || a.state === "active") && <Button size="sm" kind="secondary" title="Mails a link to set a (new) password" onClick={() => void link(a)}>Send link</Button>}
-              {a.user_id && <Button size="sm" kind="ghost" onClick={() => void block(a)}>{a.state === "blocked" ? "Unblock" : "Block"}</Button>}
-              {a.signup_id && !a.user_id && <IconButton icon="delete" size="sm" label={`Remove the request of ${a.email}`} onClick={() => void remove(a)} />}
+            <td class="tbl__act" onClick={(e) => e.stopPropagation()}>
+              <button type="button" class="f-btn f-btn--ghost f-btn--sm f-btn--icon tbl__more" aria-label={`Actions for ${a.username}`} aria-haspopup="menu" aria-expanded={menu?.key === keyOf(a)}
+                onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setMenu(menu?.key === keyOf(a) ? null : { key: keyOf(a), x: Math.max(8, box.right - 280), y: Math.min(box.bottom + 4, innerHeight - 260) }); }}>⋯</button>
             </td>
           </tr>
         ))}
       </Table>
+      {menu && menuOf && (
+        <div ref={pop} class="amenu" role="menu" aria-label={`Actions for ${menuOf.username}`} style={{ left: `${menu.x}px`, top: `${menu.y}px` }}>
+          {actionsOf(menuOf).map((x) => <button type="button" role="menuitem" key={x.label} class={x.danger ? "amenu__item amenu__item--danger" : "amenu__item"} disabled={x.disabled} title={x.hint} onClick={() => { setMenu(null); x.run(); }}>{x.label}</button>)}
+        </div>
+      )}
+      <Modal open={!!open} onClose={() => setOpenKey(null)} title={open?.username ?? ""}>
+        {open && (
+          <div class="acct">
+            <dl class="acct__facts">
+              <dt>Email</dt><dd>{mail(open.email)}</dd>
+              <dt>State</dt><dd>{state(open)}</dd>
+              <dt>From</dt><dd>{origin(open) === "internal" ? "internal: you made this account" : "the sign-up page"} · <span class="num">{when(open.at)}</span></dd>
+              <dt>Relation to film</dt><dd>{relation(open) ?? <span class="meta">not asked</span>}</dd>
+              {open.user_id && <><dt>On the site</dt><dd class="num">{open.lists} {open.lists === 1 ? "list" : "lists"} · {open.articles} {open.articles === 1 ? "article" : "articles"}</dd></>}
+            </dl>
+            <h3>Why they want to join</h3>
+            <p class="acct__why">{open.motivation ?? <span class="meta">Not asked: you made this account.</span>}</p>
+            <div class="acct__actions">{actionsOf(open).map((x) => <Button key={x.label} size="sm" kind={x.label === "Approve" ? "primary" : x.danger ? "ghost" : "secondary"} disabled={x.disabled} title={x.hint} onClick={x.run}>{x.label}</Button>)}</div>
+          </div>
+        )}
+      </Modal>
       <NewUser open={making} onClose={() => setMaking(false)} onMade={(said) => { setNote(said); void t.reload(); }} />
     </section>
   );
