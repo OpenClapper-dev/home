@@ -45,6 +45,15 @@ author's rating (a whole number from 1 to 10) and free tags (at most 12). A film
 and can be on any number of lists. A list is a draft, visible to its author only, until published;
 its public address is `/list/<id>`.
 
+In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
+it, a touch screen has not) or with the two arrows next to it.
+
+On the public page a reader can search the list (title, original title, director, year, note, tags),
+keep only the films between two years ("60" to "69" is read as 1960 to 1969), keep only the films
+with the chosen tags, and put it in another order: the author's (the default), release year either
+way, rating, title. All of that happens in the page; the number in front of a film stays its place
+in the author's order.
+
 The editor saves the whole list in one request (`PUT /api/me/lists/:id`), so the stored order is the
 order sent.
 

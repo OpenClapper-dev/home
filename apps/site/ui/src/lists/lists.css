@@ -25,15 +25,26 @@ h1.l-h { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-
 .l-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* The public list: numbered rows. */
-.l-films { list-style: none; margin: var(--space-2) 0 0; padding: 0; counter-reset: film; border-top: var(--bw) solid var(--border-subtle); }
-.l-film { counter-increment: film; display: grid; grid-template-columns: 32px 84px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) 0; border-bottom: var(--bw) solid var(--border-subtle); }
-.l-film::before { content: counter(film); font: var(--weight-heavy) var(--text-heading)/1.2 var(--font-sans); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.l-films { list-style: none; margin: 0; padding: 0; border-top: var(--bw) solid var(--border-subtle); }
+.l-film { display: grid; grid-template-columns: 32px 84px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) 0; border-bottom: var(--bw) solid var(--border-subtle); }
+.l-film__n { font: var(--weight-heavy) var(--text-heading)/1.2 var(--font-sans); color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .l-film__body { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
 .l-film h2 { font: var(--weight-bold) var(--text-heading)/var(--lh-tight) var(--font-sans); }
 .l-film__year { font-weight: var(--weight-regular); color: var(--text-dim); }
 .l-film__credit { color: var(--text-dim); font-size: var(--text-body); }
 .l-film__note { margin-top: var(--space-1); text-wrap: pretty; white-space: pre-line; }
 .l-film__more { margin-top: var(--space-1); font-weight: var(--weight-semibold); }
+/* The reader's controls on a list: search, years, order, tags. */
+.l-filter { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2); padding: var(--space-3) 0; border-top: var(--bw) solid var(--border-subtle); }
+.l-filter__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.l-filter__row > .f-input:first-child { flex: 1; min-width: 200px; }
+.l-filter__years { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-body); color: var(--text-dim); }
+.l-filter__years .f-input { width: 76px; }
+.l-filter .l-select { height: var(--control-md); font-size: var(--text-body); }
+.l-filter__count { font-size: var(--text-body); color: var(--text-dim); }
+button.l-tag { background: var(--surface); color: var(--text); font-family: inherit; cursor: pointer; }
+button.l-tag:hover { border-color: var(--border-strong); }
+button.l-tag[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--weight-bold); }
 .l-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); }
 .l-rating { font: var(--weight-heavy) var(--text-body-lg)/1 var(--font-sans); padding: 4px 8px; border: var(--bw-strong) solid var(--border-strong); border-radius: var(--radius-xs); }
 .l-rating small { font-weight: var(--weight-regular); font-size: var(--text-caption); color: var(--text-dim); }
@@ -75,6 +86,12 @@ dialog.f-modal:has(.l-large) { width: min(1200px, calc(100vw - 2 * var(--space-5
 a.l-row__t1:hover { text-decoration: underline; }
 .l-row__t2 { color: var(--text-dim); font-size: var(--text-small); }
 .l-results__none { padding: var(--space-4); }
+.l-grip { align-self: center; padding: var(--space-2) var(--space-1); color: var(--text-dim); font-size: 20px; line-height: 1; cursor: grab; user-select: none; border-radius: var(--radius-xs); }
+.l-grip:hover { color: var(--text); background: var(--surface-sunken); }
+.l-grip:active { cursor: grabbing; }
+.l-row.is-dragged { opacity: 0.45; }
+.l-row.is-gap-above { box-shadow: inset 0 var(--bw-selected) 0 var(--accent); }
+.l-row.is-gap-below { box-shadow: inset 0 calc(-1 * var(--bw-selected)) 0 var(--accent); }
 .l-order { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .l-two { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-6); align-items: start; }
 .l-relate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }

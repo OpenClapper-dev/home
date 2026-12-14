@@ -1,5 +1,9 @@
-/** One list as its author edits it: title, introduction, the films in order with an optional note, a rating and free tags. Saved whole. */
-import { Banner, Button, Field, Input, Spinner, Textarea } from "@openclapper/home-ui";
+/**
+ * One list as its author edits it: title, introduction, the films in order with an optional note, a
+ * rating and free tags. Saved whole. A film is moved by dragging its handle onto another row (the
+ * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
+ */
+import { Banner, Button, cx, Field, Input, Spinner, Textarea } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS, RATING_MAX } from "@openclapper/home-vocab";
 import { useEffect, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
@@ -29,6 +33,8 @@ export function ListEditor({ id }: { id: string }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** While a row is dragged: which one, and the gap it would drop into (0 = above the first row). */
+  const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
   useEffect(() => { api<EditableList>("GET", `/api/me/lists/${id}`).then(setData).catch((e: Error) => setError(e.message)); }, [id]);
   if (!data) return error ? <Banner kind="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
 
@@ -36,6 +42,23 @@ export function ListEditor({ id }: { id: string }) {
   const change = (next: Partial<EditableList["list"]>, nextItems: Item[] = items) => { setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
   const item = (i: number, next: Partial<Item>) => change({}, items.map((it, k) => (k === i ? { ...it, ...next } : it)));
   const move = (i: number, step: -1 | 1) => { const next = [...items]; [next[i], next[i + step]] = [next[i + step], next[i]]; change({}, next); };
+  /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
+  const drop = () => {
+    if (drag && drag.gap !== drag.from && drag.gap !== drag.from + 1) {
+      const next = [...items];
+      const [moved] = next.splice(drag.from, 1);
+      next.splice(drag.gap > drag.from ? drag.gap - 1 : drag.gap, 0, moved);
+      change({}, next);
+    }
+    setDrag(null);
+  };
+  const over = (e: DragEvent, i: number) => {
+    if (!drag) return;
+    e.preventDefault();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const gap = e.clientY < box.top + box.height / 2 ? i : i + 1;
+    if (gap !== drag.gap) setDrag({ from: drag.from, gap });
+  };
   const save = async (published = list.published) => {
     setBusy(true);
     try {
@@ -67,7 +90,10 @@ export function ListEditor({ id }: { id: string }) {
           <div class="l-rows">
             {items.length === 0 && <p class="meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.map((it, i) => (
-              <div class="l-row l-row--top" key={it.film.id}>
+              <div class={cx("l-row l-row--top", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} key={it.film.id} onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
+                <span class="l-grip" draggable title="Drag to move" aria-hidden="true"
+                  onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); const rowEl = e.currentTarget.parentElement!; e.dataTransfer!.setDragImage(rowEl, 16, 16); setDrag({ from: i, gap: i }); }}
+                  onDragEnd={() => setDrag(null)}>⠿</span>
                 <div class="l-order"><Button kind="ghost" size="sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${it.film.title} up`}>↑</Button><span class="num meta">{i + 1}</span><Button kind="ghost" size="sm" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${it.film.title} down`}>↓</Button></div>
                 <Poster film={it.film} size="sm" />
                 <div class="l-row__grow l-stack l-stack--tight">

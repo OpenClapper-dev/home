@@ -3,37 +3,93 @@
  * reads its data from the API (apps/site/src/pages.ts serves it under both paths).
  */
 import "@openclapper/home-ui";
-import { Banner, Button, Modal, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Input, Modal, Spinner } from "@openclapper/home-ui";
 import { stillIds } from "@openclapper/home-vocab";
 import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import "../site.css";
 import "./lists.css";
 import { api, day, type PublicArticle, type PublicList, stillUrl } from "./api.ts";
 import { Bar, credit, DocView, Foot, Poster } from "./parts.tsx";
 
+const ORDERS = { list: "List order", oldest: "Release year, oldest first", newest: "Release year, newest first", rating: "Rating, highest first", title: "Title, A to Z" } as const;
+type Order = keyof typeof ORDERS;
+
+/** A year as typed: four digits, or two for the decade people mean ("60" is 1960, "05" is 2005). */
+function year(text: string): number | null {
+  const n = Number(text.trim());
+  if (!text.trim() || !Number.isInteger(n) || n < 0) return null;
+  return n >= 100 ? n : n >= 30 ? 1900 + n : 2000 + n;
+}
+
+/**
+ * A list as readers see it. They can search it, keep only the films of some years or with some tags,
+ * and put it in another order; the number in front of a film stays its place in the author's order.
+ */
 function ListPage({ data }: { data: PublicList }) {
   const { list, items, articles } = data;
+  const [q, setQ] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [order, setOrder] = useState<Order>("list");
+  const allTags = useMemo(() => [...new Set(items.flatMap((i) => i.tags))].sort((a, b) => a.localeCompare(b)), [items]);
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean), lo = year(from), hi = year(to);
+    const rows = items.map((item, i) => ({ item, n: i + 1 })).filter(({ item: { film, note, tags: own } }) => {
+      const hay = [film.title, film.original_title, film.directors.join(" "), film.year, note, own.join(" ")].filter(Boolean).join(" ").toLowerCase();
+      if (!words.every((w) => hay.includes(w))) return false;
+      if ((lo !== null || hi !== null) && (film.year === null || (lo !== null && film.year < lo) || (hi !== null && film.year > hi))) return false;
+      return tags.every((t) => own.includes(t));
+    });
+    // Films without a year or a rating go last in the orders that need one.
+    const by: Record<Order, (a: (typeof rows)[number], b: (typeof rows)[number]) => number> = {
+      list: (a, b) => a.n - b.n,
+      oldest: (a, b) => (a.item.film.year ?? Infinity) - (b.item.film.year ?? Infinity) || a.n - b.n,
+      newest: (a, b) => (b.item.film.year ?? -Infinity) - (a.item.film.year ?? -Infinity) || a.n - b.n,
+      rating: (a, b) => (b.item.rating ?? -Infinity) - (a.item.rating ?? -Infinity) || a.n - b.n,
+      title: (a, b) => a.item.film.title.localeCompare(b.item.film.title) || a.n - b.n,
+    };
+    return rows.sort(by[order]);
+  }, [items, q, from, to, tags, order]);
+  const filtered = !!q.trim() || year(from) !== null || year(to) !== null || tags.length > 0;
+  const clear = () => { setQ(""); setFrom(""); setTo(""); setTags([]); };
+  const toggle = (t: string) => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
   return (
     <main class="l-col">
       {!list.published && <p class="pill pill--soon">Draft: only you can see this page</p>}
       <h1>{list.title}</h1>
       <p class="l-by">A list by <b>{list.author}</b> · <span class="num">{items.length} {items.length === 1 ? "film" : "films"}</span> · updated <span class="num">{day(list.updated_at)}</span></p>
       {list.intro && <p class="l-intro">{list.intro}</p>}
+      {items.length > 1 && (
+        <form class="l-filter" role="search" onSubmit={(e) => e.preventDefault()}>
+          <div class="l-filter__row">
+            <Input type="search" aria-label="Search this list" placeholder="Search this list" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+            <span class="l-filter__years">Years <Input aria-label="From year" placeholder="1960" inputMode="numeric" maxLength={4} value={from} onInput={(e) => setFrom(e.currentTarget.value)} /> to <Input aria-label="To year" placeholder="1969" inputMode="numeric" maxLength={4} value={to} onInput={(e) => setTo(e.currentTarget.value)} /></span>
+            <select class="l-select" aria-label="Order" value={order} onChange={(e) => setOrder(e.currentTarget.value as Order)}>
+              {(Object.keys(ORDERS) as Order[]).map((o) => <option key={o} value={o}>{ORDERS[o]}</option>)}
+            </select>
+          </div>
+          {allTags.length > 0 && <div class="l-filter__row" role="group" aria-label="Tags">{allTags.map((t) => <button type="button" class="l-tag" key={t} aria-pressed={tags.includes(t)} onClick={() => toggle(t)}>{tags.includes(t) && "✓ "}{t}</button>)}</div>}
+          {filtered && <div class="l-filter__row l-filter__count" role="status"><span class="num">{shown.length} of {items.length} films</span><button type="button" class="f-linkbtn" onClick={clear}>Clear</button></div>}
+        </form>
+      )}
       <ol class="l-films">
-        {items.map(({ film, note, rating, tags, articles: about }) => (
-          <li class="l-film" key={film.id}>
+        {shown.map(({ n, item: { film, note, rating, tags: own, articles: about } }) => (
+          <li class="l-film" key={film.id} value={n}>
+            <span class="l-film__n" aria-hidden="true">{n}</span>
             <Poster film={film} />
             <div class="l-film__body">
               <h2>{film.title} {film.year && <span class="l-film__year num">{film.year}</span>}</h2>
               <p class="l-film__credit">{credit(film)}</p>
-              {(rating !== null || tags.length > 0) && <p class="l-tags">{rating !== null && <span class="l-rating num" aria-label={`Rated ${rating} out of 10`}>{rating}<small>/10</small></span>}{tags.map((t) => <span class="l-tag" key={t}>{t}</span>)}</p>}
+              {(rating !== null || own.length > 0) && <p class="l-tags">{rating !== null && <span class="l-rating num" aria-label={`Rated ${rating} out of 10`}>{rating}<small>/10</small></span>}{own.map((t) => <button type="button" class="l-tag" key={t} aria-pressed={tags.includes(t)} title={`Only films tagged ${t}`} onClick={() => toggle(t)}>{t}</button>)}</p>}
               {note && <p class="l-film__note">{note}</p>}
               {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}{a.spoilers && <span class="l-spoil"> · spoilers</span>}</a>)}
             </div>
           </li>
         ))}
       </ol>
+      {shown.length === 0 && items.length > 0 && <p class="l-by">No film on this list matches. <button type="button" class="f-linkbtn" onClick={clear}>Clear the filters</button></p>}
       {articles.length > 0 && (
         <section class="l-more">
           <h2>More on this list</h2>
