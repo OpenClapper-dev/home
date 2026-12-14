@@ -365,6 +365,16 @@ describe("articles", () => {
   });
 });
 
+describe("the author's pages", () => {
+  test("one page under every /me/... address, signed in or not (the page asks for the sign-in)", async () => {
+    for (const path of ["/me", "/me/", "/me/lists", "/me/articles/abcdefgh2345", "/me/stills"]) {
+      const res = await call("GET", path);
+      expect([path, res.status, (await res.text()).includes("<title>OpenClapper</title>")]).toEqual([path, 200, true]);
+    }
+    await json(call("POST", "/me/lists"), 404);
+  });
+});
+
 describe("the public pages", () => {
   test("a list and an article are served as the page with their title; an unknown id or someone else's draft is a 404", async () => {
     const me = await signedIn();

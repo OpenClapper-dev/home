@@ -9,7 +9,7 @@ Locally there is no Access: `/admin/` is open (`admin@localhost`). The forms use
 Turnstile test key, which always passes. The confirmation mail is not sent: without a `RESEND_API_KEY` in `.dev.vars` the Worker logs the
 message in its output; copy the link from there to confirm. With a key it really sends through Resend.
 
-Film lists (docs/lists.md): create a user in the admin view, sign in at `localhost:5180/me/`. Without a `TMDB_TOKEN`
+Film lists (docs/lists.md): create a user in the admin view, sign in at `localhost:5180/me/lists`. Without a `TMDB_TOKEN`
 in `apps/site/.dev.vars` the film search answers from eight sample films (without posters); with one (a line
 `TMDB_TOKEN=…`, then restart `make dev`) it asks TMDB and the posters show.
 Stills go to the local R2 that `wrangler dev` simulates (`.wrangler/state`). After pulling a new migration:

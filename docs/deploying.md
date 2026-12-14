@@ -36,6 +36,6 @@ the custom domain and sets the Turnstile secret, the Resend API key and the TMDB
 ## Afterwards
 
 - The page: `https://openclapper.org/`. The admin view: `https://openclapper.org/admin/` (through Access).
-- Film lists: create your user in the admin view (Users), note the temporary password, sign in at `https://openclapper.org/me/`.
+- Film lists: create your user in the admin view (Users), note the temporary password, sign in at `https://openclapper.org/me/lists`.
 - Send yourself a sign-up and open the link. Resend's dashboard (Emails) shows every send and its status.
 - Rotate the Turnstile secret by changing the environment secret and running Deploy again.

@@ -9,7 +9,7 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 | `/api/waitlist/confirm/:token` | The link in the confirmation mail | whoever has the mail |
 | `/list/<id>`, `/article/<id>` | A published film list or article: one static page (`ui/read.html`), served by the Worker under both, the title written into it | everyone |
 | `/api/lists/:id`, `/api/articles/:id`, `/media/stills/…` | What those pages read: the list or article, and the stills from R2 | everyone |
-| `/me/`, `/api/auth/*`, `/api/me/*` | The author's pages and their API: lists, articles, stills, film search | a signed-in user (session cookie) |
+| `/me/...`, `/api/auth/*`, `/api/me/*` | The author's pages (one static page under every `/me/` address: lists, articles, stills, account) and their API: lists, articles, stills, film search | a signed-in user (session cookie) |
 | `/admin/`, `/admin/api/*` | The owner's view and its API | only through the Cloudflare Access application on `/admin` |
 
 **Storage**: D1 (`openclapper-home`), three tables (`apps/site/migrations`): `waitlist`, `requests`, `request_entries`. Until the contribution phase only `waitlist` fills, with email-only rows from the short page.

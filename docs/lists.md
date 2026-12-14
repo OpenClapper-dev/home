@@ -151,5 +151,5 @@ in it cannot be deleted.
 | Page | What |
 | --- | --- |
 | `/list/<id>`, `/article/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id` or `/api/articles/:id`. The Worker serves the page under both paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
-| `/me/` | `ui/me/index.html` (`src/lists/me.tsx`): sign in, my lists and articles, the two editors, the stills library, the password. The place is kept in the hash. |
+| `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: my lists and the list editor, my articles and the article editor, the stills library, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
 | `/admin/` | the "Users" section |

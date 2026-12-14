@@ -72,7 +72,7 @@ function Users() {
         <Button type="submit">New user</Button>
       </form>
       {errors.form && <Banner kind="danger" title="That did not work" role="alert">{errors.form}</Banner>}
-      {secret && <Banner kind="ok" title={`Temporary password for ${secret.email}`} role="status" action={<Button size="sm" kind="secondary" onClick={() => setSecret(null)}>Hide</Button>}>Shown once: <b class="num users__secret">{secret.password}</b>. Pass it on; it can be changed under Account after signing in at /me/.</Banner>}
+      {secret && <Banner kind="ok" title={`Temporary password for ${secret.email}`} role="status" action={<Button size="sm" kind="secondary" onClick={() => setSecret(null)}>Hide</Button>}>Shown once: <b class="num users__secret">{secret.password}</b>. Pass it on; it can be changed under Account after signing in at /me/lists.</Banner>}
     </section>
   );
 }

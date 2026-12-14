@@ -103,7 +103,7 @@ export function Stills() {
                 <figcaption>
                   <input class="ed__caption" defaultValue={s.caption ?? ""} placeholder="Caption (optional)" maxLength={LIST_LIMITS.caption} aria-label="Caption" onBlur={(e) => void caption(s, e.currentTarget.value)} />
                   <input class="ed__caption l-timecode num" defaultValue={s.timecode === null ? "" : formatTimecode(s.timecode)} placeholder="1:23:45" maxLength={8} inputMode="numeric" aria-label="Time in the film" title="Time in the film (optional)" onBlur={(e) => void timecode(s, e.currentTarget)} />
-                  <span class="meta num">{s.used ? `used ${s.used}×` : "unused"}</span>
+                  <span class="meta num l-tile__use">{s.used ? `used in ${s.used} ${s.used === 1 ? "article" : "articles"}` : "unused"}</span>
                   <Button kind="ghost" size="sm" disabled={s.used > 0} title={s.used > 0 ? "An article embeds this still" : undefined} onClick={() => void remove(s)}>Delete</Button>
                 </figcaption>
               </figure>

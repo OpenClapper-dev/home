@@ -148,9 +148,11 @@ a.l-row__t1:hover { text-decoration: underline; }
 .l-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4); align-items: start; }
 .l-tile { margin: 0; }
 .l-tile img { display: block; width: 100%; height: auto; border-radius: var(--radius-xs); background: var(--photo-bg); }
-.l-tile figcaption { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
-.l-tile figcaption .meta { white-space: nowrap; }
-.l-timecode { flex: 0 0 76px; min-width: 0; text-align: center; }
+/* Under a still: caption and time on one row, its use and Delete on the next. */
+.l-tile figcaption { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-2); }
+.l-tile figcaption .ed__caption { min-width: 0; width: 100%; }
+.l-tile figcaption .f-btn { justify-self: end; }
+.l-timecode { text-align: center; }
 .l-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); min-height: 120px; padding: var(--space-4); border: var(--bw-strong) dashed var(--border); border-radius: var(--radius-md); color: var(--text-dim); font-size: var(--text-body); text-align: center; }
 .l-drop.is-over { border-color: var(--accent); background: var(--accent-tint); color: var(--text); }
 .l-drop__error { color: var(--danger); font-weight: var(--weight-semibold); }

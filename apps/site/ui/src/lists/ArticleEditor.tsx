@@ -12,6 +12,7 @@ import { api, AUTOSAVE_MS, type EditableArticle, type ListSummary, type Still, t
 import { Editor } from "./Editor.tsx";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { DocView, Poster } from "./parts.tsx";
+import { ME, navigate } from "./route.ts";
 
 export function ArticleEditor({ id }: { id: string }) {
   const [data, setData] = useState<EditableArticle | null>(null);
@@ -26,6 +27,8 @@ export function ArticleEditor({ id }: { id: string }) {
   /** Autosave: once a minute, when something changed. The latest save is reached through a ref. */
   const auto = useRef<() => void>(() => {});
   useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
+  // Leaving the editor inside the page (another tab of it) does not unload anything: what is unsaved is saved then.
+  useEffect(() => () => auto.current(), []);
   // Leaving with unsaved changes asks first.
   useEffect(() => {
     if (!dirty) return;
@@ -82,7 +85,7 @@ export function ArticleEditor({ id }: { id: string }) {
   auto.current = () => { if (dirty && !busy) void save(); };
   const remove = async () => {
     if (!confirm("Delete this article? Its stills stay in the library.")) return;
-    try { await api("DELETE", `/api/me/articles/${id}`); location.hash = "#/"; } catch (e) { setError((e as Error).message); }
+    try { await api("DELETE", `/api/me/articles/${id}`); navigate(`${ME}articles`); } catch (e) { setError((e as Error).message); }
   };
   // The stills of the related films come first in the picker.
   const related = new Set(films.map((f) => f.id));
@@ -92,7 +95,7 @@ export function ArticleEditor({ id }: { id: string }) {
   return (
     <main class={`l-wide ${preview ? "l-wide--xl" : "l-wide--one"}`}>
       <div class="l-actions">
-        <a href="#/">My lists</a><span class="l-grow" />
+        <a href={`${ME}articles`}>My articles</a><span class="l-grow" />
         <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
         <Button kind="ghost" aria-pressed={preview} onClick={togglePreview}>{preview ? "Hide preview" : "Show preview"}</Button>
         <span class={`pill ${article.published ? "pill--ok" : "pill--soon"}`}>{article.published ? "Public" : "Draft"}</span>

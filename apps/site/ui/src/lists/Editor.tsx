@@ -176,7 +176,7 @@ function StillPicker({ library, onPick, onClose }: { library: Still[]; onPick: (
         <div class="f-modal__head"><h2 class="f-modal__title">Insert a still</h2><IconButton icon="close" label="Close" onClick={onClose} /></div>
         <div class="f-modal__body">
           <span ref={input}><Input type="search" aria-label="Search stills" placeholder="Search by film or caption" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></span>
-          {library.length === 0 && <p class="meta">No stills yet. Upload some under <a href="#/stills">Stills</a>.</p>}
+          {library.length === 0 && <p class="meta">No stills yet. Upload some under <a href="/me/stills">Stills</a>.</p>}
           {library.length > 0 && groups.size === 0 && <p class="meta">No still matches.</p>}
           {[...groups].map(([id, g]) => (
             <section class="ed__group" key={id}>

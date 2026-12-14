@@ -11,6 +11,7 @@ import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, coverUrl, type EditableList, type Item } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { Poster, StarInput } from "./parts.tsx";
+import { ME, navigate } from "./route.ts";
 import { scaled } from "./Stills.tsx";
 
 /** Tags are typed into one field; Enter or a comma adds what was typed. */
@@ -78,6 +79,8 @@ export function ListEditor({ id }: { id: string }) {
   /** Autosave: once a minute, when something changed. The latest save is reached through a ref. */
   const auto = useRef<() => void>(() => {});
   useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
+  // Leaving the editor inside the page (another tab of it) does not unload anything: what is unsaved is saved then.
+  useEffect(() => () => auto.current(), []);
   // Leaving with unsaved changes asks first.
   useEffect(() => {
     if (!dirty) return;
@@ -124,13 +127,13 @@ export function ListEditor({ id }: { id: string }) {
   auto.current = () => { if (dirty && !busy && !drag) void save(); };
   const remove = async () => {
     if (!confirm(`Delete the list "${list.title}"? Its articles stay.`)) return;
-    try { await api("DELETE", `/api/me/lists/${id}`); location.hash = "#/"; } catch (e) { setError((e as Error).message); }
+    try { await api("DELETE", `/api/me/lists/${id}`); navigate(`${ME}lists`); } catch (e) { setError((e as Error).message); }
   };
 
   return (
     <main class="l-wide">
       <div class="l-actions">
-        <a href="#/">My lists</a><span class="l-grow" />
+        <a href={`${ME}lists`}>My lists</a><span class="l-grow" />
         <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
         <span class={`pill ${list.published ? "pill--ok" : "pill--soon"}`}>{list.published ? "Public" : "Draft"}</span>
         <a class="f-btn f-btn--ghost" href={`/list/${id}`} target="_blank" rel="noopener">View</a>

@@ -78,6 +78,8 @@ export default {
     const local = env.ADMIN_DEV_BYPASS === "true" && isLocal(url);
     try {
       if (crossSiteWrite(request)) throw new HttpError(403, "cross-site request refused");
+      // The author's pages are one static page under every /me/... address; the page reads the path (ui/src/lists/route.ts).
+      if ((request.method === "GET" || request.method === "HEAD") && (url.pathname === "/me" || url.pathname.startsWith("/me/"))) return env.ASSETS.fetch(new Request(new URL("/me/", url), request));
       let admin = "";
       if (isAdmin) {
         try {
