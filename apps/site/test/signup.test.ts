@@ -89,6 +89,8 @@ describe("asking for an account", () => {
     expect((await json(call("POST", "/api/signup", { body: ask({ username: "andrea" }) }), 400)).field).toBe("username");
     await json(call("POST", "/api/signup", { body: ask() }), 200);
     expect((await json(call("POST", "/api/signup", { body: ask({ email: "other@example.test", username: "John.Ford" }) }), 400)).field).toBe("username");
+    // The owner cannot give a user a name a request holds either.
+    expect((await json(admin("POST", "/admin/api/users", { email: "third@example.test", name: "JOHN.FORD" }), 409)).field).toBe("name");
     const { signups } = await json(admin("GET", "/admin/api/signups"), 200);
     await json(admin("PATCH", `/admin/api/signups/${signups[0].id}`, { status: "rejected" }), 200);
     await json(call("POST", "/api/signup", { body: ask({ email: "other@example.test", username: "John.Ford" }) }), 200);

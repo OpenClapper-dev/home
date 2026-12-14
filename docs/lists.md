@@ -21,7 +21,8 @@ In the admin view's "Accounts" tab the owner sees requests and users in one list
 user made from it are one row; a user the owner made says "internal"), writes to the person himself,
 and approves or rejects. Approving makes the user (the username becomes the display name). A rejected
 request frees its username and can be taken back; a removed one lets the address ask again. The owner
-can also make a user directly ("New user").
+can also make a user directly ("New user"); the name must be free in the same way as a username at
+sign-up, and the database holds one user per name whatever its case (`users_name`).
 
 **Nobody is given a password.** An account starts without one (`password_hash` `!`), and a mail through
 Resend carries a link to `/me/password/<token>` where the person sets it and is signed in: "your

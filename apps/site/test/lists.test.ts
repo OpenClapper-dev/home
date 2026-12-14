@@ -122,7 +122,9 @@ describe("users and sessions", () => {
     expect(accounts.map((a: any) => [a.email, a.state, a.origin]).sort()).toEqual([["andrea@example.test", "active", "internal"], ["late@example.test", "invited", "internal"], ["new@example.test", "invited", "internal"]]);
     await json(call("GET", "/admin/api/accounts"), 401);
     await env.DB.prepare("DELETE FROM users WHERE email != 'andrea@example.test'").run();
-    await json(admin("POST", "/admin/api/users", { email: "ANDREA@example.test", name: "Twice" }), 409);
+    expect((await json(admin("POST", "/admin/api/users", { email: "ANDREA@example.test", name: "Twice" }), 409)).field).toBe("email");
+    // A name is one user's alone, whatever its case.
+    expect((await json(admin("POST", "/admin/api/users", { email: "second@example.test", name: "andrea" }), 409)).field).toBe("name");
     const wrong = await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: "wrong-password" } }), 401);
     const unknown = await json(call("POST", "/api/auth/login", { body: { email: "nobody@example.test", password: "wrong-password" } }), 401);
     expect(wrong.error).toBe(unknown.error);

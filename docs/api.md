@@ -101,7 +101,7 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `PATCH /admin/api/signups/:id` | `{ status: "rejected" \| "pending" }`; `409` for an approved request, or when the username was taken meanwhile |
 | `DELETE /admin/api/signups/:id` | the request goes, a user made from it stays |
 | `GET /admin/api/users` | the site's users with their counts of lists and articles; never a password |
-| `POST /admin/api/users` | `{ email, name }` → `201 { user, mailed }`: a user without a password, and the mail with the link to set one; `409` for a known email |
+| `POST /admin/api/users` | `{ email, name }` → `201 { user, mailed }`: a user without a password, and the mail with the link to set one; `409` with `field` for a known email or a name that is taken |
 | `POST /admin/api/users/:id/password` | mails the user a (new) link to set a password; `502` when the mail failed |
 | `PATCH /admin/api/users/:id` | `{ status?: "active" \| "blocked", trusted?: boolean }`, one or both; blocking ends the sessions; a trusted user's articles are public without a review |
 

@@ -10,6 +10,8 @@ CREATE TABLE users (
   trusted INTEGER NOT NULL DEFAULT 0,      -- set by the owner: this author's articles are public without a review
   created_at TEXT NOT NULL
 );
+-- A name is one user's alone, whatever its case: it is who an author is on the site.
+CREATE UNIQUE INDEX users_name ON users(lower(name));
 
 -- A request for an account (src/signup.ts): the email is confirmed through a link (as on the waiting
 -- list), then the owner decides. Apart from the waiting list. The username stays taken while the

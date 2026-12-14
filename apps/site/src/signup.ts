@@ -27,7 +27,7 @@ interface SignupRow { id: string; email: string; username: string; motivation: s
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** A user's name, or the username of a request that was not rejected (another address's). */
-async function usernameTaken(env: Env, username: string, email: string): Promise<boolean> {
+export async function usernameTaken(env: Env, username: string, email: string): Promise<boolean> {
   const row = await env.DB.prepare(
     "SELECT 1 FROM users WHERE lower(name) = lower(?1) AND email != ?2 UNION ALL SELECT 1 FROM signups WHERE username = ?1 AND status != 'rejected' AND email != ?2 LIMIT 1",
   ).bind(username, email).first();
@@ -99,6 +99,7 @@ export function registerSignup(router: Router<Ctx>) {
     if (row.status === "approved") throw new HttpError(409, "this request is approved already");
     if (!row.confirmed_at) throw new HttpError(409, "the email address is not confirmed yet");
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?1").bind(row.email).first()) throw new HttpError(409, "a user with this email exists");
+    if (await usernameTaken(env, row.username, row.email)) throw new HttpError(409, "the username was taken in the meantime");
     const now = new Date().toISOString();
     const user = { id: crypto.randomUUID(), email: row.email, name: row.username, status: "active", created_at: now };
     await env.DB.batch([

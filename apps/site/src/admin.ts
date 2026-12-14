@@ -8,6 +8,7 @@ import { mailPasswordLink, NO_PASSWORD } from "./auth.ts";
 import { assertEnum, HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx } from "./index.ts";
 import { pageOf, PER_PAGE, tableQuery } from "./overview.ts";
+import { usernameTaken } from "./signup.ts";
 
 export const STATUSES = ["new", "seen", "done"] as const;
 export const USER_STATUSES = ["active", "blocked"] as const;
@@ -129,8 +130,9 @@ export function registerAdmin(router: Router<Ctx>) {
   });
 
   /**
-   * JSON { email, name }: a new user, made by the owner. It has no password: a mail carries the link
-   * to set one. `mailed: false` when that mail failed; the account stands, and the link can be sent again.
+   * JSON { email, name }: a new user, made by the owner. The name must be free, like a username at
+   * sign-up: no user has it and no request that was not rejected asks for it, whatever its case.
+   * It has no password: a mail carries the link to set one. `mailed: false` when that mail failed; the account stands, and the link can be sent again.
    */
   router.on("POST", "/admin/api/users", async (ctx) => {
     const { env, request } = ctx;
@@ -140,6 +142,7 @@ export function registerAdmin(router: Router<Ctx>) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) return json({ error: "this does not look like an email address", field: "email" }, 400);
     if (!name || name.length > 80) return json({ error: "a name of at most 80 characters is required", field: "name" }, 400);
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?1").bind(email).first()) return json({ error: "a user with this email exists", field: "email" }, 409);
+    if (await usernameTaken(env, name, email)) return json({ error: "this name is taken", field: "name" }, 409);
     const user = { id: crypto.randomUUID(), email, name, status: "active", created_at: new Date().toISOString() };
     await env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(user.id, email, name, NO_PASSWORD, user.status, user.created_at).run();
     let mailed = true;
