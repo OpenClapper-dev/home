@@ -5,7 +5,7 @@
  * 50 rows a page, so the view holds whatever the site grows to; nothing leaves a table when it is
  * decided, it only changes its state.
  */
-import { Banner, Button, Field, IconButton, Input, Modal, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Banner, Button, Field, Icon, IconButton, Input, Modal, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { Doc, Film } from "@openclapper/home-vocab";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -96,7 +96,27 @@ function Table({ head, empty, error, loaded, children }: { head: string[]; empty
   );
 }
 
-const Pill = ({ kind, children }: { kind: "ok" | "soon" | "later"; children: ComponentChildren }) => <span class={`pill pill--${kind}`}>{children}</span>;
+/**
+ * A short word that something was done. It comes up at the bottom of the window, goes by itself after
+ * a few seconds, and is shown as a popover so it is above an open dialog too.
+ */
+function Toast({ text, onGone }: { text: string | null; onGone: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!text) return;
+    try { ref.current?.showPopover?.(); } catch { /* shown in place where popovers are not known */ }
+    const t = setTimeout(onGone, 6000);
+    return () => clearTimeout(t);
+  }, [text]);
+  if (!text) return null;
+  return (
+    <div ref={ref} class="toasts" popover="manual">
+      <div class="f-toast f-toast--ok" role="status"><Icon name="check-circle" /><span class="f-toast__text">{text}</span><IconButton icon="close" size="sm" label="Dismiss" onClick={onGone} /></div>
+    </div>
+  );
+}
+
+const Pill = ({ kind, children }: { kind: "ok" | "soon" | "later" | "accent"; children: ComponentChildren }) => <span class={`pill pill--${kind}`}>{children}</span>;
 const mail = (address: string) => <a href={`mailto:${address}`}>{address}</a>;
 
 // ---------- Alpha notifications ----------
@@ -231,11 +251,11 @@ function Accounts({ onChange }: { onChange: () => void }) {
   const rows = t.data?.rows ?? [];
   const open = rows.find((a) => keyOf(a) === openKey) ?? null;
   const menuOf = menu ? rows.find((a) => keyOf(a) === menu.key) ?? null : null;
-  const state = (a: Account) => <><Pill kind={ACCOUNT_PILL[a.state]}>{ACCOUNT_STATES[a.state].toLowerCase()}</Pill>{a.trusted && <>{" "}<Pill kind="ok">trusted</Pill></>}</>;
+  const state = (a: Account) => <><Pill kind={ACCOUNT_PILL[a.state]}>{ACCOUNT_STATES[a.state].toLowerCase()}</Pill>{a.trusted && <>{" "}<Pill kind="accent">trusted</Pill></>}</>;
   return (
     <section class="sec-box">
       <Toolbar t={t} label="by name, email or text" states={ACCOUNT_STATES}><Button size="sm" onClick={() => setMaking(true)}>New user</Button></Toolbar>
-      {note && <Banner kind="ok" title="Done" role="status" action={<Button size="sm" kind="secondary" onClick={() => setNote(null)}>Hide</Button>}>{note}</Banner>}
+      <Toast text={note} onGone={() => setNote(null)} />
       <Table head={["Username", "Email", "Relation", "Why", "From", "Date", "State", "Lists", "Articles", ""]} empty={rows.length === 0} error={t.error ?? error} loaded={!!t.data}>
         {rows.map((a) => (
           <tr key={keyOf(a)} class="tbl__row" onClick={() => setOpenKey(keyOf(a))}>
