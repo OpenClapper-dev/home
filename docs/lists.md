@@ -240,6 +240,10 @@ articles as rows. `/community/lists` and `/community/articles` are the full sets
 paging yet). Lists and articles of a blocked author are left out. The public pages' bar names both
 parts of the site.
 
+While a public page loads it shows its own shapes drawn as film (`Skeleton.tsx`): a frame of film with
+sprocket holes for the small and many (cards, posters), the projector's countdown leader for a page's
+one large picture. Without motion for whoever asked for less.
+
 ## Pages
 
 | Page | What |

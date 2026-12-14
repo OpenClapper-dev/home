@@ -4,7 +4,7 @@
  * what is published from /api/community/*.
  */
 import "@openclapper/home-ui";
-import { Banner, Spinner } from "@openclapper/home-ui";
+import { Banner } from "@openclapper/home-ui";
 import { posterUrl } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -12,6 +12,7 @@ import "../site.css";
 import "./lists.css";
 import { api, coverUrl, day } from "./api.ts";
 import { Bar, Foot } from "./parts.tsx";
+import { CommunitySkeleton } from "./Skeleton.tsx";
 
 interface ListCard { id: string; title: string; intro: string | null; cover: string | null; updated_at: string; author: string; films: number; posters: string[] }
 interface ArticleRow { id: string; title: string; spoilers: boolean; published_at: string; author: string; films: string[] }
@@ -66,7 +67,7 @@ function Community() {
         </header>
         <nav class="c-tabs" aria-label="Community"><a class={here("")} href="/community">Latest</a><a class={here("lists")} href="/community/lists">Lists</a><a class={here("articles")} href="/community/articles">Articles</a></nav>
         {error && <Banner kind="danger" title="Could not load" role="alert">{error}</Banner>}
-        {!error && (!lists || !articles) && <div class="status"><Spinner size="lg" /></div>}
+        {!error && (!lists || !articles) && <CommunitySkeleton tab={tab} />}
         {lists && articles && tab === "" && (
           <>
             {lead && (

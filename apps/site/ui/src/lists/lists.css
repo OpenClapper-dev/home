@@ -167,6 +167,37 @@ dialog.f-modal:has(.rv-read) { width: min(900px, calc(100vw - 2 * var(--space-5)
 .c-art { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4) 0; border-top: var(--bw) solid var(--border-subtle); color: var(--text); text-decoration: none; }
 .c-art h3 { font: var(--weight-bold) var(--text-title)/var(--lh-snug) var(--font-sans); overflow-wrap: anywhere; }
 
+/* While a public page loads (Skeleton.tsx): its shapes, drawn as film. */
+.sk-stack { display: flex; flex-direction: column; gap: var(--space-8); }
+.sk-text { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.sk-each { display: contents; }
+/* A line of text to come, catching the light that passes over the frames. */
+.sk-line { display: block; height: 14px; max-width: 100%; border-radius: var(--radius-xs); background: var(--surface-sunken); position: relative; overflow: hidden; }
+.sk-line--title { height: 24px; }
+.sk-line--big { height: 40px; }
+.sk-line::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(from var(--text) r g b / 0.10) 50%, transparent 70%) 0 0 / 220% 100%; animation: sk-light 1.6s ease-in-out infinite; }
+/* A frame of film, for the small and many: sprocket holes run along its edges, the gate's light passes over it. */
+.sk-frame { display: block; width: 100%; aspect-ratio: 2.39 / 1; border-radius: var(--radius-xs); background: var(--photo-bg); position: relative; overflow: hidden; }
+.sk-frame--poster { width: 126px; aspect-ratio: 2 / 3; }
+.sk-frame::before { content: ""; position: absolute; inset: 0; animation: sk-run 1.1s linear infinite; background:
+  radial-gradient(circle, rgb(from var(--frame-line) r g b / 0.38) 0 3px, transparent 3.5px) 0 6px / 22px 12px repeat-x,
+  radial-gradient(circle, rgb(from var(--frame-line) r g b / 0.38) 0 3px, transparent 3.5px) 0 calc(100% - 6px) / 22px 12px repeat-x; }
+.sk-frame::after { content: ""; position: absolute; inset: 22px 0; background: linear-gradient(100deg, transparent 30%, rgb(from var(--frame-line) r g b / 0.16) 50%, transparent 70%) 0 0 / 220% 100%; animation: sk-light 1.6s ease-in-out infinite; }
+/* The projector's countdown leader, for a page's one large picture: circle, crosshair, a hand that sweeps round once a second, and 3, 2, 1. */
+.sk-leader { display: grid; place-items: center; width: 100%; aspect-ratio: 2.39 / 1; border-radius: var(--radius-md); background: var(--photo-bg); position: relative; overflow: hidden; }
+.sk-leader::before { content: ""; width: min(34%, 120px); aspect-ratio: 1; border-radius: 50%; border: 2px solid rgb(from var(--frame-line) r g b / 0.55);
+  background: linear-gradient(rgb(from var(--frame-line) r g b / 0.35), rgb(from var(--frame-line) r g b / 0.35)) 50% 50% / 100% 1px no-repeat, linear-gradient(rgb(from var(--frame-line) r g b / 0.35), rgb(from var(--frame-line) r g b / 0.35)) 50% 50% / 1px 100% no-repeat; }
+.sk-leader::after { content: ""; position: absolute; width: min(34%, 120px); aspect-ratio: 1; border-radius: 50%; background: conic-gradient(rgb(from var(--frame-line) r g b / 0.30) var(--sk-sweep, 0deg), transparent 0); animation: sk-sweep 1s linear infinite; }
+.sk-leader b { position: absolute; z-index: 1; color: var(--frame-line); font: var(--weight-heavy) clamp(22px, 4vw, 44px)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.sk-leader b::after { content: "3"; animation: sk-count 3s steps(1) infinite; }
+@property --sk-sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes sk-run { to { background-position: -22px 6px, -22px calc(100% - 6px); } }
+@keyframes sk-light { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@keyframes sk-sweep { to { --sk-sweep: 360deg; } }
+@keyframes sk-count { 0% { content: "3"; } 33.4% { content: "2"; } 66.7% { content: "1"; } }
+/* Less motion asked for: the shapes stay, nothing moves. */
+@media (prefers-reduced-motion: reduce) { .sk-line::after, .sk-frame::before, .sk-frame::after, .sk-leader::after, .sk-leader b::after { animation: none; } }
+
 /* The author's pages. */
 .l-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .l-actions--next { margin-top: var(--space-8); }
@@ -299,6 +330,7 @@ a.l-row__t1:hover { text-decoration: underline; }
   .l-two, .l-relate, .l-edit { grid-template-columns: minmax(0, 1fr); }
   .l-film { grid-template-columns: 24px 84px minmax(0, 1fr); gap: var(--space-3); }
   .l-film .l-poster { width: 84px; font-size: 20px; }
+  .sk-frame--poster { width: 84px; }
   .l-top, .l-col, .l-wide { padding-inline: var(--space-4); }
 }
 /* In the list editor the cover is a preview, not the page's banner. */

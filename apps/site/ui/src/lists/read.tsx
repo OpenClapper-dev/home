@@ -3,7 +3,7 @@
  * reads its data from the API (apps/site/src/pages.ts serves it under both paths).
  */
 import "@openclapper/home-ui";
-import { Banner, Button, Input, Modal, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Input, Modal } from "@openclapper/home-ui";
 import { stillIds } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -11,6 +11,7 @@ import "../site.css";
 import "./lists.css";
 import { api, coverUrl, day, type PublicArticle, type PublicList, stillUrl } from "./api.ts";
 import { Bar, credit, DocView, Foot, Poster, Stars } from "./parts.tsx";
+import { ArticleSkeleton, ListSkeleton } from "./Skeleton.tsx";
 
 const ORDERS = { list: "List order", oldest: "Release year, oldest first", newest: "Release year, newest first", rating: "Rating, highest first", title: "Title, A to Z" } as const;
 type Order = keyof typeof ORDERS;
@@ -149,7 +150,7 @@ function Read() {
     <div class="l-page">
       <Bar site="community" />
       {missing && <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no published {kind === "article" ? "article" : "list"} at this address.</p></main>}
-      {!missing && !data && <div class="status"><Spinner size="lg" /></div>}
+      {!missing && !data && (kind === "article" ? <ArticleSkeleton /> : <ListSkeleton />)}
       {data && ("list" in data ? <ListPage data={data} /> : <ArticlePage data={data} />)}
       <Foot />
     </div>
