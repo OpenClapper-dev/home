@@ -14,6 +14,7 @@ import { HttpError, json, Router } from "./http.ts";
 import { registerLists } from "./lists.ts";
 import { mailerFor, type Mailer } from "./mail.ts";
 import { registerPages } from "./pages.ts";
+import { registerSignup } from "./signup.ts";
 import { registerStills } from "./stills.ts";
 import { FieldError } from "./validate.ts";
 
@@ -64,6 +65,7 @@ registerArticles(router);
 registerStills(router);
 registerPages(router);
 registerCommunity(router);
+registerSignup(router);
 
 const isLocal = (url: URL) => url.hostname === "localhost" || url.hostname === "127.0.0.1";
 

@@ -40,6 +40,27 @@ export async function sendConfirmation(mailer: Mailer, env: { MAIL_FROM: string;
   await mailer.send({ to, from: env.MAIL_FROM, subject: `Confirm your email for ${pick.updates && !pick.tester ? "the OpenClapper alpha notification" : "the OpenClapper waiting list"}`, text, html });
 }
 
+/** The confirmation link of a request for a community account. It says that a person decides, so nobody waits for an automatic answer. */
+export async function sendSignupConfirmation(mailer: Mailer, env: { MAIL_FROM: string; SITE_URL: string }, to: string, token: string, username: string): Promise<void> {
+  const link = `${env.SITE_URL.replace(/\/$/, "")}/api/signup/confirm/${token}`;
+  const lines = [
+    `You asked for an account in the OpenClapper community, as ${username}.`,
+    "Please confirm your email address:",
+    "Once it is confirmed, your request goes to the maintainer, who reads every request and writes back in person. That can take a few days.",
+    "The link works for 7 days. If you did not ask for an account, ignore this mail: nothing is kept without a confirmation.",
+  ];
+  const text = [lines[0], "", lines[1], link, "", lines[2], "", lines[3], "", "openclapper.org"].join("\n");
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+<p>${escapeHtml(lines[0])}</p>
+<p>${escapeHtml(lines[1])}</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">Confirm my email</a></p>
+<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p>${escapeHtml(lines[2])}</p>
+<p style="color:#46464C;font-size:14px">${escapeHtml(lines[3])}</p>
+<p style="color:#46464C;font-size:14px">openclapper.org</p>
+</body></html>`;
+  await mailer.send({ to, from: env.MAIL_FROM, subject: "Confirm your email to ask for an OpenClapper community account", text, html });
+}
 
 const RESEND = "https://api.resend.com/emails";
 

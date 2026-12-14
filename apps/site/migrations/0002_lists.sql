@@ -10,6 +10,24 @@ CREATE TABLE users (
   created_at TEXT NOT NULL
 );
 
+-- A request for an account (src/signup.ts): the email is confirmed through a link (as on the waiting
+-- list), then the owner decides. Apart from the waiting list. The username stays taken while the
+-- request is not rejected; approving makes the user with the username as its name.
+CREATE TABLE signups (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  username TEXT NOT NULL COLLATE NOCASE,
+  motivation TEXT NOT NULL,                -- in the person's words, at most 1000 characters
+  background TEXT NOT NULL,                -- industry | fan
+  status TEXT NOT NULL DEFAULT 'pending',  -- pending | approved | rejected
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT,
+  token TEXT UNIQUE,                       -- confirmation token; kept after confirming (a used link says so)
+  token_sent_at TEXT,
+  decided_at TEXT
+);
+CREATE INDEX signups_username ON signups(username);
+
 -- A session is an opaque random token in a cookie; only its SHA-256 is stored. Sliding 30 days.
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY,

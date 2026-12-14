@@ -7,8 +7,25 @@ and keeps a library of stills. Rules shared by the pages and the Worker are in
 ## Users
 
 The site's own users, separate from the Studio's: an email, a display name (shown as the author) and
-a password. There is no sign-up. The owner creates a user in the admin view and gets a temporary
-password, shown once; nothing is mailed. The user changes it under Account at `/me/`.
+a password. There is no open registration, to keep bots out: **every account is approved by the owner.**
+
+A person asks for an account at `/join` (`src/signup.ts`, table `signups`, apart from the waiting list):
+email, a username (3 to 30 letters, digits, dots, hyphens, underscores), whether they work or have
+worked in filmmaking or come to it as someone who loves films, and up to 1000 characters on why they
+want to join. The form is behind Turnstile and double opt-in like the waiting list: a mail through
+Resend carries a link (7 days), and only a confirmed request counts. Like the waiting list it never
+tells whether an address is known. A username is taken by a user's name and by every request that
+was not rejected, whatever its case; that is said, a username being public anyway.
+
+In the admin view ("Account requests") the owner sees every request, writes to the person himself,
+and approves or rejects. Approving makes the user (the username becomes the display name) and shows a
+temporary password once; nothing is mailed from there. A rejected request frees its username and
+can be taken back; a removed one lets the address ask again. The owner can also create a user
+directly ("Users"). A user changes the password under their name at `/me/account`.
+
+The public pages' bar shows "Sign in" and "Sign up", or the signed-in name as a pill. It knows the
+name from `localStorage` (`account`, written by the author's pages on sign-in and removed on
+sign-out), so a visitor's page view costs no request; the session itself stays an HttpOnly cookie.
 
 As in core: PBKDF2-SHA-256 at 100 000 iterations (`password.ts`, copied from core's service-kit); a
 session is 32 random bytes in the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax),

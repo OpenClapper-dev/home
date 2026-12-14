@@ -1,13 +1,15 @@
 /**
  * The owner's view (apps/site/src/admin.ts), behind Cloudflare Access. Shows only what the short page
  * collects (issue #10): the notification sign-ups, confirmed or pending, and the CSV of the confirmed
- * addresses for the alpha mail, and the site's users (issue #16): the owner creates them here and
- * passes the temporary password on. It grows with the forms; the Worker already serves the full page's data.
+ * addresses for the alpha mail; the requests for a community account, which the owner approves or
+ * turns down after getting in touch (issue #16); and the site's users: made by approving a request or
+ * directly here, with a temporary password to pass on. It grows with the forms; the Worker already serves the full page's data.
  */
 import { Banner, Button, Field, IconButton, Input, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import { useEffect, useState } from "preact/hooks";
 
 interface Wait { id: string; email: string; created_at: string; confirmed_at: string | null }
+interface Signup { id: string; email: string; username: string; motivation: string; background: "industry" | "fan"; status: "pending" | "approved" | "rejected"; created_at: string; confirmed_at: string | null; decided_at: string | null }
 interface SiteUser { id: string; email: string; name: string; status: "active" | "blocked"; created_at: string; lists: number; articles: number }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -21,15 +23,71 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
 
+/**
+ * Requests for a community account, apart from the waiting list. A request counts once its email is
+ * confirmed; approving it makes the user and shows the temporary password once, to send along with
+ * the owner's own mail. Nothing is mailed from here.
+ */
+function Signups({ onUser }: { onUser: () => void }) {
+  const [rows, setRows] = useState<Signup[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
+  const load = () => api<{ signups: Signup[] }>("/admin/api/signups").then((r) => { setRows(r.signups); setError(null); }).catch((e: Error) => setError(e.message));
+  useEffect(() => { void load(); }, []);
+  const run = async (fn: () => Promise<unknown>) => { try { await fn(); await load(); } catch (e) { setError((e as Error).message); } };
+  const approve = (s: Signup) => run(async () => {
+    if (!confirm(`Make an account for ${s.username} (${s.email})?`)) return;
+    const r = await api<{ password: string }>(`/admin/api/signups/${s.id}/approve`, { method: "POST" });
+    setSecret({ email: s.email, password: r.password });
+    onUser();
+  });
+  const decide = (s: Signup, status: "rejected" | "pending") => run(() => api(`/admin/api/signups/${s.id}`, { method: "PATCH", body: JSON.stringify({ status }) }));
+  const remove = (s: Signup) => run(async () => { if (confirm(`Remove the request of ${s.email}? The address can ask again.`)) await api(`/admin/api/signups/${s.id}`, { method: "DELETE" }); });
+  const open = rows?.filter((s) => s.status === "pending" && s.confirmed_at).length ?? 0;
+  const pill = (s: Signup) => s.status === "approved" ? <span class="pill pill--ok">approved</span> : s.status === "rejected" ? <span class="pill pill--later">rejected</span> : s.confirmed_at ? <span class="pill pill--soon">to decide</span> : <span class="pill pill--later">email unconfirmed</span>;
+  return (
+    <section class="sec-box">
+      <div class="sec-box__head">Account requests<span class="grow" /><span class="num">{open} to decide</span></div>
+      <div class="scroll">
+        <table class="tbl">
+          <thead><tr><th>Username</th><th>Email</th><th>Relation to film</th><th>Why</th><th>Asked</th><th>State</th><th /></tr></thead>
+          <tbody>
+            {rows?.length === 0 && <tr><td colSpan={7} class="meta">Nothing yet.</td></tr>}
+            {rows?.map((s) => (
+              <tr key={s.id}>
+                <td><b>{s.username}</b></td>
+                <td><a href={`mailto:${s.email}`}>{s.email}</a></td>
+                <td>{s.background === "industry" ? "works in filmmaking" : "film lover"}</td>
+                <td class="signup__why">{s.motivation}</td>
+                <td class="num meta">{when(s.created_at)}</td>
+                <td>{pill(s)}</td>
+                <td class="tbl__act">
+                  {s.status === "pending" && <Button size="sm" disabled={!s.confirmed_at} title={s.confirmed_at ? undefined : "The email address is not confirmed yet"} onClick={() => void approve(s)}>Approve</Button>}
+                  {s.status === "pending" && <Button size="sm" kind="secondary" onClick={() => void decide(s, "rejected")}>Reject</Button>}
+                  {s.status === "rejected" && <Button size="sm" kind="secondary" onClick={() => void decide(s, "pending")}>Take back</Button>}
+                  <IconButton icon="delete" size="sm" label={`Remove the request of ${s.email}`} onClick={() => void remove(s)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
+      {secret && <Banner kind="ok" title={`Account made for ${secret.email}`} role="status" action={<Button size="sm" kind="secondary" onClick={() => setSecret(null)}>Hide</Button>}>Temporary password, shown once: <b class="num users__secret">{secret.password}</b>. Send it with your own mail; they sign in at /me/lists and change it under their name.</Banner>}
+    </section>
+  );
+}
+
 /** The site's users. A temporary password is shown once, right after it was made. */
-function Users() {
+function Users({ version }: { version: number }) {
   const [users, setUsers] = useState<SiteUser[] | null>(null);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
   const load = () => api<{ users: SiteUser[] }>("/admin/api/users").then((r) => setUsers(r.users)).catch((e: Error) => setErrors({ form: e.message }));
-  useEffect(() => { void load(); }, []);
+  // Approving a request makes a user: the list is read again then.
+  useEffect(() => { void load(); }, [version]);
   const create = async (e: Event) => {
     e.preventDefault();
     setErrors({});
@@ -82,6 +140,7 @@ export function Admin() {
   const [me, setMe] = useState("");
   const [wait, setWait] = useState<Wait[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [usersVersion, setUsersVersion] = useState(0);
   const load = () => Promise.all([
     api<{ email: string }>("/admin/api/whoami").then((r) => setMe(r.email)),
     api<{ waitlist: Wait[] }>("/admin/api/waitlist").then((r) => setWait(r.waitlist)),
@@ -125,7 +184,8 @@ export function Admin() {
           </div>
         </section>
       )}
-      {wait && <Users />}
+      {wait && <Signups onUser={() => setUsersVersion((v) => v + 1)} />}
+      {wait && <Users version={usersVersion} />}
     </div>
   );
 }

@@ -2,16 +2,51 @@
 import { type Block, type Doc, type Film, formatTimecode, isTextBlock, posterUrl, RATING_MAX, type Span } from "@openclapper/home-vocab";
 import { cx, IconButton, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { stillUrl, type StillInfo } from "./api.ts";
 
-/** `site`: the public pages name the site's two parts in the bar, with the one the page belongs to marked. */
+/**
+ * Who is signed in, as the public pages can know it without asking the Worker on every visit: the
+ * author's pages note the name in localStorage when someone signs in and take it away on signing out.
+ * The session itself is an HttpOnly cookie; this is only what the bar shows. When a name is noted the
+ * bar asks the Worker once whether the session still holds (it may have run out, or ended elsewhere);
+ * a visitor without a note causes no request.
+ */
+const ACCOUNT = "account";
+export function noteAccount(name: string | null) {
+  try { if (name) localStorage.setItem(ACCOUNT, name); else localStorage.removeItem(ACCOUNT); } catch { /* no storage: the bar offers the sign-in */ }
+}
+const notedAccount = () => { try { return localStorage.getItem(ACCOUNT); } catch { return null; } };
+
+/** The account in the bar: the signed-in name as a pill into the author's pages, or the ways in. */
+function AccountLinks() {
+  const [name, setName] = useState(notedAccount);
+  useEffect(() => {
+    if (!name) return;
+    fetch("/api/me", { credentials: "same-origin", headers: { accept: "application/json" } })
+      .then(async (res) => {
+        if (res.status === 401) { noteAccount(null); setName(null); return; }
+        const user = res.ok ? ((await res.json()) as { user?: { name?: string } }).user : null;
+        if (user?.name && user.name !== name) { noteAccount(user.name); setName(user.name); }
+      })
+      .catch(() => { /* offline: the note stands */ });
+  }, []);
+  if (!name) return <><a href="/me/lists">Sign in</a><a class="f-btn f-btn--secondary f-btn--sm" href="/join">Sign up</a></>;
+  return (
+    <a class="l-account" href="/me/lists" title="Your lists, articles and stills">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c.8-3.400 3.600-5 7-5s6.200 1.600 7 5" /></svg>
+      {name}
+    </a>
+  );
+}
+
+/** `site`: the public pages name the site's two parts in the bar, with the one the page belongs to marked, and the account. */
 export function Bar({ children, site }: { children?: ComponentChildren; site?: "community" }) {
   const [theme, setTheme] = useTheme();
   return (
     <header class="l-top">
       <a class="top__brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
-      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}<IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
+      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}{site && <AccountLinks />}<IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
     </header>
   );
 }

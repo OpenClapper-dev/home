@@ -58,7 +58,7 @@ function Community() {
   const [lead, ...rest] = lists ?? [];
   return (
     <div class="l-page">
-      <Bar site="community"><a href="/me/lists">My lists</a></Bar>
+      <Bar site="community" />
       <main class="c-hub">
         <header>
           <h1><img src="/icons/community.svg" alt="" width="52" height="52" />Community</h1>

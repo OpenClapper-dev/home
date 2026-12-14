@@ -6,6 +6,7 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 | --- | --- | --- |
 | `/` | The front page: two doors, to the application's page and into the community | everyone |
 | `/app`, `/privacy`, `/icons/…` | The application's page (the short page with the alpha notification) and the other static pages (Workers assets, built by Vite from `apps/site/ui`) | everyone |
+| `/join`, `/api/signup`, `/api/signup/confirm/:token` | Asking for a community account: a form behind Turnstile, the email confirmed through a link; the owner decides in `/admin` | everyone, bots filtered |
 | `/community`, `/community/lists`, `/community/articles` | The community page: published lists and articles, newest first (one static page, reading `/api/community/*`) | everyone |
 | `/api/waitlist`, `/api/requests` | The two forms (POST, JSON, Turnstile token inside) | everyone, bots filtered |
 | `/api/waitlist/confirm/:token` | The link in the confirmation mail | whoever has the mail |

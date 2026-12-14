@@ -14,6 +14,13 @@ by `apps/site/test/site.test.ts` and `lists.test.ts`; the former fails when a ro
 
 Bodies over 256 KB answer `413`; a content type other than `application/json` answers `415`.
 
+## Asking for an account (docs/lists.md)
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /api/signup` | `{ email, username, motivation (at most 1000 characters), background: "industry" \| "fan", turnstile }` | `200 { ok: true }` also for an address that is known; `400` with `field` (a taken username is `username`); `403` bot check failed; `502` mail failed |
+| `GET /api/signup/confirm/:token` | | `303` to `/join?confirmed=yes`, `already` or `no` |
+
 ## Film lists (docs/lists.md)
 
 Public, no session. A draft answers `404` to everyone but its author.
@@ -73,6 +80,10 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `GET /admin/api/requests` | every submission with its entries |
 | `PATCH /admin/api/requests/:id` | `{ status: "new" \| "seen" \| "done" }` |
 | `DELETE /admin/api/requests/:id` | the entries go with it |
+| `GET /admin/api/signups` | every request for an account, newest first: `{ id, email, username, motivation, background, status, created_at, confirmed_at, decided_at }` |
+| `POST /admin/api/signups/:id/approve` | `201 { user, password }`: makes the user (name = username) with a temporary password, answered once; `409` while the email is unconfirmed, when approved already, or when a user has the email |
+| `PATCH /admin/api/signups/:id` | `{ status: "rejected" \| "pending" }`; `409` for an approved request, or when the username was taken meanwhile |
+| `DELETE /admin/api/signups/:id` | the request goes, a user made from it stays |
 | `GET /admin/api/users` | the site's users with their counts of lists and articles; never a password |
 | `POST /admin/api/users` | `{ email, name }` → `201 { user, password }`: the temporary password, answered once; `409` for a known email |
 | `POST /admin/api/users/:id/password` | `{ password }`: a new temporary password; the user's sessions end |

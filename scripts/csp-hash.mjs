@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const check = process.argv.includes("--check");
-const pages = ["index.html", "app.html", "community.html", "privacy.html", "admin/index.html", "read.html", "me/index.html"];
+const pages = ["index.html", "app.html", "community.html", "join.html", "privacy.html", "admin/index.html", "read.html", "me/index.html"];
 
 const inlineScripts = (html) =>
   [...html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)].filter((m) => !/\ssrc=/.test(m[1] ?? "")).map((m) => m[2]);

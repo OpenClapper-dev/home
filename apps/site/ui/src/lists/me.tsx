@@ -12,7 +12,7 @@ import "./lists.css";
 import { api, type ArticleSummary, coverUrl, day, type ListSummary, type User } from "./api.ts";
 import { ArticleEditor } from "./ArticleEditor.tsx";
 import { ListEditor } from "./ListEditor.tsx";
-import { Bar } from "./parts.tsx";
+import { Bar, noteAccount } from "./parts.tsx";
 import { ME, navigate, useRoute } from "./route.ts";
 import { Stills } from "./Stills.tsx";
 
@@ -34,7 +34,7 @@ function SignIn({ onUser }: { onUser: (u: User) => void }) {
         <Field label="Password" required>{(id) => <Input id={id} type="password" autoComplete="current-password" required value={password} onInput={(e) => setPassword(e.currentTarget.value)} />}</Field>
         {error && <Banner kind="danger" title="Could not sign in" role="alert">{error}</Banner>}
         <Button type="submit" loading={busy}>Sign in</Button>
-        <p class="meta">There is no sign-up: accounts are made by the site's owner.</p>
+        <p class="meta">No account yet? <a href="/join">Ask for one</a>: every account is approved by a person.</p>
       </form>
     </main>
   );
@@ -123,13 +123,15 @@ function Me() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [page, id] = useRoute();
   useEffect(() => { api<{ user: User }>("GET", "/api/me").then((r) => setUser(r.user)).catch(() => setUser(null)); }, []);
+  // What the public pages' bar shows follows what is known here.
+  useEffect(() => { if (user !== undefined) noteAccount(user?.name ?? null); }, [user]);
   // /me/ itself is the lists.
   useEffect(() => { if (!page) navigate(`${ME}lists`, true); }, [page]);
-  const signOut = async () => { await api("POST", "/api/auth/logout").catch(() => null); setUser(null); };
+  const signOut = async () => { noteAccount(null); await api("POST", "/api/auth/logout").catch(() => null); setUser(null); };
   const tab = (to: string, label: string) => <a class={page === to ? "is-here" : undefined} aria-current={page === to ? "page" : undefined} href={`${ME}${to}`}>{label}</a>;
   return (
     <div class="l-page">
-      <Bar>{user && <>{tab("lists", "Lists")}{tab("articles", "Articles")}{tab("stills", "Stills")}{tab("account", user.name)}<button type="button" class="f-linkbtn" onClick={() => void signOut()}>Sign out</button></>}</Bar>
+      <Bar>{user && <><a href="/community">Community</a>{tab("lists", "Lists")}{tab("articles", "Articles")}{tab("stills", "Stills")}{tab("account", user.name)}<button type="button" class="f-linkbtn" onClick={() => void signOut()}>Sign out</button></>}</Bar>
       {user === undefined && <div class="status"><Spinner size="lg" /></div>}
       {user === null && <SignIn onUser={setUser} />}
       {user && (page === "lists" && id ? <ListEditor key={id} id={id} /> : page === "articles" && id ? <ArticleEditor key={id} id={id} /> : page === "articles" ? <Articles /> : page === "stills" ? <Stills /> : page === "account" ? <Account user={user} /> : <Lists />)}

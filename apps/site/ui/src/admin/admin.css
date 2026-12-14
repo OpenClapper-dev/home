@@ -16,3 +16,4 @@
 .sec-box > .f-banner { margin: 0 var(--space-4) var(--space-4); }
 .users__secret { font-size: var(--text-body-lg); user-select: all; }
 @media (max-width: 640px) { .users__new { grid-template-columns: minmax(0, 1fr); } .users__new > .f-btn { margin-top: 0; } }
+.signup__why { min-width: 260px; max-width: 460px; white-space: pre-line; overflow-wrap: anywhere; }
