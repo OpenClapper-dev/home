@@ -1,12 +1,16 @@
 /**
  * The owner's view, under /admin behind Cloudflare Access: the waiting list (confirmed and pending),
  * every feature request with its entries, a status per request, and a CSV of the confirmed addresses
- * for the invites. Nothing here is reachable without the Access JWT (index.ts).
+ * for the invites; and the site's users (issue #16), whom only the owner creates. Nothing here is
+ * reachable without the Access JWT (index.ts).
  */
-import { assertEnum, json, readJson, type Router } from "./http.ts";
+import { tempPassword } from "./auth.ts";
+import { assertEnum, HttpError, json, readJson, type Router } from "./http.ts";
+import { hashPassword } from "./password.ts";
 import type { Ctx } from "./index.ts";
 
 export const STATUSES = ["new", "seen", "done"] as const;
+export const USER_STATUSES = ["active", "blocked"] as const;
 
 interface WaitlistRow { id: string; email: string; systems: string; positions: string; tester: number; updates: number; platforms: string; other_position: string | null; years: string | null; languages: string; other_language: string | null; created_at: string; confirmed_at: string | null; invited_at: string | null }
 interface RequestRow { id: string; created_at: string; email: string | null; systems: string; positions: string; other_position: string | null; years: string; languages: string; other_language: string | null; status: string }
@@ -78,5 +82,43 @@ export function registerAdmin(router: Router<Ctx>) {
   router.on("DELETE", "/admin/api/requests/:id", async ({ env }, { id }) => {
     const [, r] = await env.DB.batch([env.DB.prepare("DELETE FROM request_entries WHERE request_id = ?1").bind(id), env.DB.prepare("DELETE FROM requests WHERE id = ?1").bind(id)]);
     return r.meta.changes ? json({ ok: true }) : json({ error: "not found" }, 404);
+  });
+
+  /** The site's users with what they made. No password ever leaves the database. */
+  router.on("GET", "/admin/api/users", async ({ env }) => {
+    const { results } = await env.DB.prepare("SELECT u.id, u.email, u.name, u.status, u.created_at, (SELECT count(*) FROM lists l WHERE l.user_id = u.id) AS lists, (SELECT count(*) FROM articles a WHERE a.user_id = u.id) AS articles FROM users u ORDER BY u.created_at").all();
+    return json({ users: results });
+  });
+
+  /** JSON { email, name }: a new user with a temporary password, answered once for the owner to pass on. Nothing is mailed. */
+  router.on("POST", "/admin/api/users", async ({ env, request }) => {
+    const b = await readJson<{ email?: unknown; name?: unknown }>(request);
+    const email = typeof b.email === "string" ? b.email.trim() : "";
+    const name = typeof b.name === "string" ? b.name.trim() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) return json({ error: "this does not look like an email address", field: "email" }, 400);
+    if (!name || name.length > 80) return json({ error: "a name of at most 80 characters is required", field: "name" }, 400);
+    if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?1").bind(email).first()) return json({ error: "a user with this email exists", field: "email" }, 409);
+    const password = tempPassword();
+    const user = { id: crypto.randomUUID(), email, name, status: "active", created_at: new Date().toISOString() };
+    await env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(user.id, email, name, await hashPassword(password), user.status, user.created_at).run();
+    return json({ user, password }, 201);
+  });
+
+  /** A new temporary password; the user's sessions end. */
+  router.on("POST", "/admin/api/users/:id/password", async ({ env }, { id }) => {
+    const password = tempPassword();
+    const [r] = await env.DB.batch([env.DB.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1").bind(id, await hashPassword(password)), env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id)]);
+    if (!r.meta.changes) throw new HttpError(404, "not found");
+    return json({ password });
+  });
+
+  /** JSON { status: active | blocked }. A blocked user is signed out at once; lists and articles stay. */
+  router.on("PATCH", "/admin/api/users/:id", async ({ env, request }, { id }) => {
+    const b = await readJson<{ status?: unknown }>(request);
+    const status = assertEnum(b.status, "status", USER_STATUSES);
+    const r = await env.DB.prepare("UPDATE users SET status = ?2 WHERE id = ?1").bind(id, status).run();
+    if (!r.meta.changes) return json({ error: "not found" }, 404);
+    if (status === "blocked") await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id).run();
+    return json({ ok: true });
   });
 }

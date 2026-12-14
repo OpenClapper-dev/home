@@ -32,16 +32,19 @@ const en = {
   privacy: "Privacy", license: "© 2026 OpenClapper · Apache 2.0",
   pp: {
     title: "Privacy", home: "Home",
-    lede: "This page has no analytics, no advertising and no cookies. It stores only the email address you leave in its one form.",
+    lede: "This site has no analytics and no advertising. It stores the email address you leave in its one form, and what signed-in authors publish. The only cookie is the session cookie of a signed-in author.",
     hostingH: "Hosting", hosting: "openclapper.org runs on Cloudflare (Cloudflare, Inc.), which serves the page and stores the addresses in a database on its network. The one confirmation mail is sent through Resend (Resend, Inc.), which processes your address and the mail to deliver it. Like every web server, Cloudflare processes your IP address and request metadata to deliver the page and to keep it reachable, and keeps these in its logs for a short time.",
     botH: "The bot check", bot: "The form carries Cloudflare Turnstile, which tells humans and bots apart without a puzzle. It runs in your browser and sends Cloudflare a few signals about the browser and the request, including your IP address. Your address does not go into that check.",
     listH: "The notification list",
     list1: "Stored: your email address, nothing else. It is used to send you one confirmation mail right away and, later, one mail when the alpha starts. It is not shared, sold or used for anything else.",
     list2: "An address that is not confirmed within seven days is deleted. A confirmed address stays until the mail went out or until you ask for it to be removed.",
+    filmsH: "Film lists and articles",
+    films1: "Pages of film lists and articles show film data from TMDB (themoviedb.org), stored on this site. The posters on them are loaded from TMDB's image server (image.tmdb.org): your browser asks that server for the pictures, so TMDB and its content network see your IP address and which poster was asked for. Stills in articles come from this site.",
+    films2: "Authors have an account made by the site's owner: an email address, a display name and a password, stored as a hash. Signing in sets one cookie that holds the session and nothing else. Lists, articles and stills an author publishes are public under the author's display name until the author removes them.",
     storageH: "Your browser's storage", storage: "The theme and the language are kept in your browser's local storage. Neither leaves your browser.",
     rightsH: "Your rights, and how to reach me",
     rights1: "You can ask at any time what is stored about you, or have it deleted: mail", rights2: "Removal from the list is immediate.",
-    responsible: "Responsible for this site: the maintainer of OpenClapper. Last updated 2026-11-04.",
+    responsible: "Responsible for this site: the maintainer of OpenClapper. Last updated 2026-12-14.",
   },
 };
 export type Dict = typeof en;
@@ -70,16 +73,19 @@ const de: Dict = {
   privacy: "Datenschutz", license: "© 2026 OpenClapper · Apache 2.0",
   pp: {
     title: "Datenschutz", home: "Startseite",
-    lede: "Diese Seite hat keine Analytics, keine Werbung und keine Cookies. Sie speichert nur die E-Mail-Adresse, die du in ihrem einen Formular hinterlässt.",
+    lede: "Diese Seite hat keine Analytics und keine Werbung. Sie speichert die E-Mail-Adresse, die du in ihrem einen Formular hinterlässt, und was angemeldete Autorinnen und Autoren veröffentlichen. Das einzige Cookie ist das Sitzungs-Cookie angemeldeter Autorinnen und Autoren.",
     hostingH: "Hosting", hosting: "openclapper.org läuft bei Cloudflare (Cloudflare, Inc.), das die Seite ausliefert und die Adressen in einer Datenbank in seinem Netz speichert. Die eine Bestätigungsmail wird über Resend (Resend, Inc.) verschickt, das deine Adresse und die Mail zur Zustellung verarbeitet. Wie jeder Webserver verarbeitet Cloudflare deine IP-Adresse und Anfragedaten, um die Seite auszuliefern und erreichbar zu halten, und behält sie kurze Zeit in seinen Protokollen.",
     botH: "Die Bot-Prüfung", bot: "Das Formular trägt Cloudflare Turnstile, das Menschen und Bots ohne Rätsel unterscheidet. Es läuft in deinem Browser und schickt Cloudflare ein paar Signale über Browser und Anfrage, darunter deine IP-Adresse. Deine Adresse fließt nicht in diese Prüfung ein.",
     listH: "Die Benachrichtigungsliste",
     list1: "Gespeichert: deine E-Mail-Adresse, sonst nichts. Sie wird benutzt, um dir sofort eine Bestätigungsmail zu schicken und später eine Mail, wenn die Alpha beginnt. Sie wird nicht weitergegeben, verkauft oder für anderes verwendet.",
     list2: "Eine Adresse, die nicht innerhalb von sieben Tagen bestätigt wird, wird gelöscht. Eine bestätigte Adresse bleibt, bis die Mail verschickt wurde oder du um Löschung bittest.",
+    filmsH: "Filmlisten und Artikel",
+    films1: "Seiten mit Filmlisten und Artikeln zeigen Filmdaten von TMDB (themoviedb.org), die auf dieser Seite gespeichert sind. Die Filmplakate darauf werden vom Bildserver von TMDB (image.tmdb.org) geladen: Dein Browser fragt die Bilder dort an, TMDB und sein Content-Netzwerk sehen also deine IP-Adresse und welches Plakat angefragt wurde. Standbilder in Artikeln kommen von dieser Seite.",
+    films2: "Autorinnen und Autoren haben ein Konto, das der Betreiber der Seite anlegt: eine E-Mail-Adresse, einen Anzeigenamen und ein Passwort, gespeichert als Hash. Die Anmeldung setzt ein Cookie, das die Sitzung enthält und sonst nichts. Veröffentlichte Listen, Artikel und Standbilder sind unter dem Anzeigenamen öffentlich, bis sie entfernt werden.",
     storageH: "Der Speicher deines Browsers", storage: "Design und Sprache liegen im lokalen Speicher deines Browsers. Nichts davon verlässt deinen Browser.",
     rightsH: "Deine Rechte, und wie du mich erreichst",
     rights1: "Du kannst jederzeit erfragen, was über dich gespeichert ist, oder es löschen lassen: Mail an", rights2: "Die Streichung von der Liste erfolgt sofort.",
-    responsible: "Verantwortlich für diese Seite: der Maintainer von OpenClapper. Zuletzt aktualisiert am 04.11.2026.",
+    responsible: "Verantwortlich für diese Seite: der Maintainer von OpenClapper. Zuletzt aktualisiert am 14.12.2026.",
   },
 };
 

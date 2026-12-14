@@ -1,0 +1,86 @@
+/**
+ * One article as its author writes it: the title, what it is related to (any films, any of the
+ * author's lists, or nothing), the editor, and next to it the article as readers will see it.
+ */
+import { Banner, Button, Chip, Field, Input, Spinner } from "@openclapper/home-ui";
+import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
+import { useEffect, useState } from "preact/hooks";
+import type { ApiError } from "../api.ts";
+import { api, type EditableArticle, type ListSummary, type Still, type StillInfo } from "./api.ts";
+import { Editor } from "./Editor.tsx";
+import { FilmSearch } from "./FilmSearch.tsx";
+import { DocView, Poster } from "./parts.tsx";
+
+export function ArticleEditor({ id }: { id: string }) {
+  const [data, setData] = useState<EditableArticle | null>(null);
+  const [lists, setLists] = useState<ListSummary[]>([]);
+  const [library, setLibrary] = useState<Still[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    Promise.all([
+      api<EditableArticle>("GET", `/api/me/articles/${id}`).then(setData),
+      api<{ lists: ListSummary[] }>("GET", "/api/me/lists").then((r) => setLists(r.lists)),
+      api<{ stills: Still[] }>("GET", "/api/me/stills").then((r) => setLibrary(r.stills)),
+    ]).catch((e: Error) => setError(e.message));
+  }, [id]);
+  if (!data) return error ? <Banner kind="danger" title="Could not load the article" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
+
+  const { article, films } = data;
+  const change = (next: Partial<EditableArticle>) => { setData({ ...data, ...next }); setDirty(true); };
+  const save = async (published = article.published) => {
+    setBusy(true);
+    try {
+      const saved = await api<EditableArticle>("PUT", `/api/me/articles/${id}`, { title: article.title, body: article.body, published, films: films.map((f) => f.id), lists: data.lists });
+      // The editor keeps its own text; only what the save decided comes back into the page.
+      setData({ ...data, article: { ...article, published: saved.article.published, updated_at: saved.article.updated_at } });
+      setDirty(false);
+      setError(null);
+    } catch (e) { const a = e as ApiError; setError(a.message); } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    if (!confirm("Delete this article? Its stills stay in the library.")) return;
+    try { await api("DELETE", `/api/me/articles/${id}`); location.hash = "#/"; } catch (e) { setError((e as Error).message); }
+  };
+  // The stills of the related films come first in the picker.
+  const related = new Set(films.map((f) => f.id));
+  const ordered = [...library.filter((s) => related.has(s.film_id)), ...library.filter((s) => !related.has(s.film_id))];
+  const stills: Record<string, StillInfo> = Object.fromEntries(library.map((s) => [s.id, s]));
+
+  return (
+    <main class="l-wide">
+      <div class="l-actions">
+        <a href="#/">My lists</a><span class="l-grow" />
+        <span class="meta">{dirty ? "Unsaved changes" : "Saved"}</span>
+        <span class={`pill ${article.published ? "pill--ok" : "pill--soon"}`}>{article.published ? "Public" : "Draft"}</span>
+        <a class="f-btn f-btn--ghost" href={`/article/${id}`} target="_blank" rel="noopener">View</a>
+        <Button kind="secondary" disabled={busy} onClick={() => void save(!article.published)}>{article.published ? "Unpublish" : "Publish"}</Button>
+        <Button loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
+      </div>
+      {error && <Banner kind="danger" title="Not saved" role="alert">{error}</Banner>}
+      <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} value={article.title} onInput={(e) => change({ article: { ...article, title: e.currentTarget.value } })} />}</Field>
+      <div class="l-relate">
+        <section class="l-panel">
+          <h3>Related films <span class="meta">· optional, any number</span></h3>
+          {films.map((f: Film) => <div class="l-row" key={f.id}><Poster film={f} size="sm" /><div class="l-row__grow"><div class="l-row__t1">{f.title}</div><div class="l-row__t2 num">{[f.year, f.directors.join(", ")].filter(Boolean).join(" · ")}</div></div><Button kind="ghost" size="sm" onClick={() => change({ films: films.filter((x) => x.id !== f.id) })}>Remove</Button></div>)}
+          <FilmSearch label="Relate a film" taken={films.map((f) => f.id)} onPick={(film) => change({ films: [...films, film] })} />
+        </section>
+        <section class="l-panel">
+          <h3>Related lists <span class="meta">· optional, any number</span></h3>
+          {lists.length === 0 && <p class="meta">You have no lists yet.</p>}
+          <div class="f-chips">{lists.map((l) => <Chip key={l.id} selected={data.lists.includes(l.id)} onClick={() => change({ lists: data.lists.includes(l.id) ? data.lists.filter((x) => x !== l.id) : [...data.lists, l.id] })}>{l.title}</Chip>)}</div>
+          <p class="meta">A list shows this article under each of its films that the article is related to. Related to a list but to none of its films, it is linked once for the whole list.</p>
+        </section>
+      </div>
+      <div class="l-edit">
+        <Editor key={id} initial={article.body} library={ordered} onChange={(body: Doc) => change({ article: { ...article, body } })} />
+        <section class="l-preview" aria-label="Preview">
+          <h1>{article.title || "Untitled"}</h1>
+          <DocView doc={article.body} stills={stills} />
+        </section>
+      </div>
+      <p class="meta"><button type="button" class="f-linkbtn" onClick={() => void remove()}>Delete this article</button></p>
+    </main>
+  );
+}

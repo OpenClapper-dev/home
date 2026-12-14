@@ -13,8 +13,9 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // The forms' API, the confirmation link, and everything under /admin (verified before an asset is served).
-    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
+    // The API, the confirmation link, everything under /admin (verified before an asset is served), the
+    // public pages of a list and an article (one static page, served under their URLs) and the stills.
+    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/list/*", "/article/*", "/media/*"]
   },
   "vars": {
     // The Zero Trust team domain and the admin Access application's AUD (not secrets: both are in the
@@ -27,6 +28,10 @@
   },
   // Transactional mail (the waiting list's confirmation) goes through Resend's API with the RESEND_API_KEY
   // secret (docs/deploying.md). Locally without a key the Worker logs the mail instead of sending it.
+  // The stills library: private, served by the Worker under /media.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "openclapper-home-media" }],
+  // Mondays 04:00 UTC: film snapshots older than 150 days are fetched again (TMDB allows 6 months), expired sessions go.
+  "triggers": { "crons": ["0 4 * * 1"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "openclapper-home", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ]

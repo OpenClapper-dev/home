@@ -1,0 +1,118 @@
+/**
+ * The stills library (issue #16). A still belongs to its uploader and to one film; the images are in
+ * R2 (MEDIA), private, and served by this Worker. Upload as in core's photos.ts: the browser makes
+ * the two sizes, the body of each PUT is the image itself, and the type comes from its bytes.
+ */
+import { LIST_LIMITS, SHORT_ID } from "@openclapper/home-vocab";
+import { requireUser, shortId } from "./auth.ts";
+import { filmsById } from "./films.ts";
+import { HttpError, json, readJson, type Router } from "./http.ts";
+import { assertBodySize, sniffImageType } from "./images.ts";
+import type { Ctx, Env } from "./index.ts";
+
+export const PARTS = ["full", "thumb"] as const;
+type Part = (typeof PARTS)[number];
+/** The page sends at most 2560 px wide and a 480 px thumbnail; the limits leave room above that. */
+export const PART_BYTES: Record<Part, number> = { full: 5 * 1024 * 1024, thumb: 400 * 1024 };
+const MAX_SIDE = 8000;
+
+interface StillRow { id: string; user_id: string; film_id: number; type: string | null; thumb_type: string | null; width: number; height: number; bytes: number; caption: string | null; created_at: string }
+const key = (id: string, part: Part) => `stills/${id}/${part}`;
+
+async function ownStill(ctx: Ctx, id: string): Promise<StillRow> {
+  const user = await requireUser(ctx);
+  const row = SHORT_ID.test(id) ? await ctx.env.DB.prepare("SELECT * FROM stills WHERE id = ?1").bind(id).first<StillRow>() : null;
+  if (!row || row.user_id !== user.id) throw new HttpError(404, "still not found");
+  return row;
+}
+
+function caption(v: unknown): string | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string" || v.trim().length > LIST_LIMITS.caption) throw new HttpError(400, `a caption is text of at most ${LIST_LIMITS.caption} characters`);
+  return v.trim() || null;
+}
+
+/** The stills among `ids`, as the pages show them: size, caption and the film they are from. */
+export async function stillsOut(env: Env, ids: string[], userId?: string) {
+  if (ids.length === 0) return {};
+  const { results } = await env.DB.prepare(
+    `SELECT s.id, s.user_id, s.film_id, s.width, s.height, s.caption, f.title AS film_title, f.year AS film_year FROM stills s JOIN films f ON f.id = s.film_id WHERE s.id IN (SELECT value FROM json_each(?1)) AND s.type IS NOT NULL AND s.thumb_type IS NOT NULL`,
+  ).bind(JSON.stringify(ids)).all<{ id: string; user_id: string; film_id: number; width: number; height: number; caption: string | null; film_title: string; film_year: number | null }>();
+  return Object.fromEntries(results.filter((r) => !userId || r.user_id === userId).map((r) => [r.id, { id: r.id, film_id: r.film_id, film_title: r.film_title, film_year: r.film_year, width: r.width, height: r.height, caption: r.caption }]));
+}
+
+export function registerStills(router: Router<Ctx>) {
+  /** The whole library, newest first, with how many articles embed each still. */
+  router.on("GET", "/api/me/stills", async (ctx) => {
+    const user = await requireUser(ctx);
+    const { results } = await ctx.env.DB.prepare(
+      "SELECT s.id, s.film_id, s.width, s.height, s.bytes, s.caption, s.created_at, f.title AS film_title, f.year AS film_year, (SELECT count(*) FROM article_stills a WHERE a.still_id = s.id) AS used FROM stills s JOIN films f ON f.id = s.film_id WHERE s.user_id = ?1 AND s.type IS NOT NULL AND s.thumb_type IS NOT NULL ORDER BY s.created_at DESC",
+    ).bind(user.id).all();
+    return json({ stills: results });
+  });
+
+  /** JSON { film_id, width, height, caption? }: the row; the two images follow as PUTs. */
+  router.on("POST", "/api/me/stills", async (ctx) => {
+    const user = await requireUser(ctx);
+    const b = await readJson<{ film_id?: unknown; width?: unknown; height?: unknown; caption?: unknown }>(ctx.request);
+    const side = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= MAX_SIDE;
+    if (!side(b.width) || !side(b.height)) throw new HttpError(400, "width and height must be the image's size in pixels");
+    if (typeof b.film_id !== "number" || !(await filmsById(ctx.env, [b.film_id])).has(b.film_id)) throw new HttpError(400, "unknown film");
+    const id = shortId(16);
+    await ctx.env.DB.prepare("INSERT INTO stills (id, user_id, film_id, width, height, caption, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(id, user.id, b.film_id, b.width, b.height, caption(b.caption), new Date().toISOString()).run();
+    return json({ id }, 201);
+  });
+
+  /** One image of a still, `full` or `thumb`: the body is the image. Images never change once stored. */
+  router.on("PUT", "/api/me/stills/:id/:part", async (ctx, { id, part }) => {
+    if (!(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
+    const which = part as Part;
+    const row = await ownStill(ctx, id);
+    if ((which === "full" ? row.type : row.thumb_type) !== null) return json({ ok: true, already: true });
+    assertBodySize(ctx.request, PART_BYTES[which]);
+    const bytes = new Uint8Array(await ctx.request.arrayBuffer());
+    if (bytes.byteLength === 0) throw new HttpError(400, "the image is empty");
+    if (bytes.byteLength > PART_BYTES[which]) throw new HttpError(413, `the image is larger than ${Math.floor(PART_BYTES[which] / 1024)} KB`);
+    const type = sniffImageType(bytes.subarray(0, 16));
+    if (!type) throw new HttpError(415, "the image must be a JPEG, PNG or WebP");
+    await ctx.env.MEDIA.put(key(id, which), bytes, { httpMetadata: { contentType: type }, customMetadata: { user_id: row.user_id, film_id: String(row.film_id) } });
+    if (which === "full") await ctx.env.DB.prepare("UPDATE stills SET type = ?2, bytes = ?3 WHERE id = ?1").bind(id, type, bytes.byteLength).run();
+    else await ctx.env.DB.prepare("UPDATE stills SET thumb_type = ?2 WHERE id = ?1").bind(id, type).run();
+    return json({ ok: true }, 201);
+  });
+
+  /** JSON { caption }: the library's caption, the default when the still is embedded. */
+  router.on("PATCH", "/api/me/stills/:id", async (ctx, { id }) => {
+    await ownStill(ctx, id);
+    const b = await readJson<{ caption?: unknown }>(ctx.request);
+    await ctx.env.DB.prepare("UPDATE stills SET caption = ?2 WHERE id = ?1").bind(id, caption(b.caption)).run();
+    return json({ ok: true });
+  });
+
+  /** A still an article embeds stays: the article would show a hole. */
+  router.on("DELETE", "/api/me/stills/:id", async (ctx, { id }) => {
+    await ownStill(ctx, id);
+    const used = await ctx.env.DB.prepare("SELECT count(*) AS n FROM article_stills WHERE still_id = ?1").bind(id).first<{ n: number }>();
+    if (used!.n > 0) throw new HttpError(409, "an article embeds this still; remove it there first");
+    await ctx.env.MEDIA.delete(PARTS.map((p) => key(id, p)));
+    await ctx.env.DB.prepare("DELETE FROM stills WHERE id = ?1").bind(id).run();
+    return json({ ok: true });
+  });
+
+  /**
+   * A still's image. Public: the id is random and long, and an article's reader has no session.
+   * Stored images never change, so they are cached for good; conditional requests answer 304.
+   */
+  router.on("GET", "/media/stills/:id/:part", async ({ env, request }, { id, part }) => {
+    if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
+    const obj = await env.MEDIA.get(key(id, part as Part), { onlyIf: request.headers });
+    if (!obj) throw new HttpError(404, "not found");
+    const headers = new Headers();
+    obj.writeHttpMetadata(headers);
+    headers.set("etag", obj.httpEtag);
+    headers.set("cache-control", "public, max-age=31536000, immutable");
+    headers.set("x-content-type-options", "nosniff");
+    if (!("body" in obj) || !obj.body) return new Response(null, { status: 304, headers });
+    return new Response(obj.body, { headers });
+  });
+}

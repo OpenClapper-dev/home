@@ -9,6 +9,11 @@ Locally there is no Access: `/admin/` is open (`admin@localhost`). The forms use
 Turnstile test key, which always passes. The confirmation mail is not sent: without a `RESEND_API_KEY` in `.dev.vars` the Worker logs the
 message in its output; copy the link from there to confirm. With a key it really sends through Resend.
 
+Film lists (docs/lists.md): create a user in the admin view, sign in at `localhost:5180/me/`. Without a `TMDB_TOKEN`
+in `.dev.vars` the film search answers from eight sample films (without posters); with one it asks TMDB.
+Stills go to the local R2 that `wrangler dev` simulates (`.wrangler/state`). After pulling a new migration:
+`pnpm -C apps/site exec wrangler d1 migrations apply DB --local` (`make init` does it too).
+
 ## Checks (run before every commit)
 
 ```sh

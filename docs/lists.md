@@ -1,0 +1,107 @@
+# Film lists, articles and stills
+
+The first community feature (issue #16): a signed-in user curates public film lists, writes articles
+and keeps a library of stills. Rules shared by the pages and the Worker are in
+`packages/vocab/src/lists.ts`; the routes are in `docs/api.md`.
+
+## Users
+
+The site's own users, separate from the Studio's: an email, a display name (shown as the author) and
+a password. There is no sign-up. The owner creates a user in the admin view and gets a temporary
+password, shown once; nothing is mailed. The user changes it under Account at `/me/`.
+
+As in core: PBKDF2-SHA-256 at 100 000 iterations (`password.ts`, copied from core's service-kit); a
+session is 32 random bytes in the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax),
+stored only as its SHA-256, valid 30 days and extended while in use (`auth.ts`). Sign-in answers the
+same for a wrong password and an unknown email. A change sent from another site's page is refused
+(`Sec-Fetch-Site`). Blocking a user or resetting the password ends the sessions at once.
+There is no rate limit on sign-in yet (neither has core, its #224).
+
+## Film data: TMDB
+
+Film data comes from TMDB (themoviedb.org), free for non-commercial use with attribution.
+
+- **Only the Worker calls TMDB**, with the `TMDB_TOKEN` secret, and only for a signed-in author:
+  `GET /api/me/films/search` while typing (the page waits 300 ms and starts at two characters), and
+  one details request when a film is first added (`POST /api/me/films`).
+- A film is stored once as a **snapshot** in `films` (title, original title, year, directors,
+  runtime, poster path, IMDb id), shared by every list, article and still. A film that is stored
+  costs no request. **Public pages read only our database.**
+- TMDB's terms forbid keeping data longer than 6 months. The cron (Mondays 04:00 UTC,
+  `refreshFilms`) fetches snapshots older than 150 days again, 20 per run, and deletes films nothing
+  refers to.
+- TMDB's limit is about 40 requests a second; a `429` is answered as `503` ("try again"), never
+  retried in a loop.
+- **Posters** are not copied: only TMDB's path is stored and the page loads the picture from
+  `image.tmdb.org` (the CSP's `img-src` allows that one origin; the privacy page says so).
+- **Attribution**: every list and article page carries TMDB's notice in the footer. TMDB also asks
+  for its logo; that is still to be added.
+- Locally without a token the search answers from eight sample films (ids from 9 000 001, no posters).
+
+## Lists
+
+A list has a title, an optional introduction and films in order. Per film, all optional: a note, the
+author's rating (a whole number from 1 to 10) and free tags (at most 12). A film is on a list once
+and can be on any number of lists. A list is a draft, visible to its author only, until published;
+its public address is `/list/<id>`.
+
+The editor saves the whole list in one request (`PUT /api/me/lists/:id`), so the stored order is the
+order sent.
+
+## Articles
+
+An article belongs to its author and is **related** to any number of films and any number of the
+author's lists, or to none: one film can have several articles, one article can be about several
+films or about none (a director, say). Relations are set in the article.
+
+On a list's page, a film shows the published articles related to **both** that list and that film.
+An article related to the list but to none of its films is linked once, under the films.
+An article's public address is `/article/<id>`.
+
+### The document
+
+An article's body is a document of blocks (`Doc`), stored as JSON. It is never HTML or Markdown:
+
+| Block | Holds |
+| --- | --- |
+| `p`, `h`, `quote`, `li` | `spans`: runs of text, each with optional `b`, `i` and `href` (http, https or mailto only). Consecutive `li` blocks render as one list. |
+| `still` | the `id` of a still in the author's library and the `caption` it carries in this article |
+
+`parseDoc` checks every block; the Worker refuses what it does not know. A new kind of block (the
+"special components" to come) is added in `lists.ts` first, then to `DocView` (`parts.tsx`) and the editor.
+
+### The editor
+
+`apps/site/ui/src/lists/Editor.tsx`, our own, no library. Every text block is its own editable
+element. The browser edits the text inside a block (typing, bold, italic, links through
+`document.execCommand`); the editor owns the blocks: Enter splits one, Backspace at its start joins
+it with the one above, the toolbar turns it into a heading, quote or list item, Enter on an empty one
+of those makes it a paragraph again. What leaves the editor is read from the DOM into spans (`read`),
+so pasted markup never reaches a document; paste inserts plain text. The preview next to it renders
+the same document with the component the public page uses.
+
+Known limits: a selection cannot span two blocks; no undo across a split or a join; arrow keys move
+between blocks only from a block's first or last position; a link is entered in a browser prompt.
+
+## Stills
+
+The library holds the author's stills, each belonging to **one film**; an article embeds stills of
+any film (the caption under it names the film). Uploading: the browser scales the picture to at most
+2560 px on its long side and makes a 480 px thumbnail (canvas, WebP or JPEG), creates the row
+(`POST /api/me/stills`) and sends the two images as the bodies of two `PUT`s. The Worker checks the
+size (5 MB, 400 KB) and takes the type from the bytes, as core's photo upload does; it never touches pixels.
+
+The images are in R2 (`MEDIA`, `stills/<id>/full` and `/thumb`), private; the Worker serves them
+under `/media/stills/<id>/<part>` without a session, cached for good. The id is random (16 characters);
+that is the only protection of a still that no published article shows yet.
+
+`article_stills` is rewritten on every save of an article from the stills its body embeds. A still
+in it cannot be deleted.
+
+## Pages
+
+| Page | What |
+| --- | --- |
+| `/list/<id>`, `/article/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id` or `/api/articles/:id`. The Worker serves the page under both paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
+| `/me/` | `ui/me/index.html` (`src/lists/me.tsx`): sign in, my lists and articles, the two editors, the stills library, the password. The place is kept in the hash. |
+| `/admin/` | the "Users" section |

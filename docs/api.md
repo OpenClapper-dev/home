@@ -1,7 +1,7 @@
 # API
 
 All JSON. Errors: `{ "error": "…" }`, with `"field"` on a 400 from validation. Every route is covered
-by `apps/site/test/site.test.ts`, which also fails when a route is added without a test.
+by `apps/site/test/site.test.ts` and `lists.test.ts`; the former fails when a route is added without a test.
 
 ## Public
 
@@ -13,6 +13,48 @@ by `apps/site/test/site.test.ts`, which also fails when a route is added without
 | `POST /api/requests` | `{ entries: [{ title?, text, prototype? }], email? (required when an entry has prototype; no mail is sent to it), systems, positions, other_position?, years, languages, other_language?, turnstile }` | `201 { ok: true, id }`; `400`; `403` |
 
 Bodies over 256 KB answer `413`; a content type other than `application/json` answers `415`.
+
+## Film lists (docs/lists.md)
+
+Public, no session. A draft answers `404` to everyone but its author.
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/lists/:id` | `{ list: { id, title, intro, author, published, published_at, updated_at }, items: [{ film, note, rating, tags, articles: [{ id, title }] }], articles: [{ id, title }] }`: per film the published articles related to this list and that film; `articles` are those related to the list but to none of its films |
+| `GET /api/articles/:id` | `{ article: { id, title, body, author, published, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption } } }` |
+| `GET /media/stills/:id/:part` | the image (`full` or `thumb`), `cache-control: public, max-age=31536000, immutable`; `304` on `If-None-Match` |
+| `GET /list/:id`, `GET /article/:id` | the page (HTML) with the title in `<title>` and `og:title`; `404` with the same page for an unknown id |
+
+Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax). A change carrying `Sec-Fetch-Site: cross-site` answers `403`.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /api/auth/login` | `{ email, password }` | `200 { user }` and the cookie; `401` for a wrong password and an unknown email alike; `403` blocked |
+| `POST /api/auth/logout` | | `200`, the cookie cleared |
+| `POST /api/auth/password` | `{ current, next }` (10 to 200 characters) | `200`; the other sessions end; `400` with `field` |
+| `GET /api/me` | | `{ user: { id, email, name } }` or `401` |
+
+Signed in (`401` without a session; someone else's list, article or still answers `404`). A film is `{ id (TMDB's), title, original_title, year, directors, runtime, poster_path }`.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /api/me/films/search?q=` | | `{ results: [{ id, title, original_title, year, poster_path }] }` from TMDB; under two characters: empty, no request; `503` without a token or on TMDB's 429 |
+| `POST /api/me/films` | `{ id }` | `201 { film }`: the snapshot, fetched from TMDB once; `200` when it was stored already |
+| `GET /api/me/lists` | | `{ lists: [{ id, title, published, updated_at, films, articles }] }` |
+| `POST /api/me/lists` | `{ title }` | `201 { id }`, a draft |
+| `GET /api/me/lists/:id` | | `{ list: { id, title, intro, published, updated_at }, items: [{ film, note, rating, tags }] }` |
+| `PUT /api/me/lists/:id` | `{ title, intro?, published?, items: [{ film_id, note?, rating? (1 to 10), tags? }] }`: the whole list, in order | as `GET`; `400` with `field` |
+| `DELETE /api/me/lists/:id` | | its items and relations go, articles stay |
+| `GET /api/me/articles` | | `{ articles: [{ id, title, published, updated_at, films: [{ id, title, year }], lists, stills }] }` |
+| `POST /api/me/articles` | | `201 { id }`, an empty draft |
+| `GET /api/me/articles/:id` | | `{ article: { id, title, body, published, updated_at }, films, lists: [id] }` |
+| `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, films: [id], lists: [id] }`; at most 1 MB | as `GET`; `400` with `field` (an unknown film, a list or still that is not the author's, a title missing on publish) |
+| `DELETE /api/me/articles/:id` | | |
+| `GET /api/me/stills` | | `{ stills: [{ id, film_id, film_title, film_year, width, height, bytes, caption, created_at, used }] }`, only stills whose two images arrived |
+| `POST /api/me/stills` | `{ film_id, width, height, caption? }` | `201 { id }` |
+| `PUT /api/me/stills/:id/:part` | the image itself (`full` up to 5 MB, `thumb` up to 400 KB; JPEG, PNG or WebP by its bytes) | `201`; `200 { already: true }` when stored; `413`, `415` |
+| `PATCH /api/me/stills/:id` | `{ caption }` | |
+| `DELETE /api/me/stills/:id` | | `409` while an article embeds it |
 
 ## Admin (behind Access)
 
@@ -26,5 +68,9 @@ Bodies over 256 KB answer `413`; a content type other than `application/json` an
 | `GET /admin/api/requests` | every submission with its entries |
 | `PATCH /admin/api/requests/:id` | `{ status: "new" \| "seen" \| "done" }` |
 | `DELETE /admin/api/requests/:id` | the entries go with it |
+| `GET /admin/api/users` | the site's users with their counts of lists and articles; never a password |
+| `POST /admin/api/users` | `{ email, name }` → `201 { user, password }`: the temporary password, answered once; `409` for a known email |
+| `POST /admin/api/users/:id/password` | `{ password }`: a new temporary password; the user's sessions end |
+| `PATCH /admin/api/users/:id` | `{ status: "active" \| "blocked" }`; blocking ends the sessions |
 
 Anything under `/admin` without a valid Access JWT of the admin application answers `401`, the page included.

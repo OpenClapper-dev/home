@@ -264,6 +264,14 @@ describe("routes", () => {
       "POST /api/waitlist", "GET /api/waitlist/confirm/:token", "POST /api/notify", "POST /api/requests",
       "GET /admin/api/whoami", "GET /admin/api/waitlist", "GET /admin/api/waitlist.csv", "PATCH /admin/api/waitlist/:id", "DELETE /admin/api/waitlist/:id",
       "GET /admin/api/requests", "PATCH /admin/api/requests/:id", "DELETE /admin/api/requests/:id",
+      // Film lists, articles and stills: exercised in lists.test.ts.
+      "GET /admin/api/users", "POST /admin/api/users", "POST /admin/api/users/:id/password", "PATCH /admin/api/users/:id",
+      "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/password", "GET /api/me",
+      "GET /api/me/films/search", "POST /api/me/films",
+      "GET /api/me/lists", "POST /api/me/lists", "GET /api/me/lists/:id", "PUT /api/me/lists/:id", "DELETE /api/me/lists/:id", "GET /api/lists/:id",
+      "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id",
+      "GET /api/me/stills", "POST /api/me/stills", "PUT /api/me/stills/:id/:part", "PATCH /api/me/stills/:id", "DELETE /api/me/stills/:id", "GET /media/stills/:id/:part",
+      "GET /list/:id", "GET /article/:id",
     ]);
     for (const r of router.list()) expect(tested.has(`${r.method} ${r.pattern}`), `${r.method} ${r.pattern}`).toBe(true);
   });

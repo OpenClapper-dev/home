@@ -1,12 +1,14 @@
 /**
  * The owner's view (apps/site/src/admin.ts), behind Cloudflare Access. Shows only what the short page
  * collects (issue #10): the notification sign-ups, confirmed or pending, and the CSV of the confirmed
- * addresses for the alpha mail. It grows with the forms; the Worker already serves the full page's data.
+ * addresses for the alpha mail, and the site's users (issue #16): the owner creates them here and
+ * passes the temporary password on. It grows with the forms; the Worker already serves the full page's data.
  */
-import { Banner, Button, IconButton, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Banner, Button, Field, IconButton, Input, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import { useEffect, useState } from "preact/hooks";
 
 interface Wait { id: string; email: string; created_at: string; confirmed_at: string | null }
+interface SiteUser { id: string; email: string; name: string; status: "active" | "blocked"; created_at: string; lists: number; articles: number }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, credentials: "same-origin", headers: { accept: "application/json", ...(init.body ? { "content-type": "application/json" } : {}) } });
@@ -18,6 +20,62 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
+
+/** The site's users. A temporary password is shown once, right after it was made. */
+function Users() {
+  const [users, setUsers] = useState<SiteUser[] | null>(null);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
+  const load = () => api<{ users: SiteUser[] }>("/admin/api/users").then((r) => setUsers(r.users)).catch((e: Error) => setErrors({ form: e.message }));
+  useEffect(() => { void load(); }, []);
+  const create = async (e: Event) => {
+    e.preventDefault();
+    setErrors({});
+    const res = await fetch("/admin/api/users", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ email, name }) });
+    const body = (await res.json().catch(() => null)) as { error?: string; field?: string; password?: string } | null;
+    if (!res.ok || !body?.password) { setErrors({ [body?.field ?? "form"]: body?.error ?? `HTTP ${res.status}` }); return; }
+    setSecret({ email, password: body.password });
+    setEmail("");
+    setName("");
+    await load();
+  };
+  const reset = async (u: SiteUser) => {
+    if (!confirm(`Give ${u.email} a new temporary password? Their sessions end.`)) return;
+    try { setSecret({ email: u.email, password: (await api<{ password: string }>(`/admin/api/users/${u.id}/password`, { method: "POST" })).password }); } catch (e) { setErrors({ form: (e as Error).message }); }
+  };
+  const block = async (u: SiteUser) => {
+    try { await api(`/admin/api/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ status: u.status === "active" ? "blocked" : "active" }) }); await load(); } catch (e) { setErrors({ form: (e as Error).message }); }
+  };
+  return (
+    <section class="sec-box">
+      <div class="sec-box__head">Users<span class="grow" /><span class="num">{users?.filter((u) => u.status === "active").length ?? 0} active</span></div>
+      <div class="scroll">
+        <table class="tbl">
+          <thead><tr><th>Email</th><th>Name</th><th>Created</th><th>Lists</th><th>Articles</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {users?.length === 0 && <tr><td colSpan={7} class="meta">No users yet.</td></tr>}
+            {users?.map((u) => (
+              <tr key={u.id}>
+                <td>{u.email}</td><td>{u.name}</td><td class="num meta">{when(u.created_at)}</td><td class="num">{u.lists}</td><td class="num">{u.articles}</td>
+                <td><span class={`pill ${u.status === "active" ? "pill--ok" : "pill--later"}`}>{u.status}</span></td>
+                <td class="tbl__act"><Button size="sm" kind="secondary" onClick={() => void reset(u)}>Reset password</Button><Button size="sm" kind="ghost" onClick={() => void block(u)}>{u.status === "active" ? "Block" : "Unblock"}</Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <form class="users__new" onSubmit={create}>
+        <Field label="Email" required error={errors.email}>{(id, invalid) => <Input id={id} invalid={invalid} type="email" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}</Field>
+        <Field label="Name" required error={errors.name} help="Shown as the author.">{(id, invalid) => <Input id={id} invalid={invalid} required maxLength={80} value={name} onInput={(e) => setName(e.currentTarget.value)} />}</Field>
+        <Button type="submit">New user</Button>
+      </form>
+      {errors.form && <Banner kind="danger" title="That did not work" role="alert">{errors.form}</Banner>}
+      {secret && <Banner kind="ok" title={`Temporary password for ${secret.email}`} role="status" action={<Button size="sm" kind="secondary" onClick={() => setSecret(null)}>Hide</Button>}>Shown once: <b class="num users__secret">{secret.password}</b>. Pass it on; it can be changed under Account after signing in at /me/.</Banner>}
+    </section>
+  );
+}
 
 export function Admin() {
   const [theme, setTheme] = useTheme();
@@ -67,6 +125,7 @@ export function Admin() {
           </div>
         </section>
       )}
+      {wait && <Users />}
     </div>
   );
 }

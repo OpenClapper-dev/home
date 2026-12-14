@@ -11,3 +11,8 @@
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl__act { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
 .status { display: flex; justify-content: center; padding: var(--space-8); }
+.users__new { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-4); border-top: var(--bw) solid var(--border-subtle); }
+.users__new > .f-btn { margin-top: 22px; }
+.sec-box > .f-banner { margin: 0 var(--space-4) var(--space-4); }
+.users__secret { font-size: var(--text-body-lg); user-select: all; }
+@media (max-width: 640px) { .users__new { grid-template-columns: minmax(0, 1fr); } .users__new > .f-btn { margin-top: 0; } }

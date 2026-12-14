@@ -7,9 +7,14 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 | `/`, `/privacy.html`, `/icons/…` | Static pages (Workers assets, built by Vite from `apps/site/ui`) | everyone |
 | `/api/waitlist`, `/api/requests` | The two forms (POST, JSON, Turnstile token inside) | everyone, bots filtered |
 | `/api/waitlist/confirm/:token` | The link in the confirmation mail | whoever has the mail |
+| `/list/<id>`, `/article/<id>` | A published film list or article: one static page (`ui/read.html`), served by the Worker under both, the title written into it | everyone |
+| `/api/lists/:id`, `/api/articles/:id`, `/media/stills/…` | What those pages read: the list or article, and the stills from R2 | everyone |
+| `/me/`, `/api/auth/*`, `/api/me/*` | The author's pages and their API: lists, articles, stills, film search | a signed-in user (session cookie) |
 | `/admin/`, `/admin/api/*` | The owner's view and its API | only through the Cloudflare Access application on `/admin` |
 
 **Storage**: D1 (`openclapper-home`), three tables (`apps/site/migrations`): `waitlist`, `requests`, `request_entries`. Until the contribution phase only `waitlist` fills, with email-only rows from the short page.
+
+**Film lists** (docs/lists.md): the site's own users (email and password, created by the owner in `/admin`, separate from the Studio's), film snapshots from TMDB (`films`), lists, articles and the stills library. Seven more tables in `0002_lists.sql`; the stills' images are in R2 (`MEDIA`), private, served by the Worker. TMDB is called only by the Worker, only for a signed-in author; a weekly cron refreshes snapshots before TMDB's 6-month limit.
 
 **Mail**: Resend's REST API (`mail.ts`, the `RESEND_API_KEY` secret); the only mail is the waiting list's confirmation link. The sender domain is verified at Resend once (docs/deploying.md). Locally without a key the Worker logs the mail.
 
@@ -19,4 +24,4 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 
 **Shared code**: `packages/vocab` (positions, submission parsing) is imported by the page and the Worker. `packages/ui` is the design system, copied from core (docs/design.md).
 
-**The page** is Preact, built with Vite, three entries: the page, the privacy page, the admin view. The theme (Sun / Set) is set before first paint by an inline script, allowed by hash in the CSP (`apps/site/ui/public/_headers`; `scripts/csp-hash.mjs` keeps the two in step).
+**The pages** are Preact, built with Vite, five entries: the page, the privacy page, the admin view, the public list and article page, the author's pages. The theme (Sun / Set) is set before first paint by an inline script, allowed by hash in the CSP (`apps/site/ui/public/_headers`; `scripts/csp-hash.mjs` keeps the two in step).
