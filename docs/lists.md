@@ -65,7 +65,8 @@ films or about none (a director, say). Relations are set in the article.
 
 On a list's page, a film shows the published articles related to **both** that list and that film.
 An article related to the list but to none of its films is linked once, under the films.
-An article's public address is `/article/<id>`.
+An article's public address is `/article/<id>`. Its page opens with the title and the author; the films
+it is related to and the published lists it is on stand under the article, as a footnote.
 
 **Spoiler alert**: a flag on the whole article. Its page then shows the title, the films and a
 warning, and the text and stills only after the reader pressed "Show the article"; the answer is not

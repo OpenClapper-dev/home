@@ -110,9 +110,8 @@ function ArticlePage({ data }: { data: PublicArticle }) {
   return (
     <main class="l-col">
       {!article.published && <p class="pill pill--soon">Draft: only you can see this page</p>}
-      {films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="sm" /><span><b>{f.title}</b> <span class="num">{f.year}</span>{credit(f) && ` · ${credit(f)}`}</span></div>)}
       <h1>{article.title || "Untitled"}</h1>
-      <p class="l-by">By <b>{article.author}</b>{article.published_at && <> · <span class="num">{day(article.published_at)}</span></>}{lists.map((l, i) => <span key={l.id}>{i === 0 ? " · on the list " : ", "}<a href={`/list/${l.id}`}>{l.title}</a></span>)}</p>
+      <p class="l-by">By <b>{article.author}</b>{article.published_at && <> · <span class="num">{day(article.published_at)}</span></>}</p>
       {!aware && <Banner kind="warn" title="Spoiler alert" role="alert" action={<Button onClick={() => setAware(true)}>Show the article</Button>}>This article gives away what happens in {films.length ? films.map((f) => f.title).join(", ") : "the films it talks about"}.</Banner>}
       {aware && <DocView doc={article.body} stills={stills} onOpen={setOpen} />}
       {aware && embedded.length > 1 && (
@@ -120,6 +119,12 @@ function ArticlePage({ data }: { data: PublicArticle }) {
           <h2>All stills in this article</h2>
           <div class="l-strip">{embedded.map((s) => <button type="button" key={s.id} onClick={() => setOpen(s.id)} aria-label={`Open the still from ${s.film_title}`}><img src={stillUrl(s.id, "thumb")} alt="" loading="lazy" style={{ aspectRatio: `${s.width} / ${s.height}` }} /></button>)}</div>
         </section>
+      )}
+      {(films.length > 0 || lists.length > 0) && (
+        <footer class="l-note">
+          {films.length > 0 && <div class="l-note__part"><h2>{films.length === 1 ? "The film" : "The films"}</h2>{films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="sm" /><span><b>{f.title}</b> <span class="num">{f.year}</span>{credit(f) && ` · ${credit(f)}`}</span></div>)}</div>}
+          {lists.length > 0 && <div class="l-note__part"><h2>{lists.length === 1 ? "On the list" : "On the lists"}</h2><ul>{lists.map((l) => <li key={l.id}><a href={`/list/${l.id}`}>{l.title}</a></li>)}</ul></div>}
+        </footer>
       )}
       <Modal open={!!shown} onClose={() => setOpen(null)} title={shown?.film_title ?? ""}>
         {shown && <img class="l-large" src={stillUrl(shown.id, "full")} width={shown.width} height={shown.height} alt={shown.caption ?? ""} />}
