@@ -40,7 +40,7 @@ afterAll(() => { vi.restoreAllMocks(); });
 beforeEach(async () => {
   sent.length = 0;
   siteverify = { success: true, action: "signup", hostname: "openclapper.example" };
-  await env.DB.batch(["signups", "sessions", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["signups", "sessions", "password_links", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 describe("asking for an account", () => {
@@ -95,7 +95,7 @@ describe("asking for an account", () => {
     // The rejected request cannot come back while someone else holds its username; its address asking again says nothing.
     await json(admin("PATCH", `/admin/api/signups/${signups[0].id}`, { status: "pending" }), 409);
     await json(call("POST", "/api/signup", { body: ask({ username: "ford.again" }) }), 200);
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3); // the owner's account mail, and the two requests' confirmation mails
     // An address that is a user's already answers like a new one, and nothing is stored.
     await json(call("POST", "/api/signup", { body: ask({ email: "OWNER@example.test", username: "newname" }) }), 200);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM signups").first<{ n: number }>())!.n).toBe(2);
@@ -103,7 +103,7 @@ describe("asking for an account", () => {
 });
 
 describe("the owner's decision", () => {
-  test("requests are behind Access; only a confirmed one is approved, which makes the user with a temporary password", async () => {
+  test("requests are behind Access; only a confirmed one is approved, which makes the user and mails the link to set a password", async () => {
     await json(call("GET", "/admin/api/signups"), 401);
     await json(call("POST", "/api/signup", { body: ask() }), 200);
     const { signups } = await json(admin("GET", "/admin/api/signups"), 200);
@@ -114,11 +114,17 @@ describe("the owner's decision", () => {
     await call("GET", linkPath(0));
     const made = await json(admin("POST", `/admin/api/signups/${id}/approve`), 201);
     expect(made.user).toMatchObject({ email: "ford@example.test", name: "john.ford", status: "active" });
-    expect(made.password).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
-    expect(sent).toHaveLength(1); // approving mails nothing: the owner writes
-    const login = await call("POST", "/api/auth/login", { body: { email: "ford@example.test", password: made.password } });
+    expect([made.mailed, made.password]).toEqual([true, undefined]);
+    expect([sent[1].to, sent[1].subject]).toEqual(["ford@example.test", "Your OpenClapper community account is approved"]);
+    const token = sent[1].text.match(/\/me\/password\/(\S+)/)![1];
+    const set = await call("POST", `/api/auth/password-link/${token}`, { body: { password: "a-long-password-of-mine" } });
+    expect(set.status).toBe(200);
+    await set.text();
+    const login = await call("POST", "/api/auth/login", { body: { email: "ford@example.test", password: "a-long-password-of-mine" } });
     expect(login.status).toBe(200);
     await login.text();
+    // One row for the request and the user made from it.
+    expect((await json(admin("GET", "/admin/api/accounts"), 200)).accounts).toMatchObject([{ email: "ford@example.test", username: "john.ford", origin: "request", state: "active", background: "industry", signup_id: id, user_id: made.user.id }]);
     await json(admin("POST", `/admin/api/signups/${id}/approve`), 409);
     await json(admin("PATCH", `/admin/api/signups/${id}`, { status: "rejected" }), 409);
     await json(admin("PATCH", `/admin/api/signups/${id}`, { status: "nope" }), 400);

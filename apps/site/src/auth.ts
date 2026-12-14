@@ -1,11 +1,13 @@
 /**
- * The site's own users (issue #16): email and password, no public sign-up; the owner creates accounts
- * in /admin (admin.ts). Sessions as in core's authn/sessions.ts: an opaque random token in an
+ * The site's own users (issue #16): email and password, no open registration; accounts come from an
+ * approved request (signup.ts) or from the owner (admin.ts). Nobody is given a password: an account
+ * starts without one, and a mail carries a link through which its owner sets it (password links). Sessions as in core's authn/sessions.ts: an opaque random token in an
  * HttpOnly cookie, stored only as its SHA-256, so blocking or signing out works on the next request.
  * These users are separate from the Studio's, and so is the cookie.
  */
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx, Env } from "./index.ts";
+import { sendAccountMail } from "./mail.ts";
 import { burnVerification, hashPassword, passwordProblem, verifyPassword } from "./password.ts";
 
 export const COOKIE = "openclapper_home_session";
@@ -29,9 +31,30 @@ export function shortId(length = 12): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => alphabet[b % alphabet.length]).join("");
 }
 
-/** Readable once, typed once: 4 groups of 4 (core's admin plane makes them the same way). */
-export function tempPassword(): string {
-  return shortId(16).match(/.{4}/g)!.join("-");
+/** A hash nothing verifies against: the account has no password yet (its owner sets one through the link in the mail). */
+export const NO_PASSWORD = "!";
+/** How long the link in an account mail works. The mail says 7 days. */
+export const PASSWORD_LINK_TTL_MS = 7 * 86_400_000;
+
+/**
+ * Makes the user's link to set a password (the one before stops working) and mails it. A failed
+ * mail throws: the caller says so, and the owner can send it again.
+ */
+export async function mailPasswordLink(ctx: Pick<Ctx, "env" | "mail">, user: { id: string; email: string; name: string }, kind: "approved" | "created" | "reset"): Promise<void> {
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const now = Date.now();
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare("DELETE FROM password_links WHERE user_id = ?1").bind(user.id),
+    ctx.env.DB.prepare("INSERT INTO password_links (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256Hex(token), user.id, new Date(now + PASSWORD_LINK_TTL_MS).toISOString(), new Date(now).toISOString()),
+  ]);
+  await sendAccountMail(ctx.mail, ctx.env, user.email, user.name, `${ctx.env.SITE_URL.replace(/\/$/, "")}/me/password/${token}`, kind);
+}
+
+/** The user a password link belongs to, while it works. */
+async function linkUser(env: Env, token: string): Promise<{ id: string; email: string; name: string; status: string } | null> {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const row = await env.DB.prepare("SELECT u.id, u.email, u.name, u.status, l.expires_at FROM password_links l JOIN users u ON u.id = l.user_id WHERE l.id = ?1").bind(await sha256Hex(token)).first<{ id: string; email: string; name: string; status: string; expires_at: string }>();
+  return row && Date.parse(row.expires_at) > Date.now() ? row : null;
 }
 
 export function sessionToken(request: Request): string | null {
@@ -125,4 +148,28 @@ export function registerAuth(router: Router<Ctx>) {
   });
 
   router.on("GET", "/api/me", async (ctx) => json({ user: await requireUser(ctx) }));
+
+  /** Whom a password link is for, so the page can say so; 404 once it was used or ran out. */
+  router.on("GET", "/api/auth/password-link/:token", async ({ env }, { token }) => {
+    const user = await linkUser(env, token);
+    if (!user) throw new HttpError(404, "this link does not work any more");
+    return json({ name: user.name, email: user.email });
+  });
+
+  /** JSON { password }: sets it, ends the account's sessions, uses the link up, and signs in. */
+  router.on("POST", "/api/auth/password-link/:token", async ({ env, request }, { token }) => {
+    const b = await readJson<{ password?: unknown }>(request);
+    const user = await linkUser(env, token);
+    if (!user) throw new HttpError(404, "this link does not work any more");
+    const problem = passwordProblem(b.password);
+    if (problem) return json({ error: problem, field: "password" }, 400);
+    if (user.status !== "active") throw new HttpError(403, "this account is blocked");
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1").bind(user.id, await hashPassword(b.password as string)),
+      env.DB.prepare("DELETE FROM password_links WHERE user_id = ?1").bind(user.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(user.id),
+    ]);
+    const session = await createSession(env, user.id);
+    return json({ user: { id: user.id, email: user.email, name: user.name } }, 200, { "set-cookie": sessionCookie(session) });
+  });
 }

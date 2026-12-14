@@ -9,11 +9,23 @@
 .tbl th { text-align: left; padding: 8px 12px; font: var(--weight-bold) var(--text-micro)/1.2 var(--font-sans); color: var(--text-dim); border-bottom: var(--bw) solid var(--border-subtle); white-space: nowrap; }
 .tbl td { padding: 8px 12px; border-bottom: var(--bw) solid var(--border-subtle); vertical-align: top; }
 .tbl tr:last-child td { border-bottom: 0; }
-.tbl__act { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
+/* The actions stay a table cell (a flex cell would leave the row's line), its buttons side by side on the right. */
+.tbl__act { text-align: right; white-space: nowrap; }
+.tbl__act > * { vertical-align: middle; margin-left: 4px; }
+.tbl td { vertical-align: middle; }
+/* One tab per table; a mark says how many rows wait for the owner. */
+.admin__tabs { display: flex; flex-wrap: wrap; gap: var(--space-5); border-bottom: var(--bw) solid var(--border-subtle); }
+.admin__tabs a { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; color: var(--text-dim); text-decoration: none; font-weight: var(--weight-semibold); border-bottom: var(--bw-selected) solid transparent; margin-bottom: -1px; }
+.admin__tabs a:hover { color: var(--text); }
+.admin__tabs a.is-here { color: var(--text); font-weight: var(--weight-bold); border-bottom-color: var(--text); }
+.admin__mark { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--warn-tint); border: var(--bw) solid var(--warn-ink); color: var(--warn-ink); font: var(--weight-bold) var(--text-micro)/1 var(--font-sans); }
+/* Above a table: search, the state filter, the count, the pages. */
+.tbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--bw) solid var(--border-subtle); }
+.tbar > .f-input { flex: 0 1 300px; height: var(--control-sm); }
+.tbar .grow { flex: 1; }
+.tbar__state { height: var(--control-sm); }
+.sec-box > .status { padding: var(--space-8); }
 .status { display: flex; justify-content: center; padding: var(--space-8); }
-.users__new { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-4); border-top: var(--bw) solid var(--border-subtle); }
-.users__new > .f-btn { margin-top: 22px; }
 .sec-box > .f-banner { margin: 0 var(--space-4) var(--space-4); }
 .users__secret { font-size: var(--text-body-lg); user-select: all; }
-@media (max-width: 640px) { .users__new { grid-template-columns: minmax(0, 1fr); } .users__new > .f-btn { margin-top: 0; } }
 .signup__why { min-width: 260px; max-width: 460px; white-space: pre-line; overflow-wrap: anywhere; }

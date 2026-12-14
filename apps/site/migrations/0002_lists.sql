@@ -5,7 +5,7 @@ CREATE TABLE users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL COLLATE NOCASE UNIQUE,
   name TEXT NOT NULL,                      -- shown as the author of lists and articles
-  password_hash TEXT NOT NULL,             -- pbkdf2-sha256$<iterations>$<salt>$<hash> (src/password.ts)
+  password_hash TEXT NOT NULL,             -- pbkdf2-sha256$<iterations>$<salt>$<hash> (src/password.ts); "!" until the user set one
   status TEXT NOT NULL DEFAULT 'active',   -- active | blocked
   created_at TEXT NOT NULL
 );
@@ -27,6 +27,16 @@ CREATE TABLE signups (
   decided_at TEXT
 );
 CREATE INDEX signups_username ON signups(username);
+
+-- The link in a mail through which a user sets a password (a new account, or a forgotten password).
+-- One per user at a time, used once, 7 days; only the SHA-256 of its token is stored.
+CREATE TABLE password_links (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX password_links_user ON password_links(user_id);
 
 -- A session is an opaque random token in a cookie; only its SHA-256 is stored. Sliding 30 days.
 CREATE TABLE sessions (

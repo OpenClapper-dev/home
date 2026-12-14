@@ -1,6 +1,7 @@
 /**
  * The author's pages, each under its own address: /me/lists and /me/lists/<id>, /me/articles and
- * /me/articles/<id>, /me/stills, /me/account. One page (route.ts); signed out, every address shows the sign-in.
+ * /me/articles/<id>, /me/stills, /me/account. One page (route.ts); signed out, every address shows the
+ * sign-in. /me/password/<token> is where the link in an account mail leads: a password is set there, signed in or not.
  */
 import "@openclapper/home-ui";
 import { Banner, Button, Field, Input, Spinner } from "@openclapper/home-ui";
@@ -35,6 +36,37 @@ function SignIn({ onUser }: { onUser: (u: User) => void }) {
         {error && <Banner kind="danger" title="Could not sign in" role="alert">{error}</Banner>}
         <Button type="submit" loading={busy}>Sign in</Button>
         <p class="meta">No account yet? <a href="/join">Ask for one</a>: every account is approved by a person.</p>
+      </form>
+    </main>
+  );
+}
+
+/**
+ * Setting a password through the link in a mail (a new account, or a forgotten password). The link
+ * works once; setting the password signs in.
+ */
+function SetPassword({ token, onUser }: { token: string; onUser: (u: User) => void }) {
+  const [who, setWho] = useState<{ name: string; email: string } | null | undefined>(undefined);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<{ name: string; email: string }>("GET", `/api/auth/password-link/${encodeURIComponent(token)}`).then(setWho).catch(() => setWho(null)); }, [token]);
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    setBusy(true);
+    try { onUser((await api<{ user: User }>("POST", `/api/auth/password-link/${encodeURIComponent(token)}`, { password })).user); navigate(`${ME}lists`, true); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  };
+  if (who === undefined) return <div class="status"><Spinner size="lg" /></div>;
+  if (who === null) return <main class="l-col l-col--narrow"><h1 class="l-h">This link does not work any more</h1><p class="l-by">It was used already, or it is older than 7 days. Ask the maintainer for a new one, or <a href={`${ME}lists`}>sign in</a> if you have set a password.</p></main>;
+  return (
+    <main class="l-col l-col--narrow">
+      <h1 class="l-h">Set your password</h1>
+      <p class="l-by">For <b>{who.name}</b> · {who.email}</p>
+      <form class="l-stack" onSubmit={submit}>
+        {/* The address, for the browser's password manager. */}
+        <input type="email" autoComplete="username" value={who.email} readOnly hidden />
+        <Field label="Password" required error={error} help="At least 10 characters.">{(id, invalid) => <Input id={id} invalid={invalid} type="password" autoComplete="new-password" required minLength={10} value={password} onInput={(e) => setPassword(e.currentTarget.value)} />}</Field>
+        <Button type="submit" loading={busy}>Set the password and sign in</Button>
       </form>
     </main>
   );
@@ -133,9 +165,10 @@ function Me() {
   return (
     <div class="l-page">
       <Bar>{user && <><a href="/community">Community</a>{tab("lists", "Lists")}{tab("articles", "Articles")}{tab("stills", "Stills")}{tab("account", user.name)}<button type="button" class="f-linkbtn" onClick={() => void signOut()}>Sign out</button></>}</Bar>
-      {user === undefined && <div class="status"><Spinner size="lg" /></div>}
-      {user === null && <SignIn onUser={setUser} />}
-      {user && (page === "lists" && id ? <ListEditor key={id} id={id} /> : page === "articles" && id ? <ArticleEditor key={id} id={id} /> : page === "articles" ? <Articles /> : page === "stills" ? <Stills /> : page === "account" ? <Account user={user} /> : <Lists />)}
+      {page === "password" && id && <SetPassword token={id} onUser={setUser} />}
+      {page !== "password" && user === undefined && <div class="status"><Spinner size="lg" /></div>}
+      {page !== "password" && user === null && <SignIn onUser={setUser} />}
+      {page !== "password" && user && (page === "lists" && id ? <ListEditor key={id} id={id} /> : page === "articles" && id ? <ArticleEditor key={id} id={id} /> : page === "articles" ? <Articles /> : page === "stills" ? <Stills /> : page === "account" ? <Account user={user} /> : <Lists />)}
     </div>
   );
 }

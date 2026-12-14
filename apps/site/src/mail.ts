@@ -62,6 +62,31 @@ export async function sendSignupConfirmation(mailer: Mailer, env: { MAIL_FROM: s
   await mailer.send({ to, from: env.MAIL_FROM, subject: "Confirm your email to ask for an OpenClapper community account", text, html });
 }
 
+/**
+ * The mail that comes with an account: a request was approved, the owner made the account, or a new
+ * password was asked for. It carries the one link through which the password is set; no password is
+ * ever mailed or shown.
+ */
+export async function sendAccountMail(mailer: Mailer, env: { MAIL_FROM: string; SITE_URL: string }, to: string, name: string, link: string, kind: "approved" | "created" | "reset"): Promise<void> {
+  const say = {
+    approved: { subject: "Your OpenClapper community account is approved", lines: [`Your request for an account in the OpenClapper community is approved, ${name}. Welcome.`, "Set your password to sign in:", "After that you can publish film lists right away, and write articles, which the maintainer reads before they are public."], button: "Set my password" },
+    created: { subject: "An account in the OpenClapper community was made for you", lines: [`An account in the OpenClapper community was made for you, ${name}.`, "Set your password to sign in:", "After that you can publish film lists right away, and write articles, which the maintainer reads before they are public."], button: "Set my password" },
+    reset: { subject: "Set a new password for your OpenClapper community account", lines: [`Here is the link to set a new password for your OpenClapper community account, ${name}.`, "Set a new password:", "Your current password keeps working until you set a new one."], button: "Set a new password" },
+  }[kind];
+  const fine = "The link works once, for 7 days. If you did not expect this mail, ignore it.";
+  const text = [say.lines[0], "", say.lines[1], link, "", say.lines[2], "", fine, "", "openclapper.org"].join("\n");
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+<p>${escapeHtml(say.lines[0])}</p>
+<p>${escapeHtml(say.lines[1])}</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
+<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p>${escapeHtml(say.lines[2])}</p>
+<p style="color:#46464C;font-size:14px">${escapeHtml(fine)}</p>
+<p style="color:#46464C;font-size:14px">openclapper.org</p>
+</body></html>`;
+  await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
+}
+
 const RESEND = "https://api.resend.com/emails";
 
 /** Resend's send endpoint: one JSON POST with the API key as a bearer token; anything but 2xx is an error with Resend's message. */

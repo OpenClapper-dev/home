@@ -171,15 +171,7 @@ export function registerArticles(router: Router<Ctx>) {
 
   // ---------- The owner's reading, behind Access like everything under /admin ----------
 
-  /** What waits, oldest first, with all it takes to read it: the text, its stills, the films, and whether an approved copy is public already. */
-  router.on("GET", "/admin/api/reviews", async ({ env }) => {
-    const { results } = await env.DB.prepare("SELECT a.*, u.name AS author, u.email AS author_email FROM articles a JOIN users u ON u.id = a.user_id WHERE a.submitted_at IS NOT NULL ORDER BY a.submitted_at").all<ArticleRow & { author: string; author_email: string }>();
-    const reviews = await Promise.all(results.map(async (r) => {
-      const body = JSON.parse(r.body) as Doc;
-      return { id: r.id, title: r.title, body, spoilers: r.spoilers === 1, author: r.author, author_email: r.author_email, submitted_at: r.submitted_at, approved: r.live_body !== null, published: r.published_at !== null, films: (await relations(env, r.id)).films, stills: await stillsOut(env, stillIds(body)) };
-    }));
-    return json({ reviews });
-  });
+  // What waits is listed and read through the owner's table of articles (overview.ts); here is the decision.
 
   /** The working copy becomes the approved one and is public. */
   router.on("POST", "/admin/api/reviews/:id/approve", async ({ env }, { id }) => {

@@ -17,11 +17,29 @@ Resend carries a link (7 days), and only a confirmed request counts. Like the wa
 tells whether an address is known. A username is taken by a user's name and by every request that
 was not rejected, whatever its case; that is said, a username being public anyway.
 
-In the admin view ("Account requests") the owner sees every request, writes to the person himself,
-and approves or rejects. Approving makes the user (the username becomes the display name) and shows a
-temporary password once; nothing is mailed from there. A rejected request frees its username and
-can be taken back; a removed one lets the address ask again. The owner can also create a user
-directly ("Users"). A user changes the password under their name at `/me/account`.
+In the admin view's "Accounts" tab the owner sees requests and users in one list (a request and the
+user made from it are one row; a user the owner made says "internal"), writes to the person himself,
+and approves or rejects. Approving makes the user (the username becomes the display name). A rejected
+request frees its username and can be taken back; a removed one lets the address ask again. The owner
+can also make a user directly ("New user").
+
+**Nobody is given a password.** An account starts without one (`password_hash` `!`), and a mail through
+Resend carries a link to `/me/password/<token>` where the person sets it and is signed in: "your
+account is approved" on approval, "an account was made for you" for a user the owner made, and a
+link for a new password when the owner sends one ("Send link"; the current password keeps working
+until a new one is set). A link works once, for 7 days, one per user at a time, stored only as its
+SHA-256 (`password_links`). When a mail fails the account stands and the link can be sent again.
+A user changes the password under their name at `/me/account`.
+
+## The admin view
+
+One tab per table: alpha notifications, accounts, articles, lists. Every table is searched
+(`?q=`), filtered by state (`?state=`) and paged (`?page=`, 50 rows) by the Worker
+(`src/overview.ts`, `tableQuery`), so the view holds whatever the site grows to. Nothing leaves a
+table when it is decided: an approved article or request stays, in its new state. The tabs carry a
+count of what waits for the owner (requests to decide, articles to review). The articles tab puts
+what waits on top and is where it is read and decided; a draft that was never submitted shows by its
+title only and cannot be read there.
 
 The public pages' bar shows "Sign in" and "Sign up", or the signed-in name as a pill. It knows the
 name from `localStorage` (`account`, written by the author's pages on sign-in and removed on
@@ -104,7 +122,7 @@ which is what everyone else reads. The steps:
 
 1. The author presses "Submit for review"; a dialog says what the review is and is not. The working
    copy then waits (`submitted_at`) and cannot be changed, only withdrawn.
-2. The owner reads it in the admin view ("Articles to review", oldest first) and approves it, which
+2. The owner reads it in the admin view (the "Articles" tab, what waits on top, longest wait first) and approves it, which
    makes it the approved copy and public, or sends it back with a note, which the author sees in the
    editor. Questions go by mail; the queue links the author's address.
 3. A change to a published article is saved the same way and submitted again; until it is approved,

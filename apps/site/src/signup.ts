@@ -2,7 +2,7 @@
  * Asking for an account (issue #16). There is no open registration, to keep bots out: a person fills
  * in the form (behind Turnstile), confirms the email through the link in a mail, and the owner
  * decides in /admin after getting in touch. Approving makes the user (the username becomes the name
- * shown as the author) with a temporary password for the owner to pass on; nothing more is mailed.
+ * shown as the author) and mails that the account is approved, with the link to set a password.
  * Apart from the waiting list: another table, another purpose.
  *
  * Like the waiting list, the form never tells whether an address is known: an address that asked
@@ -10,11 +10,10 @@
  * is public anyway. It stays taken while its request is not rejected.
  */
 import { parseSignup } from "@openclapper/home-vocab";
-import { tempPassword } from "./auth.ts";
+import { mailPasswordLink, NO_PASSWORD } from "./auth.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx, Env } from "./index.ts";
 import { sendSignupConfirmation } from "./mail.ts";
-import { hashPassword } from "./password.ts";
 import { TurnstileError, verifyTurnstile } from "./turnstile.ts";
 import { checked, FieldError } from "./validate.ts";
 
@@ -89,22 +88,26 @@ export function registerSignup(router: Router<Ctx>) {
   });
 
   /**
-   * Makes the user: the request's email, its username as the name, a temporary password answered once
-   * for the owner to pass on. Only a request whose email was confirmed can be approved.
+   * Makes the user: the request's email, its username as the name, no password. A mail says the
+   * account is approved and carries the link to set one (`mailed: false` when it failed; the link can
+   * be sent again). Only a request whose email was confirmed can be approved.
    */
-  router.on("POST", "/admin/api/signups/:id/approve", async ({ env }, { id }) => {
+  router.on("POST", "/admin/api/signups/:id/approve", async (ctx, { id }) => {
+    const { env } = ctx;
     const row = await env.DB.prepare("SELECT email, username, status, confirmed_at FROM signups WHERE id = ?1").bind(id).first<Pick<SignupRow, "email" | "username" | "status" | "confirmed_at">>();
     if (!row) throw new HttpError(404, "not found");
     if (row.status === "approved") throw new HttpError(409, "this request is approved already");
     if (!row.confirmed_at) throw new HttpError(409, "the email address is not confirmed yet");
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?1").bind(row.email).first()) throw new HttpError(409, "a user with this email exists");
-    const password = tempPassword(), now = new Date().toISOString();
+    const now = new Date().toISOString();
     const user = { id: crypto.randomUUID(), email: row.email, name: row.username, status: "active", created_at: now };
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(user.id, user.email, user.name, await hashPassword(password), user.status, now),
+      env.DB.prepare("INSERT INTO users (id, email, name, password_hash, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(user.id, user.email, user.name, NO_PASSWORD, user.status, now),
       env.DB.prepare("UPDATE signups SET status = 'approved', decided_at = ?2 WHERE id = ?1").bind(id, now),
     ]);
-    return json({ user, password }, 201);
+    let mailed = true;
+    try { await mailPasswordLink(ctx, user, "approved"); } catch (err) { console.error("account mail failed", err); mailed = false; }
+    return json({ user, mailed }, 201);
   });
 
   /** JSON { status: rejected | pending }: turn a request down (its username is free again), or take that back. */

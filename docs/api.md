@@ -43,6 +43,8 @@ Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure,
 | `POST /api/auth/logout` | | `200`, the cookie cleared |
 | `POST /api/auth/password` | `{ current, next }` (10 to 200 characters) | `200`; the other sessions end; `400` with `field` |
 | `GET /api/me` | | `{ user: { id, email, name } }` or `401` |
+| `GET /api/auth/password-link/:token` | | `{ name, email }`: whom the link in an account mail is for; `404` once used or after 7 days |
+| `POST /api/auth/password-link/:token` | `{ password }` (10 to 200 characters) | `200 { user }` and the cookie: the password is set, the link used up, other sessions ended; `400` with `field`; `403` blocked; `404` |
 
 Signed in (`401` without a session; someone else's list, article or still answers `404`). A film is `{ id (TMDB's), title, original_title, year, directors, runtime, poster_path }`.
 
@@ -75,23 +77,27 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | Route | What |
 | --- | --- |
 | `GET /admin/api/whoami` | `{ email }` of the operator |
-| `GET /admin/api/waitlist` | every row, newest first, the lists as lists, `tester` and `updates` as booleans |
+| `GET /admin/api/waitlist` | `?q=&state=confirmed\|pending&page=`: `{ waitlist, total, confirmed, everyone, page, per }`, newest first, 50 a page, the lists as lists, `tester` and `updates` as booleans |
+| `GET /admin/api/overview` | `{ decide, review }`: requests to decide and articles to review |
+| `GET /admin/api/accounts` | `?q=&state=&page=`: `{ rows, total, page, per }`; requests and users in one list: `{ user_id, signup_id, username, email, background, motivation, origin: "request" \| "internal", at, state: "unconfirmed" \| "decide" \| "rejected" \| "invited" \| "active" \| "blocked", lists, articles }` |
+| `GET /admin/api/articles` | `?q=&state=review\|public\|offline\|draft&page=`: `{ rows, total, page, per }`, what waits first: `{ id, title, state, approved, submitted_at, published_at, updated_at, author, author_email, films }` |
+| `GET /admin/api/articles/:id` | one article to read: the working copy while it waits, else the approved copy, with `films` and `stills`; `404` for a draft that was never submitted |
+| `GET /admin/api/lists` | `?q=&state=public\|draft&page=`: `{ rows, total, page, per }`: `{ id, title, state, published_at, updated_at, author, author_email, films, articles }` |
 | `GET /admin/api/waitlist.csv` | the confirmed rows as CSV (email, tester, updates, platforms, systems, positions, other_position, years, languages, other_language, confirmed_at, invited_at) |
 | `PATCH /admin/api/waitlist/:id` | `{ invited: boolean }` |
 | `DELETE /admin/api/waitlist/:id` | |
 | `GET /admin/api/requests` | every submission with its entries |
 | `PATCH /admin/api/requests/:id` | `{ status: "new" \| "seen" \| "done" }` |
 | `DELETE /admin/api/requests/:id` | the entries go with it |
-| `GET /admin/api/reviews` | the submitted articles, oldest first: `{ id, title, body, spoilers, author, author_email, submitted_at, approved, published, films, stills }` |
 | `POST /admin/api/reviews/:id/approve` | the submitted working copy becomes the approved one and is public |
 | `POST /admin/api/reviews/:id/return` | `{ note? }`: back to its author with the note; what is public stays |
 | `GET /admin/api/signups` | every request for an account, newest first: `{ id, email, username, motivation, background, status, created_at, confirmed_at, decided_at }` |
-| `POST /admin/api/signups/:id/approve` | `201 { user, password }`: makes the user (name = username) with a temporary password, answered once; `409` while the email is unconfirmed, when approved already, or when a user has the email |
+| `POST /admin/api/signups/:id/approve` | `201 { user, mailed }`: makes the user (name = username) and mails that the account is approved, with the link to set a password; `409` while the email is unconfirmed, when approved already, or when a user has the email |
 | `PATCH /admin/api/signups/:id` | `{ status: "rejected" \| "pending" }`; `409` for an approved request, or when the username was taken meanwhile |
 | `DELETE /admin/api/signups/:id` | the request goes, a user made from it stays |
 | `GET /admin/api/users` | the site's users with their counts of lists and articles; never a password |
-| `POST /admin/api/users` | `{ email, name }` → `201 { user, password }`: the temporary password, answered once; `409` for a known email |
-| `POST /admin/api/users/:id/password` | `{ password }`: a new temporary password; the user's sessions end |
+| `POST /admin/api/users` | `{ email, name }` → `201 { user, mailed }`: a user without a password, and the mail with the link to set one; `409` for a known email |
+| `POST /admin/api/users/:id/password` | mails the user a (new) link to set a password; `502` when the mail failed |
 | `PATCH /admin/api/users/:id` | `{ status: "active" \| "blocked" }`; blocking ends the sessions |
 
 Anything under `/admin` without a valid Access JWT of the admin application answers `401`, the page included.
