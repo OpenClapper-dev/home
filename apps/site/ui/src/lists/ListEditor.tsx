@@ -1,0 +1,180 @@
+/**
+ * One list as its author edits it: title, introduction, the films in order with an optional note, a
+ * rating and free tags. Saved whole. A film is moved by dragging its handle onto another row (the
+ * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
+ * Saved by the button and by itself once a minute.
+ */
+import { Banner, Button, cx, Field, Input, Spinner, Textarea } from "@openclapper/home-ui";
+import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { ApiError } from "../api.ts";
+import { api, AUTOSAVE_MS, coverUrl, type EditableList, type Item } from "./api.ts";
+import { FilmSearch } from "./FilmSearch.tsx";
+import { EnglishNote, Poster, StarInput } from "./parts.tsx";
+import { ME, navigate } from "./route.ts";
+import { scaled } from "./Stills.tsx";
+
+/** Tags are typed into one field; Enter or a comma adds what was typed. */
+function Tags({ tags, onChange, label }: { tags: string[]; onChange: (t: string[]) => void; label: string }) {
+  const [text, setText] = useState("");
+  const add = () => {
+    const t = text.trim().replace(/^#+/, "");
+    if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase()) && tags.length < LIST_LIMITS.tags) onChange([...tags, t]);
+    setText("");
+  };
+  return (
+    <div class="l-tags l-tags--edit">
+      {tags.map((t) => <span class="l-tag" key={t}>{t}<button type="button" aria-label={`Remove the tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>×</button></span>)}
+      <input class="l-tags__in" aria-label={label} placeholder="Add a tag" maxLength={LIST_LIMITS.tag} value={text} onInput={(e) => setText(e.currentTarget.value)} onBlur={add}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1)); }} />
+    </div>
+  );
+}
+
+/**
+ * The list's cover picture: wide, optional. It is scaled in the browser to at most 1920 px and stored
+ * at once, apart from the list's Save; the page shows it cut to a wide frame.
+ */
+function Cover({ id, cover, onChange }: { id: string; cover: string | null; onChange: (cover: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const take = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const bitmap = await createImageBitmap(file).catch(() => { throw new Error("this is not an image the browser can read"); });
+      const { blob } = await scaled(bitmap, 1920, 0.86);
+      bitmap.close();
+      onChange((await api<{ cover: string }>("PUT", `/api/me/lists/${id}/cover`, blob)).cover);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const remove = async () => { try { await api("DELETE", `/api/me/lists/${id}/cover`); onChange(null); } catch (e) { setError((e as Error).message); } };
+  return (
+    <div class="f-field">
+      <span class="f-field__label">Thumbnail <span class="meta">· optional</span></span>
+      {cover && <img class="l-cover" src={coverUrl(cover)} alt="" />}
+      <div class="l-actions">
+        <Button kind="secondary" size="sm" loading={busy} onClick={() => input.current?.click()}>{cover ? "Replace" : "Choose a picture"}</Button>
+        {cover && <Button kind="ghost" size="sm" onClick={() => void remove()}>Remove</Button>}
+        <span class="meta">A wide picture works best: it is shown in a wide frame above the title, and when the list is shared.</span>
+      </div>
+      {error && <div class="f-field__error" role="alert">{error}</div>}
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { void take(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
+    </div>
+  );
+}
+
+export function ListEditor({ id }: { id: string }) {
+  const [data, setData] = useState<EditableList | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** While a row is dragged: which one, and the gap it would drop into (0 = above the first row). */
+  const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
+  /** Changes are counted, so a save knows whether more came in while it ran. */
+  const version = useRef(0);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /** Autosave: once a minute, when something changed. The latest save is reached through a ref. */
+  const auto = useRef<() => void>(() => {});
+  useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
+  // Leaving the editor inside the page (another tab of it) does not unload anything: what is unsaved is saved then.
+  useEffect(() => () => auto.current(), []);
+  // Leaving with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  useEffect(() => { api<EditableList>("GET", `/api/me/lists/${id}`).then(setData).catch((e: Error) => setError(e.message)); }, [id]);
+  if (!data) return error ? <Banner kind="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
+
+  const { list, items } = data;
+  const change = (next: Partial<EditableList["list"]>, nextItems: Item[] = items) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
+  const item = (i: number, next: Partial<Item>) => change({}, items.map((it, k) => (k === i ? { ...it, ...next } : it)));
+  const move = (i: number, step: -1 | 1) => { const next = [...items]; [next[i], next[i + step]] = [next[i + step], next[i]]; change({}, next); };
+  /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
+  const drop = () => {
+    if (drag && drag.gap !== drag.from && drag.gap !== drag.from + 1) {
+      const next = [...items];
+      const [moved] = next.splice(drag.from, 1);
+      next.splice(drag.gap > drag.from ? drag.gap - 1 : drag.gap, 0, moved);
+      change({}, next);
+    }
+    setDrag(null);
+  };
+  const over = (e: DragEvent, i: number) => {
+    if (!drag) return;
+    e.preventDefault();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const gap = e.clientY < box.top + box.height / 2 ? i : i + 1;
+    if (gap !== drag.gap) setDrag({ from: drag.from, gap });
+  };
+  const save = async (published = list.published) => {
+    setBusy(true);
+    const sent = version.current;
+    try {
+      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, rating: it.rating, tags: it.tags })) });
+      // What was typed while the save ran stays; only what the save decided comes back.
+      setData((d) => d && { ...d, list: { ...d.list, published: saved.list.published, updated_at: saved.list.updated_at } });
+      setDirty(version.current !== sent);
+      setSavedAt(new Date());
+      setError(null);
+    } catch (e) { const a = e as ApiError; setError(a.field ? `${a.message} (${a.field})` : a.message); } finally { setBusy(false); }
+  };
+  auto.current = () => { if (dirty && !busy && !drag) void save(); };
+  const remove = async () => {
+    if (!confirm(`Delete the list "${list.title}"? Its articles stay.`)) return;
+    try { await api("DELETE", `/api/me/lists/${id}`); navigate(`${ME}lists`); } catch (e) { setError((e as Error).message); }
+  };
+
+  return (
+    <main class="l-wide">
+      <div class="l-actions">
+        <a href={`${ME}lists`}>My lists</a><span class="l-grow" />
+        <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
+        <span class={`pill ${list.published ? "pill--ok" : "pill--soon"}`}>{list.published ? "Public" : "Draft"}</span>
+        <a class="f-btn f-btn--ghost" href={`/list/${id}`} target="_blank" rel="noopener">View</a>
+        <Button kind="secondary" disabled={busy} onClick={() => void save(!list.published)}>{list.published ? "Unpublish" : "Publish"}</Button>
+        <Button loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
+      </div>
+      {error && <Banner kind="danger" title="Not saved" role="alert">{error}</Banner>}
+      <div class="l-two">
+        <div class="l-stack">
+          <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>
+          <Cover id={id} cover={list.cover} onChange={(cover) => setData((d) => d && { ...d, list: { ...d.list, cover } })} />
+          <Field label="Introduction">{(fid) => <Textarea id={fid} class="l-short" maxLength={LIST_LIMITS.intro} value={list.intro ?? ""} onInput={(e) => change({ intro: e.currentTarget.value })} />}</Field>
+          <div class="l-rows">
+            {items.length === 0 && <p class="meta l-results__none">No films yet. Search on the right and add the first one.</p>}
+            {items.map((it, i) => (
+              <div class={cx("l-row l-row--top", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} key={it.film.id} onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
+                <span class="l-grip" draggable title="Drag to move" aria-hidden="true"
+                  onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); const rowEl = e.currentTarget.parentElement!; e.dataTransfer!.setDragImage(rowEl, 16, 16); setDrag({ from: i, gap: i }); }}
+                  onDragEnd={() => setDrag(null)}>⠿</span>
+                <div class="l-order"><Button kind="ghost" size="sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${it.film.title} up`}>↑</Button><span class="num meta">{i + 1}</span><Button kind="ghost" size="sm" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${it.film.title} down`}>↓</Button></div>
+                <Poster film={it.film} size="sm" />
+                <div class="l-row__grow l-stack l-stack--tight">
+                  <div class="l-row__t1">{it.film.title} <span class="meta num">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span></div>
+                  <div class="l-rate">
+                    <StarInput value={it.rating} onChange={(rating) => item(i, { rating })} label={`My rating of ${it.film.title}`} />
+                    <Tags tags={it.tags} onChange={(tags) => item(i, { tags })} label={`Tags for ${it.film.title}`} />
+                  </div>
+                  <Textarea class="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note for this list (optional)" maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => item(i, { note: e.currentTarget.value })} />
+                </div>
+                <Button kind="ghost" size="sm" onClick={() => change({}, items.filter((_, k) => k !== i))}>Remove</Button>
+              </div>
+            ))}
+          </div>
+          <EnglishNote />
+          <p class="meta">An article shows under a film here once it is related to both this list and that film; that is set in the article. <button type="button" class="f-linkbtn" onClick={() => void remove()}>Delete this list</button></p>
+        </div>
+        <aside class="l-panel">
+          <h3>Add a film</h3>
+          <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => change({}, [...items, { film, note: null, rating: null, tags: [] }])} />
+        </aside>
+      </div>
+    </main>
+  );
+}

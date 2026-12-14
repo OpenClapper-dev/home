@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <title>OpenClapper · my lists</title>
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Theme before first paint, like the Studio: localStorage["theme"] = "sun" | "set", else the OS.
+      (function () {
+        var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+        var o = null;
+        try { o = localStorage.getItem("theme"); } catch (e) {}
+        document.documentElement.setAttribute("data-theme", o === "sun" || o === "set" ? o : mq && mq.matches ? "set" : "sun");
+      })();
+    </script>
+    <!-- Turnstile (the bot check on "forgot your password") is the one script from another origin; the CSP in public/_headers allows it. -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/lists/me.tsx"></script>
+  </body>
+</html>

@@ -101,12 +101,12 @@ export function registerForms(router: Router<Ctx>) {
   });
 
   /**
-   * The link in the mail. Always ends on the page: confirmed, already confirmed (the token stays on the row
+   * The link in the mail. Always ends on the application's page (/app, where the form is): confirmed, already confirmed (the token stays on the row
    * so a second open of the same link says so; whoever has the link got the mail), or expired/unknown
    * (the page says to sign up again).
    */
   router.on("GET", "/api/waitlist/confirm/:token", async ({ env }, { token: t }) => {
-    const back = (state: "yes" | "already" | "no") => Response.redirect(`${env.SITE_URL.replace(/\/$/, "")}/?confirmed=${state}#waitlist`, 303);
+    const back = (state: "yes" | "already" | "no") => Response.redirect(`${env.SITE_URL.replace(/\/$/, "")}/app?confirmed=${state}#waitlist`, 303);
     if (!/^[0-9a-f]{48}$/.test(t)) return back("no");
     const row = await env.DB.prepare("SELECT id, token_sent_at, confirmed_at FROM waitlist WHERE token = ?1").bind(t).first<{ id: string; token_sent_at: string; confirmed_at: string | null }>();
     if (!row) return back("no");

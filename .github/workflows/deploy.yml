@@ -28,10 +28,12 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
       TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
       D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
       D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
       D1_LOCATION: ${{ vars.D1_LOCATION }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
       WORKER_NAME: ${{ vars.WORKER_NAME }}
       SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
       SITE_URL: ${{ vars.SITE_URL }}
@@ -52,7 +54,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Deploy config (creates the D1 database on the first run)
+      - name: Deploy config (creates the D1 database and the R2 bucket on the first run)
         run: node scripts/deploy-config.mjs --provision
       - name: Migrate D1
         working-directory: apps/site
@@ -66,6 +68,13 @@ jobs:
       - name: Resend API key
         working-directory: apps/site
         run: printf '%s' "$RESEND_API_KEY" | pnpm exec wrangler secret put RESEND_API_KEY --config wrangler.deploy.jsonc
+      - name: TMDB token
+        if: env.TMDB_TOKEN != ''
+        working-directory: apps/site
+        run: printf '%s' "$TMDB_TOKEN" | pnpm exec wrangler secret put TMDB_TOKEN --config wrangler.deploy.jsonc
+      - name: No film search
+        if: env.TMDB_TOKEN == ''
+        run: echo "::notice::Film search answers 503 until TMDB_TOKEN is set (docs/deploying.md)."
       - name: Admin locked
         if: env.ACCESS_TEAM_DOMAIN == '' || env.ACCESS_AUD == ''
         run: echo "::notice::/admin refuses every request until ACCESS_TEAM_DOMAIN and ACCESS_AUD are set (docs/deploying.md)."

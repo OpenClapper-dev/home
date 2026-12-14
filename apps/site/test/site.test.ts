@@ -115,12 +115,12 @@ describe("waiting list", () => {
     const path = new URL(link).pathname;
     const r1 = await call(base, "GET", path);
     expect(r1.status).toBe(303);
-    expect(r1.headers.get("location")).toBe(`${SITE}/?confirmed=yes#waitlist`);
+    expect(r1.headers.get("location")).toBe(`${SITE}/app?confirmed=yes#waitlist`);
     const after = await env.DB.prepare("SELECT confirmed_at, token FROM waitlist WHERE email = 'me@example.test'").first<{ confirmed_at: string | null; token: string | null }>();
     expect(after!.confirmed_at).not.toBeNull();
     expect(after!.token).not.toBeNull();
     // The same link again: already confirmed, said so.
-    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/?confirmed=already#waitlist`);
+    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/app?confirmed=already#waitlist`);
   });
   test("a confirmed address answers like a new one and gets no second mail; an unconfirmed one gets the mail again after the resend window", async () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist() }), 200);
@@ -141,8 +141,8 @@ describe("waiting list", () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist() }), 200);
     await env.DB.prepare("UPDATE waitlist SET token_sent_at = ?1").bind(new Date(Date.now() - TOKEN_TTL_MS - 1000).toISOString()).run();
     const path = new URL(sent[0].text.match(/https:\S+/)![0]).pathname;
-    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/?confirmed=no#waitlist`);
-    expect((await call(base, "GET", "/api/waitlist/confirm/not-a-token")).headers.get("location")).toBe(`${SITE}/?confirmed=no#waitlist`);
+    expect((await call(base, "GET", path)).headers.get("location")).toBe(`${SITE}/app?confirmed=no#waitlist`);
+    expect((await call(base, "GET", "/api/waitlist/confirm/not-a-token")).headers.get("location")).toBe(`${SITE}/app?confirmed=no#waitlist`);
   });
   test("the Call Sheet alone needs no platform; the mail and the row say what was picked", async () => {
     await json(call(base, "POST", "/api/waitlist", { body: waitlist({ platforms: [], tester: false, updates: true }) }), 200);
@@ -170,7 +170,7 @@ describe("notify (the short page)", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].subject).toContain("alpha notification");
     const link = sent[0].text.match(/https:\S+/)![0];
-    expect((await call(base, "GET", new URL(link).pathname)).headers.get("location")).toBe(`${SITE}/?confirmed=yes#waitlist`);
+    expect((await call(base, "GET", new URL(link).pathname)).headers.get("location")).toBe(`${SITE}/app?confirmed=yes#waitlist`);
     await json(call(base, "POST", "/api/notify", { body: { email: "soon@example.test", turnstile: "tok" } }), 200);
     expect(sent).toHaveLength(1);
     expect((await json(call(base, "POST", "/api/notify", { body: { email: "nope", turnstile: "tok" } }), 400)).field).toBe("email");
@@ -264,6 +264,16 @@ describe("routes", () => {
       "POST /api/waitlist", "GET /api/waitlist/confirm/:token", "POST /api/notify", "POST /api/requests",
       "GET /admin/api/whoami", "GET /admin/api/waitlist", "GET /admin/api/waitlist.csv", "PATCH /admin/api/waitlist/:id", "DELETE /admin/api/waitlist/:id",
       "GET /admin/api/requests", "PATCH /admin/api/requests/:id", "DELETE /admin/api/requests/:id",
+      // Film lists, articles and stills: exercised in lists.test.ts.
+      "GET /admin/api/users", "POST /admin/api/users", "POST /admin/api/users/:id/password", "PATCH /admin/api/users/:id",
+      "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/password", "GET /api/me", "GET /api/auth/password-link/:token", "POST /api/auth/password-link/:token", "POST /api/auth/forgot", "GET /admin/api/accounts",
+      "GET /api/me/films/search", "POST /api/me/films",
+      "GET /api/me/lists", "POST /api/me/lists", "GET /api/me/lists/:id", "PUT /api/me/lists/:id", "DELETE /api/me/lists/:id", "GET /api/lists/:id", "PUT /api/me/lists/:id/cover", "DELETE /api/me/lists/:id/cover", "GET /media/covers/:id",
+      "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id", "POST /api/me/articles/:id/submit", "POST /api/me/articles/:id/withdraw", "GET /admin/api/overview", "GET /admin/api/articles", "GET /admin/api/articles/:id", "GET /admin/api/lists", "POST /admin/api/reviews/:id/approve", "POST /admin/api/reviews/:id/return", "GET /api/me/articles/:id/messages", "POST /api/me/articles/:id/messages", "GET /admin/api/reviews/:id/messages", "POST /admin/api/reviews/:id/messages",
+      "GET /api/me/stills", "POST /api/me/stills", "PUT /api/me/stills/:id/:part", "PATCH /api/me/stills/:id", "DELETE /api/me/stills/:id", "GET /media/stills/:id/:part",
+      "GET /list/:id", "GET /article/:id", "GET /api/community/lists", "GET /api/community/articles",
+      // Asking for an account: exercised in signup.test.ts.
+      "POST /api/signup", "GET /api/signup/confirm/:token", "GET /admin/api/signups", "POST /admin/api/signups/:id/approve", "PATCH /admin/api/signups/:id", "DELETE /admin/api/signups/:id",
     ]);
     for (const r of router.list()) expect(tested.has(`${r.method} ${r.pattern}`), `${r.method} ${r.pattern}`).toBe(true);
   });
