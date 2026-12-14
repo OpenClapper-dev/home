@@ -21,7 +21,7 @@ There is no rate limit on sign-in yet (neither has core, its #224).
 
 Film data comes from TMDB (themoviedb.org), free for non-commercial use with attribution.
 
-- **Only the Worker calls TMDB**, with the `TMDB_TOKEN` secret, and only for a signed-in author:
+- **Only the Worker calls TMDB**, with the `TMDB_TOKEN` secret (TMDB's "API Read Access Token", or its short "API Key": either works), and only for a signed-in author:
   `GET /api/me/films/search` while typing (the page waits 300 ms and starts at two characters), and
   one details request when a film is first added (`POST /api/me/films`).
 - A film is stored once as a **snapshot** in `films` (title, original title, year, directors,
@@ -57,6 +57,10 @@ films or about none (a director, say). Relations are set in the article.
 On a list's page, a film shows the published articles related to **both** that list and that film.
 An article related to the list but to none of its films is linked once, under the films.
 An article's public address is `/article/<id>`.
+
+**Spoiler alert**: a flag on the whole article. Its page then shows the title, the films and a
+warning, and the text and stills only after the reader pressed "Show the article"; the answer is not
+kept, so it is asked on every visit. A list marks the link to such an article with "spoilers".
 
 ### The document
 

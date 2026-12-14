@@ -40,6 +40,7 @@ h1.l-h { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-
 .l-tag { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: var(--bw) solid var(--border); border-radius: var(--radius-pill); font-size: var(--text-small); white-space: nowrap; }
 .l-tag button { border: 0; background: none; color: var(--text-dim); font: inherit; padding: 0 2px; cursor: pointer; }
 .l-tag button:hover { color: var(--danger); }
+.l-spoil { color: var(--warn-ink); font-weight: var(--weight-bold); }
 .l-more { margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); }
 .l-more h2 { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-sans); }
 .l-more ul { padding-left: 1.2em; }

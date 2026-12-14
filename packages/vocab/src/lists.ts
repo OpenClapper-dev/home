@@ -192,6 +192,8 @@ export interface ArticleInput {
   title: string;
   body: Doc;
   published: boolean;
+  /** Spoiler alert: the page shows the article only after the reader said they know. */
+  spoilers: boolean;
   /** The films it is about: any number, also none. */
   films: number[];
   /** The author's lists it belongs to: any number, also none. */
@@ -214,5 +216,5 @@ export function parseArticle(v: unknown): ArticleInput {
     if (typeof l !== "string" || !SHORT_ID.test(l)) throw new SubmissionError("lists", "unknown list");
     if (!lists.includes(l)) lists.push(l);
   }
-  return { title, body: parseDoc(v.body ?? EMPTY_DOC), published, films, lists };
+  return { title, body: parseDoc(v.body ?? EMPTY_DOC), published, spoilers: v.spoilers === true, films, lists };
 }

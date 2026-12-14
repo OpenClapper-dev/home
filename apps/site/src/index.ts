@@ -21,7 +21,7 @@ export interface Env {
   ASSETS: Fetcher;
   /** The stills library (stills.ts): private, served by the Worker under /media. */
   MEDIA: R2Bucket;
-  /** Secret: TMDB's API read access token (films.ts). Without it there is no film search (locally: a fixture). */
+  /** Secret: TMDB's API Read Access Token, or its short API Key (films.ts). Without it there is no film search (locally: a fixture). */
   TMDB_TOKEN?: string;
   /** Secret: Resend.s API key, the sender of the confirmation mail (docs/deploying.md). Without it every send fails. */
   RESEND_API_KEY?: string;

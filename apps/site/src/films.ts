@@ -31,15 +31,22 @@ const FIXTURE: Snapshot[] = [
 const yearOf = (date: unknown) => (typeof date === "string" && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null);
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
+/**
+ * TMDB hands out two credentials and either works as TMDB_TOKEN: the "API Read Access Token" (long,
+ * sent as a bearer token) or the "API Key" (32 hex characters, sent as the api_key parameter).
+ */
 async function tmdb(env: Env, path: string): Promise<Record<string, unknown>> {
+  const token = env.TMDB_TOKEN ?? "";
+  const key = /^[0-9a-f]{32}$/i.test(token);
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+    res = await fetch(`${API}${path}${key ? `${path.includes("?") ? "&" : "?"}api_key=${token}` : ""}`, { headers: { accept: "application/json", ...(key ? {} : { authorization: `Bearer ${token}` }) }, signal: AbortSignal.timeout(10_000) });
   } catch (err) {
     console.error("tmdb unreachable", err);
     throw new HttpError(502, "the film database did not answer; try again");
   }
   if (res.status === 429) throw new HttpError(503, "the film database asks us to slow down; try again in a moment");
+  if (res.status === 401) { console.error("tmdb refused the token"); throw new HttpError(503, "the film database refused our key; check TMDB_TOKEN"); }
   if (res.status === 404) throw new HttpError(404, "film not found");
   if (!res.ok) { console.error(`tmdb ${res.status} on ${path.split("?")[0]}`); throw new HttpError(502, "the film database did not answer; try again"); }
   return res.json();

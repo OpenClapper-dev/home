@@ -92,15 +92,16 @@ export function registerLists(router: Router<Ctx>) {
       itemsOf(ctx.env, id),
       ctx.env.DB.prepare("SELECT name FROM users WHERE id = ?1").bind(row.user_id).first<{ name: string }>(),
       ctx.env.DB.prepare(
-        "SELECT a.id, a.title, (SELECT json_group_array(film_id) FROM article_films af WHERE af.article_id = a.id) AS films FROM articles a JOIN article_lists al ON al.article_id = a.id WHERE al.list_id = ?1 AND a.published_at IS NOT NULL ORDER BY a.published_at",
-      ).bind(id).all<{ id: string; title: string; films: string }>(),
+        "SELECT a.id, a.title, a.spoilers, (SELECT json_group_array(film_id) FROM article_films af WHERE af.article_id = a.id) AS films FROM articles a JOIN article_lists al ON al.article_id = a.id WHERE al.list_id = ?1 AND a.published_at IS NOT NULL ORDER BY a.published_at",
+      ).bind(id).all<{ id: string; title: string; spoilers: number; films: string }>(),
     ]);
     const onList = new Set(items.map((i) => i.film.id));
-    const articles = related.results.map((a) => ({ id: a.id, title: a.title, films: JSON.parse(a.films) as number[] }));
+    const articles = related.results.map((a) => ({ id: a.id, title: a.title, spoilers: a.spoilers === 1, films: JSON.parse(a.films) as number[] }));
+    const ref = ({ id, title, spoilers }: (typeof articles)[number]) => ({ id, title, spoilers });
     return json({
       list: { id: row.id, title: row.title, intro: row.intro, author: author?.name ?? "", published: row.published_at !== null, published_at: row.published_at, updated_at: row.updated_at },
-      items: items.map((i) => ({ ...i, articles: articles.filter((a) => a.films.includes(i.film.id)).map(({ id, title }) => ({ id, title })) })),
-      articles: articles.filter((a) => !a.films.some((f) => onList.has(f))).map(({ id, title }) => ({ id, title })),
+      items: items.map((i) => ({ ...i, articles: articles.filter((a) => a.films.includes(i.film.id)).map(ref) })),
+      articles: articles.filter((a) => !a.films.some((f) => onList.has(f))).map(ref),
     });
   });
 }

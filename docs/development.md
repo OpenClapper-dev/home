@@ -10,7 +10,8 @@ Turnstile test key, which always passes. The confirmation mail is not sent: with
 message in its output; copy the link from there to confirm. With a key it really sends through Resend.
 
 Film lists (docs/lists.md): create a user in the admin view, sign in at `localhost:5180/me/`. Without a `TMDB_TOKEN`
-in `.dev.vars` the film search answers from eight sample films (without posters); with one it asks TMDB.
+in `apps/site/.dev.vars` the film search answers from eight sample films (without posters); with one (a line
+`TMDB_TOKEN=…`, then restart `make dev`) it asks TMDB and the posters show.
 Stills go to the local R2 that `wrangler dev` simulates (`.wrangler/state`). After pulling a new migration:
 `pnpm -C apps/site exec wrangler d1 migrations apply DB --local` (`make init` does it too).
 

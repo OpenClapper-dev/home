@@ -3,7 +3,7 @@
  * reads its data from the API (apps/site/src/pages.ts serves it under both paths).
  */
 import "@openclapper/home-ui";
-import { Modal, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Modal, Spinner } from "@openclapper/home-ui";
 import { stillIds } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -29,7 +29,7 @@ function ListPage({ data }: { data: PublicList }) {
               <p class="l-film__credit">{credit(film)}</p>
               {(rating !== null || tags.length > 0) && <p class="l-tags">{rating !== null && <span class="l-rating num" aria-label={`Rated ${rating} out of 10`}>{rating}<small>/10</small></span>}{tags.map((t) => <span class="l-tag" key={t}>{t}</span>)}</p>}
               {note && <p class="l-film__note">{note}</p>}
-              {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}</a>)}
+              {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}{a.spoilers && <span class="l-spoil"> · spoilers</span>}</a>)}
             </div>
           </li>
         ))}
@@ -37,7 +37,7 @@ function ListPage({ data }: { data: PublicList }) {
       {articles.length > 0 && (
         <section class="l-more">
           <h2>More on this list</h2>
-          <ul>{articles.map((a) => <li key={a.id}><a href={`/article/${a.id}`}>{a.title}</a></li>)}</ul>
+          <ul>{articles.map((a) => <li key={a.id}><a href={`/article/${a.id}`}>{a.title}</a>{a.spoilers && <span class="l-spoil"> · spoilers</span>}</li>)}</ul>
         </section>
       )}
     </main>
@@ -47,6 +47,8 @@ function ListPage({ data }: { data: PublicList }) {
 function ArticlePage({ data }: { data: PublicArticle }) {
   const { article, films, lists, stills } = data;
   const [open, setOpen] = useState<string | null>(null);
+  // Asked on every visit: the answer is not kept anywhere.
+  const [aware, setAware] = useState(!article.spoilers);
   const embedded = stillIds(article.body).map((id) => stills[id]).filter(Boolean);
   const shown = open ? stills[open] : null;
   return (
@@ -55,8 +57,9 @@ function ArticlePage({ data }: { data: PublicArticle }) {
       {films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="sm" /><span><b>{f.title}</b> <span class="num">{f.year}</span>{credit(f) && ` · ${credit(f)}`}</span></div>)}
       <h1>{article.title || "Untitled"}</h1>
       <p class="l-by">By <b>{article.author}</b>{article.published_at && <> · <span class="num">{day(article.published_at)}</span></>}{lists.map((l, i) => <span key={l.id}>{i === 0 ? " · on the list " : ", "}<a href={`/list/${l.id}`}>{l.title}</a></span>)}</p>
-      <DocView doc={article.body} stills={stills} onOpen={setOpen} />
-      {embedded.length > 1 && (
+      {!aware && <Banner kind="warn" title="Spoiler alert" role="alert" action={<Button onClick={() => setAware(true)}>Show the article</Button>}>This article gives away what happens in {films.length ? films.map((f) => f.title).join(", ") : "the films it talks about"}.</Banner>}
+      {aware && <DocView doc={article.body} stills={stills} onOpen={setOpen} />}
+      {aware && embedded.length > 1 && (
         <section class="l-more">
           <h2>All stills in this article</h2>
           <div class="l-strip">{embedded.map((s) => <button type="button" key={s.id} onClick={() => setOpen(s.id)} aria-label={`Open the still from ${s.film_title}`}><img src={stillUrl(s.id, "thumb")} alt="" loading="lazy" style={{ aspectRatio: `${s.width} / ${s.height}` }} /></button>)}</div>

@@ -64,6 +64,7 @@ CREATE TABLE articles (
   title TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL DEFAULT '{"blocks":[]}',
   published_at TEXT,
+  spoilers INTEGER NOT NULL DEFAULT 0,     -- the reader confirms before the article shows
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

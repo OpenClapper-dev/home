@@ -2,7 +2,7 @@
  * One article as its author writes it: the title, what it is related to (any films, any of the
  * author's lists, or nothing), the editor, and next to it the article as readers will see it.
  */
-import { Banner, Button, Chip, Field, Input, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Check, Chip, Field, Input, Spinner } from "@openclapper/home-ui";
 import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
@@ -32,7 +32,7 @@ export function ArticleEditor({ id }: { id: string }) {
   const save = async (published = article.published) => {
     setBusy(true);
     try {
-      const saved = await api<EditableArticle>("PUT", `/api/me/articles/${id}`, { title: article.title, body: article.body, published, films: films.map((f) => f.id), lists: data.lists });
+      const saved = await api<EditableArticle>("PUT", `/api/me/articles/${id}`, { title: article.title, body: article.body, published, spoilers: article.spoilers, films: films.map((f) => f.id), lists: data.lists });
       // The editor keeps its own text; only what the save decided comes back into the page.
       setData({ ...data, article: { ...article, published: saved.article.published, updated_at: saved.article.updated_at } });
       setDirty(false);
@@ -60,6 +60,7 @@ export function ArticleEditor({ id }: { id: string }) {
       </div>
       {error && <Banner kind="danger" title="Not saved" role="alert">{error}</Banner>}
       <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} value={article.title} onInput={(e) => change({ article: { ...article, title: e.currentTarget.value } })} />}</Field>
+      <Check checked={article.spoilers} onChange={(spoilers) => change({ article: { ...article, spoilers } })}>Spoiler alert: readers see a warning first and the article only after they confirm</Check>
       <div class="l-relate">
         <section class="l-panel">
           <h3>Related films <span class="meta">· optional, any number</span></h3>

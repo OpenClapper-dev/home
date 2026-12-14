@@ -52,8 +52,9 @@ beforeAll(() => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname !== "api.themoviedb.org") return real(input, init);
-    tmdbCalls.push(`${url.pathname}${url.search}`);
-    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer tmdb-token");
+    tmdbCalls.push(`${url.pathname}${url.search}`.replace(/[?&]api_key=[0-9a-f]+/, ""));
+    const bearer = new Headers(init?.headers).get("authorization");
+    expect(bearer ?? url.searchParams.get("api_key")).toBe(bearer ? "Bearer tmdb-token" : "0123456789abcdef0123456789abcdef");
     if (tmdbStatus !== 200) return new Response("{}", { status: tmdbStatus });
     if (url.pathname === "/3/search/movie") return Response.json({ results: Object.values(MOVIES).filter((m) => (m.title as string).toLowerCase().includes(url.searchParams.get("query")!.toLowerCase())) });
     const movie = MOVIES[Number(url.pathname.split("/").pop())];
@@ -152,6 +153,11 @@ describe("films", () => {
     await json(call("POST", "/api/me/films", { cookie: me.cookie, body: { id: 335 } }), 503);
     expect(tmdbCalls.filter((c) => c.includes("/335"))).toHaveLength(1);
     await json(call("GET", "/api/me/films/search?q=searchers", { cookie: me.cookie, env: { ...base, TMDB_TOKEN: undefined } }), 503);
+    // TMDB's short API key works in place of the token; a refused credential is said.
+    tmdbStatus = 200;
+    expect((await json(call("GET", "/api/me/films/search?q=searchers", { cookie: me.cookie, env: { ...base, TMDB_TOKEN: "0123456789abcdef0123456789abcdef" } }), 200)).results).toHaveLength(1);
+    tmdbStatus = 401;
+    await json(call("GET", "/api/me/films/search?q=searchers", { cookie: me.cookie }), 503);
   });
   test("locally without a token the search answers from a fixture", async () => {
     const me = await signedIn();
@@ -280,7 +286,7 @@ describe("articles", () => {
     expect((await json(put({ title: "", published: true }), 400)).field).toBe("title");
     await json(put({}, stranger.cookie), 404);
     const saved = await json(put({}), 200);
-    expect(saved.article).toMatchObject({ id, title: "The doorway, twice", published: false, body });
+    expect(saved.article).toMatchObject({ id, title: "The doorway, twice", published: false, spoilers: false, body });
     expect([saved.films.map((f: any) => f.id), [...saved.lists].sort()]).toEqual([[3114], [list.id, draftList.id].sort()]);
     expect(await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).toEqual(saved);
     expect((await json(call("GET", "/api/me/articles", { cookie: me.cookie }), 200)).articles).toMatchObject([{ id, published: false, films: [{ id: 3114, title: "The Searchers", year: 1956 }], lists: 2, stills: 1 }]);
@@ -291,15 +297,15 @@ describe("articles", () => {
     await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 200);
     expect((await json(call("GET", `/api/lists/${list.id}`), 200)).items[0].articles).toEqual([]);
 
-    await json(put({ published: true }), 200);
+    await json(put({ published: true, spoilers: true }), 200);
     const pub = await json(call("GET", `/api/articles/${id}`), 200);
-    expect(pub.article).toMatchObject({ title: "The doorway, twice", author: "Andrea", published: true });
+    expect(pub.article).toMatchObject({ title: "The doorway, twice", author: "Andrea", published: true, spoilers: true });
     expect(pub.films.map((f: any) => f.title)).toEqual(["The Searchers"]);
     expect(pub.lists).toEqual([{ id: list.id, title: "Westerns" }]); // the draft list is not named
     expect(pub.stills[still]).toMatchObject({ id: still, film_id: 335, film_title: "Once Upon a Time in the West", width: 1920, caption: "Harmonica" });
     expect(pub.stills[still].user_id).toBeUndefined();
     const onList = await json(call("GET", `/api/lists/${list.id}`), 200);
-    expect([onList.items[0].articles, onList.articles]).toEqual([[{ id, title: "The doorway, twice" }], []]);
+    expect([onList.items[0].articles, onList.articles]).toEqual([[{ id, title: "The doorway, twice", spoilers: true }], []]);
 
     // A second article about the same film, and one about no film of the list.
     const second = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);

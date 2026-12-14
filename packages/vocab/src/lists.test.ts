@@ -39,8 +39,9 @@ test("document: known blocks only, marks kept, equal runs joined, empty runs dro
 });
 
 test("article: related to any number of films and lists, also none; a title only once it is published", () => {
-  assert.deepEqual(parseArticle({}), { title: "", body: { blocks: [] }, published: false, films: [], lists: [] });
+  assert.deepEqual(parseArticle({}), { title: "", body: { blocks: [] }, published: false, spoilers: false, films: [], lists: [] });
   assert.deepEqual(parseArticle({ title: "Ford", published: true, films: [3114, 3114, 11697], lists: ["abcdefgh2345"] }).films, [3114, 11697]);
+  assert.equal(parseArticle({ spoilers: true }).spoilers, true);
   assert.equal(field(() => parseArticle({ published: true })), "title");
   assert.equal(field(() => parseArticle({ films: ["x"] })), "films");
   assert.equal(field(() => parseArticle({ lists: ["UPPER"] })), "lists");

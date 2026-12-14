@@ -11,7 +11,7 @@ import type { Ctx, Env } from "./index.ts";
 import { stillsOut } from "./stills.ts";
 import { checked, FieldError } from "./validate.ts";
 
-interface ArticleRow { id: string; user_id: string; title: string; body: string; published_at: string | null; created_at: string; updated_at: string }
+interface ArticleRow { id: string; user_id: string; title: string; body: string; published_at: string | null; spoilers: number; created_at: string; updated_at: string }
 
 const articleRow = (env: Env, id: string) => (SHORT_ID.test(id) ? env.DB.prepare("SELECT * FROM articles WHERE id = ?1").bind(id).first<ArticleRow>() : null);
 
@@ -33,7 +33,7 @@ async function relations(env: Env, id: string) {
 
 async function editable(env: Env, row: ArticleRow) {
   const rel = await relations(env, row.id);
-  return { article: { id: row.id, title: row.title, body: JSON.parse(row.body) as Doc, published: row.published_at !== null, updated_at: row.updated_at }, films: rel.films, lists: rel.lists.map((l) => l.id) };
+  return { article: { id: row.id, title: row.title, body: JSON.parse(row.body) as Doc, published: row.published_at !== null, spoilers: row.spoilers === 1, updated_at: row.updated_at }, films: rel.films, lists: rel.lists.map((l) => l.id) };
 }
 
 export function registerArticles(router: Router<Ctx>) {
@@ -69,7 +69,7 @@ export function registerArticles(router: Router<Ctx>) {
     if (Object.keys(await stillsOut(env, stills, row.user_id)).length !== stills.length) throw new FieldError("body", "the article embeds a still that is not in your library");
     const now = new Date().toISOString();
     await env.DB.batch([
-      env.DB.prepare("UPDATE articles SET title = ?2, body = ?3, published_at = ?4, updated_at = ?5 WHERE id = ?1").bind(id, a.title, JSON.stringify(a.body), a.published ? row.published_at ?? now : null, now),
+      env.DB.prepare("UPDATE articles SET title = ?2, body = ?3, published_at = ?4, updated_at = ?5, spoilers = ?6 WHERE id = ?1").bind(id, a.title, JSON.stringify(a.body), a.published ? row.published_at ?? now : null, now, a.spoilers ? 1 : 0),
       env.DB.prepare("DELETE FROM article_films WHERE article_id = ?1").bind(id),
       env.DB.prepare("DELETE FROM article_lists WHERE article_id = ?1").bind(id),
       env.DB.prepare("DELETE FROM article_stills WHERE article_id = ?1").bind(id),
@@ -101,7 +101,7 @@ export function registerArticles(router: Router<Ctx>) {
       stillsOut(ctx.env, stillIds(body)),
     ]);
     return json({
-      article: { id: row.id, title: row.title, body, author: author?.name ?? "", published: row.published_at !== null, published_at: row.published_at, updated_at: row.updated_at },
+      article: { id: row.id, title: row.title, body, author: author?.name ?? "", published: row.published_at !== null, spoilers: row.spoilers === 1, published_at: row.published_at, updated_at: row.updated_at },
       films: rel.films, lists: rel.lists.filter((l) => l.published).map(({ id, title }) => ({ id, title })), stills,
     });
   });
