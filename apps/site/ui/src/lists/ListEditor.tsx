@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, coverUrl, type EditableList, type Item } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
-import { Poster, StarInput } from "./parts.tsx";
+import { EnglishNote, Poster, StarInput } from "./parts.tsx";
 import { ME, navigate } from "./route.ts";
 import { scaled } from "./Stills.tsx";
 
@@ -167,6 +167,7 @@ export function ListEditor({ id }: { id: string }) {
               </div>
             ))}
           </div>
+          <EnglishNote />
           <p class="meta">An article shows under a film here once it is related to both this list and that film; that is set in the article. <button type="button" class="f-linkbtn" onClick={() => void remove()}>Delete this list</button></p>
         </div>
         <aside class="l-panel">

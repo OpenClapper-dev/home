@@ -91,6 +91,31 @@ An article related to the list but to none of its films is linked once, under th
 An article's public address is `/article/<id>`. Its page opens with the title and the author; the films
 it is related to and the published lists it is on stand under the article, as a footnote.
 
+### Review
+
+Nothing an author writes in an article is public before the owner has read it. The one purpose is to
+keep machine-written filler ("AI slop") off the site; it is no judgement of what an article says, and
+the owner changes nothing in it. The rule is the same for every account, the owner's own included.
+Lists are not reviewed.
+
+An article is therefore two things (`src/articles.ts`): the **working copy** (title, body, spoiler
+flag), which the author edits and saves (autosave included), and the **approved copy** (`live_*`),
+which is what everyone else reads. The steps:
+
+1. The author presses "Submit for review"; a dialog says what the review is and is not. The working
+   copy then waits (`submitted_at`) and cannot be changed, only withdrawn.
+2. The owner reads it in the admin view ("Articles to review", oldest first) and approves it, which
+   makes it the approved copy and public, or sends it back with a note, which the author sees in the
+   editor. Questions go by mail; the queue links the author's address.
+3. A change to a published article is saved the same way and submitted again; until it is approved,
+   readers keep the approved copy.
+
+The author can take an approved article offline and put it back without a new review; that changes
+no text. Films and lists an article is related to are not part of the review and take effect on save.
+
+**English**: the site is English-language. The editors, the submit dialog and the sign-up page say so
+in the owner's words (`EnglishNote`, `ReviewNote` in `parts.tsx`).
+
 **Spoiler alert**: a flag on the whole article. Its page then shows the title, the films and a
 warning, and the text and stills only after the reader pressed "Show the article"; the answer is not
 kept, so it is asked on every visit. A list marks the link to such an article with "spoilers".
@@ -134,8 +159,8 @@ the browser supports that; on a still it always does.
 
 Both editors (list and article) save with the button and **by themselves once a minute** when
 something changed (`AUTOSAVE_MS`); a save keeps what was typed while it ran, the bar says when it
-last saved, and leaving the page with unsaved changes asks first. Autosave saves the state as it is,
-so changes to a published list or article go public with it.
+last saved, and leaving the page with unsaved changes asks first. Autosave saves the state as it is:
+changes to a published list go public with it; an article's go no further than its working copy.
 
 The preview can be hidden ("Hide preview", kept in the browser); the editor is then one centred
 column. Shown, it stays in view and follows the caret: every element of the rendered document

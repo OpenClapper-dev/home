@@ -69,6 +69,11 @@ beforeEach(async () => {
   await env.DB.batch(["article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
+/** An article becomes public the only way there is: its author submits it, the owner approves it. */
+async function publish(cookie: string, id: string) {
+  await json(call("POST", `/api/me/articles/${id}/submit`, { cookie }), 200);
+  await json(admin("POST", `/admin/api/reviews/${id}/approve`), 200);
+}
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4, 5]);
@@ -323,13 +328,12 @@ describe("articles", () => {
     expect((await json(put({ lists: [theirs.id] }), 400)).field).toBe("lists");
     expect((await json(put({ body: { blocks: [{ type: "still", id: foreign, caption: "" }] } }), 400)).field).toBe("body");
     expect((await json(put({ body: { blocks: [{ type: "p", spans: [{ text: "x", href: "javascript:alert(1)" }] }] } }), 400)).field).toBe("body.0");
-    expect((await json(put({ title: "", published: true }), 400)).field).toBe("title");
     await json(put({}, stranger.cookie), 404);
     const saved = await json(put({}), 200);
-    expect(saved.article).toMatchObject({ id, title: "The doorway, twice", published: false, spoilers: false, body });
+    expect(saved.article).toMatchObject({ id, title: "The doorway, twice", published: false, approved: false, review: false, changed: true, spoilers: false, body });
     expect([saved.films.map((f: any) => f.id), [...saved.lists].sort()]).toEqual([[3114], [list.id, draftList.id].sort()]);
     expect(await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).toEqual(saved);
-    expect((await json(call("GET", "/api/me/articles", { cookie: me.cookie }), 200)).articles).toMatchObject([{ id, published: false, films: [{ id: 3114, title: "The Searchers", year: 1956 }], lists: 2, stills: 1 }]);
+    expect((await json(call("GET", "/api/me/articles", { cookie: me.cookie }), 200)).articles).toMatchObject([{ id, published: false, review: false, films: [{ id: 3114, title: "The Searchers", year: 1956 }], lists: 2, stills: 1 }]);
     expect((await json(call("GET", "/api/me/stills", { cookie: me.cookie }), 200)).stills[0].used).toBe(1);
 
     // A draft: not on the list's page, not readable by others.
@@ -337,7 +341,10 @@ describe("articles", () => {
     await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 200);
     expect((await json(call("GET", `/api/lists/${list.id}`), 200)).items[0].articles).toEqual([]);
 
+    // Saving with "published" makes nothing public: only the owner's approval does.
     await json(put({ published: true, spoilers: true }), 200);
+    await json(call("GET", `/api/articles/${id}`), 404);
+    await publish(me.cookie, id);
     const pub = await json(call("GET", `/api/articles/${id}`), 200);
     expect(pub.article).toMatchObject({ title: "The doorway, twice", author: "Andrea", published: true, spoilers: true });
     expect(pub.films.map((f: any) => f.title)).toEqual(["The Searchers"]);
@@ -349,11 +356,14 @@ describe("articles", () => {
 
     // A second article about the same film, and one about no film of the list.
     const second = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${second.id}`, { cookie: me.cookie, body: { title: "Ford's weather", published: true, films: [3114, 335], lists: [list.id] } }), 200);
+    await json(call("PUT", `/api/me/articles/${second.id}`, { cookie: me.cookie, body: { title: "Ford's weather", films: [3114, 335], lists: [list.id] } }), 200);
+    await publish(me.cookie, second.id);
     const third = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${third.id}`, { cookie: me.cookie, body: { title: "On Leone", published: true, films: [335], lists: [list.id] } }), 200);
+    await json(call("PUT", `/api/me/articles/${third.id}`, { cookie: me.cookie, body: { title: "On Leone", films: [335], lists: [list.id] } }), 200);
+    await publish(me.cookie, third.id);
     const fourth = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${fourth.id}`, { cookie: me.cookie, body: { title: "Elsewhere", published: true, films: [3114] } }), 200);
+    await json(call("PUT", `/api/me/articles/${fourth.id}`, { cookie: me.cookie, body: { title: "Elsewhere", films: [3114] } }), 200);
+    await publish(me.cookie, fourth.id);
     const full = await json(call("GET", `/api/lists/${list.id}`), 200);
     expect(full.items[0].articles.map((a: any) => a.title)).toEqual(["The doorway, twice", "Ford's weather"]);
     expect(full.articles.map((a: any) => a.title)).toEqual(["On Leone"]);
@@ -362,6 +372,60 @@ describe("articles", () => {
     await json(call("DELETE", `/api/me/articles/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/api/articles/${id}`), 404);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM article_stills").first<{ n: number }>())!.n).toBe(0);
+  });
+});
+
+describe("the review of articles", () => {
+  test("nothing is public before the owner approved it; a change to a published article waits the same way; the rule is one for every account", async () => {
+    const me = await signedIn();
+    const stranger = await signedIn("other@example.test", "Other");
+    const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
+    const text = (t: string) => ({ blocks: [{ type: "p", spans: [{ text: t }] }] });
+    const put = (over: Record<string, unknown>) => call("PUT", `/api/me/articles/${id}`, { cookie: me.cookie, body: { title: "First", body: text("one"), ...over } });
+    await json(call("GET", "/admin/api/reviews"), 401);
+    expect((await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 400)).field).toBe("title");
+    await json(put({}), 200);
+    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: stranger.cookie }), 404);
+    await json(call("POST", `/api/me/articles/${id}/submit`), 401);
+    expect((await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: true, published: false, approved: false });
+    // Waiting: the text is fixed, relations and an unchanged save are not; still not public.
+    await json(put({ body: text("changed while waiting") }), 409);
+    await json(put({}), 200);
+    await json(call("GET", `/api/articles/${id}`), 404);
+    const queue = (await json(admin("GET", "/admin/api/reviews"), 200)).reviews;
+    expect(queue).toMatchObject([{ id, title: "First", author: "Andrea", author_email: "andrea@example.test", approved: false, published: false, body: text("one") }]);
+    // Sent back with a word: out of the queue, changeable again, the note with it.
+    await json(admin("POST", `/admin/api/reviews/${id}/return`, { note: " Let us talk about the second half. " }), 200);
+    expect((await json(admin("GET", "/admin/api/reviews"), 200)).reviews).toEqual([]);
+    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, note: "Let us talk about the second half.", published: false });
+    await json(admin("POST", `/admin/api/reviews/${id}/return`, {}), 404);
+    await json(admin("POST", `/admin/api/reviews/${id}/approve`), 404);
+    // Withdrawing works like that from the author's side.
+    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
+    await json(call("POST", `/api/me/articles/${id}/withdraw`, { cookie: stranger.cookie }), 404);
+    expect((await json(call("POST", `/api/me/articles/${id}/withdraw`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, note: null });
+    await json(put({ body: text("two") }), 200);
+    await publish(me.cookie, id);
+    expect((await json(call("GET", `/api/articles/${id}`), 200)).article).toMatchObject({ title: "First", body: text("two"), published: true });
+    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ approved: true, published: true, review: false, changed: false });
+    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 409); // nothing new to read
+
+    // A change to the published article: saved, but the public keeps the approved copy until the owner approved the new one.
+    expect((await json(put({ title: "Second", body: text("three"), spoilers: true, published: true }), 200)).article).toMatchObject({ changed: true, published: true });
+    expect((await json(call("GET", `/api/articles/${id}`), 200)).article).toMatchObject({ title: "First", body: text("two"), spoilers: false });
+    expect((await json(call("GET", "/api/community/articles"), 200)).articles).toMatchObject([{ id, title: "First", spoilers: false }]);
+    expect(await (await call("GET", `/article/${id}`)).text()).toContain("<title>First · OpenClapper</title>");
+    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
+    expect((await json(admin("GET", "/admin/api/reviews"), 200)).reviews).toMatchObject([{ id, title: "Second", approved: true, published: true }]);
+    await json(admin("POST", `/admin/api/reviews/${id}/approve`), 200);
+    expect((await json(call("GET", `/api/articles/${id}`), 200)).article).toMatchObject({ title: "Second", body: text("three"), spoilers: true });
+
+    // The author can take an approved article offline and put it back without a new review; that changes no text.
+    await json(put({ title: "Second", body: text("three"), spoilers: true, published: false }), 200);
+    await json(call("GET", `/api/articles/${id}`), 404);
+    expect((await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 200)).article.published).toBe(false);
+    await json(put({ title: "Second", body: text("three"), spoilers: true, published: true }), 200);
+    await json(call("GET", `/api/articles/${id}`), 200);
   });
 });
 
@@ -377,7 +441,8 @@ describe("the community page", () => {
     const theirs = await list(other.cookie, "Theirs", { published: true });
     const { cover } = await json(call("PUT", `/api/me/lists/${theirs}/cover`, { cookie: other.cookie, raw: PNG }), 201);
     const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway", published: true, spoilers: true, films: [3114] } }), 200);
+    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway", spoilers: true, films: [3114] } }), 200);
+    await publish(me.cookie, article.id);
     await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201); // a draft
 
     const lists = (await json(call("GET", "/api/community/lists"), 200)).lists;
@@ -419,7 +484,8 @@ describe("the public pages", () => {
 
     const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
     expect((await call("GET", `/article/${article.id}`)).status).toBe(404);
-    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway", published: true } }), 200);
+    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway" } }), 200);
+    await publish(me.cookie, article.id);
     expect(await (await call("GET", `/article/${article.id}`)).text()).toContain("<title>The doorway · OpenClapper</title>");
   });
 });

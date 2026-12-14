@@ -77,13 +77,21 @@ CREATE INDEX list_items_film ON list_items(film_id);
 
 -- An article is a document of blocks (packages/vocab/src/lists.ts, Doc), stored as JSON. It is
 -- related to any number of films and lists through the two tables below, or to none.
+-- Nothing is public before the owner has read it (src/articles.ts): title, body and spoilers are the
+-- author's working copy; the live_* columns are the approved copy, which is what everyone else reads.
 CREATE TABLE articles (
   id TEXT PRIMARY KEY,                     -- short random id, the public URL: /article/<id>
   user_id TEXT NOT NULL REFERENCES users(id),
   title TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL DEFAULT '{"blocks":[]}',
-  published_at TEXT,
+  published_at TEXT,                       -- public since; NULL: not public (never approved, or taken offline)
   spoilers INTEGER NOT NULL DEFAULT 0,     -- the reader confirms before the article shows
+  live_title TEXT,                         -- the approved copy; live_body is NULL until the first approval
+  live_body TEXT,
+  live_spoilers INTEGER NOT NULL DEFAULT 0,
+  submitted_at TEXT,                       -- the working copy waits for the owner since
+  reviewed_at TEXT,
+  review_note TEXT,                        -- what the owner wrote when sending it back
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

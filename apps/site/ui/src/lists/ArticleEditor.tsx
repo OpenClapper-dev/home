@@ -3,15 +3,17 @@
  * author's lists, or nothing), the editor, and next to it the article as readers will see it. The
  * preview can be hidden (kept in localStorage); shown, it follows the caret: it scrolls to the block
  * that is being written, as far as that block shows in it. Saved by the button and by itself once a minute.
+ * Saving makes nothing public: an article is submitted for the owner's review, and while it waits it
+ * cannot be changed, only withdrawn.
  */
-import { Banner, Button, Check, Chip, Field, Input, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Check, Chip, Field, Input, Modal, Spinner } from "@openclapper/home-ui";
 import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, type EditableArticle, type ListSummary, type Still, type StillInfo } from "./api.ts";
 import { Editor } from "./Editor.tsx";
 import { FilmSearch } from "./FilmSearch.tsx";
-import { DocView, Poster } from "./parts.tsx";
+import { ArticleState, DocView, EnglishNote, Poster, ReviewNote } from "./parts.tsx";
 import { ME, navigate } from "./route.ts";
 
 export function ArticleEditor({ id }: { id: string }) {
@@ -36,6 +38,7 @@ export function ArticleEditor({ id }: { id: string }) {
     addEventListener("beforeunload", warn);
     return () => removeEventListener("beforeunload", warn);
   }, [dirty]);
+  const [asking, setAsking] = useState(false);
   const [preview, setPreview] = useState(() => { try { return localStorage.getItem("article-preview") !== "off"; } catch { return true; } });
   const pane = useRef<HTMLElement>(null);
   const togglePreview = () => { try { localStorage.setItem("article-preview", preview ? "off" : "on"); } catch { /* no storage */ } setPreview(!preview); };
@@ -70,19 +73,30 @@ export function ArticleEditor({ id }: { id: string }) {
 
   const { article, films } = data;
   const change = (next: Partial<EditableArticle>) => { version.current++; setData({ ...data, ...next }); setDirty(true); };
-  const save = async (published = article.published) => {
+  /** What the Worker says about where the article stands, taken over without touching the text in the editor. */
+  const stand = (saved: EditableArticle) => setData((d) => d && { ...d, article: { ...d.article, approved: saved.article.approved, published: saved.article.published, review: saved.article.review, submitted_at: saved.article.submitted_at, changed: saved.article.changed, note: saved.article.note, updated_at: saved.article.updated_at } });
+  const save = async (published = article.published): Promise<boolean> => {
     setBusy(true);
     const sent = version.current;
     try {
       const saved = await api<EditableArticle>("PUT", `/api/me/articles/${id}`, { title: article.title, body: article.body, published, spoilers: article.spoilers, films: films.map((f) => f.id), lists: data.lists });
       // The editor keeps its own text, and what was typed while the save ran stays; only what the save decided comes back.
-      setData((d) => d && { ...d, article: { ...d.article, published: saved.article.published, updated_at: saved.article.updated_at } });
+      stand(saved);
       setDirty(version.current !== sent);
       setSavedAt(new Date());
       setError(null);
-    } catch (e) { const a = e as ApiError; setError(a.message); } finally { setBusy(false); }
+      return true;
+    } catch (e) { const a = e as ApiError; setError(a.message); return false; } finally { setBusy(false); }
   };
   auto.current = () => { if (dirty && !busy) void save(); };
+  /** What is written is saved first, then handed to the owner. */
+  const submit = async () => {
+    setAsking(false);
+    if (dirty && !(await save())) return;
+    try { stand(await api<EditableArticle>("POST", `/api/me/articles/${id}/submit`)); setError(null); } catch (e) { setError((e as Error).message); }
+  };
+  const withdraw = async () => { try { stand(await api<EditableArticle>("POST", `/api/me/articles/${id}/withdraw`)); setError(null); } catch (e) { setError((e as Error).message); } };
+  const locked = article.review;
   const remove = async () => {
     if (!confirm("Delete this article? Its stills stay in the library.")) return;
     try { await api("DELETE", `/api/me/articles/${id}`); navigate(`${ME}articles`); } catch (e) { setError((e as Error).message); }
@@ -98,14 +112,26 @@ export function ArticleEditor({ id }: { id: string }) {
         <a href={`${ME}articles`}>My articles</a><span class="l-grow" />
         <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
         <Button kind="ghost" aria-pressed={preview} onClick={togglePreview}>{preview ? "Hide preview" : "Show preview"}</Button>
-        <span class={`pill ${article.published ? "pill--ok" : "pill--soon"}`}>{article.published ? "Public" : "Draft"}</span>
+        <ArticleState a={article} dirty={dirty} />
         <a class="f-btn f-btn--ghost" href={`/article/${id}`} target="_blank" rel="noopener">View</a>
-        <Button kind="secondary" disabled={busy} onClick={() => void save(!article.published)}>{article.published ? "Unpublish" : "Publish"}</Button>
+        {article.approved && !locked && <Button kind="ghost" disabled={busy} onClick={() => void save(!article.published)}>{article.published ? "Take offline" : "Put back online"}</Button>}
+        {locked
+          ? <Button kind="secondary" onClick={() => void withdraw()}>Withdraw from review</Button>
+          : <Button kind="secondary" disabled={busy || !(dirty || article.changed)} title={dirty || article.changed ? undefined : "This version is approved already"} onClick={() => setAsking(true)}>Submit for review</Button>}
         <Button loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
       </div>
-      {error && <Banner kind="danger" title="Not saved" role="alert">{error}</Banner>}
-      <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} value={article.title} onInput={(e) => change({ article: { ...article, title: e.currentTarget.value } })} />}</Field>
-      <Check checked={article.spoilers} onChange={(spoilers) => change({ article: { ...article, spoilers } })}>Spoiler alert: readers see a warning first and the article only after they confirm</Check>
+      {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
+      {locked && <Banner kind="info" title="Waiting for review" role="status">{article.published ? "The version that is public stays public until this one is approved. " : "The article is not public yet. "}It cannot be changed while it waits; withdraw it to keep writing.</Banner>}
+      {!locked && article.note && <Banner kind="warn" title="Back from review, with a note" role="status">{article.note}</Banner>}
+      {!locked && article.published && (dirty || article.changed) && <Banner kind="info" title="Readers still see the approved version" role="status">Your changes are saved here and go public once you submit them and they are approved.</Banner>}
+      <Modal open={asking} onClose={() => setAsking(false)} title="Submit for review">
+        <ReviewNote />
+        <EnglishNote />
+        <p class="meta">While the article waits you cannot change it, but you can withdraw it at any time.{article.published && " What is public now stays public until the new version is approved."}</p>
+        <div class="l-actions"><span class="l-grow" /><Button kind="ghost" onClick={() => setAsking(false)}>Not yet</Button><Button onClick={() => void submit()}>Submit for review</Button></div>
+      </Modal>
+      <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} disabled={locked} value={article.title} onInput={(e) => change({ article: { ...article, title: e.currentTarget.value } })} />}</Field>
+      <Check checked={article.spoilers} disabled={locked} onChange={(spoilers) => change({ article: { ...article, spoilers } })}>Spoiler alert: readers see a warning first and the article only after they confirm</Check>
       <div class="l-relate">
         <section class="l-panel">
           <h3>Related films <span class="meta">· optional, any number</span></h3>
@@ -120,7 +146,8 @@ export function ArticleEditor({ id }: { id: string }) {
         </section>
       </div>
       <div class={preview ? "l-edit" : "l-edit l-edit--one"}>
-        <Editor key={id} initial={article.body} library={ordered} onChange={(body: Doc) => change({ article: { ...article, body } })} onActive={follow} />
+        {/* While the article waits for review its text is fixed: the editor takes no input. */}
+        <div class={locked ? "l-locked" : undefined} inert={locked}><Editor key={id} initial={article.body} library={ordered} onChange={(body: Doc) => change({ article: { ...article, body } })} onActive={follow} /></div>
         {preview && (
           <section class="l-preview" aria-label="Preview" ref={pane}>
             <h1>{article.title || "Untitled"}</h1>
@@ -128,6 +155,7 @@ export function ArticleEditor({ id }: { id: string }) {
           </section>
         )}
       </div>
+      <EnglishNote />
       <p class="meta"><button type="button" class="f-linkbtn" onClick={() => void remove()}>Delete this article</button></p>
     </main>
   );

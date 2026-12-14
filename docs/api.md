@@ -28,7 +28,7 @@ Public, no session. A draft answers `404` to everyone but its author.
 | Route | Answer |
 | --- | --- |
 | `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, rating, tags, articles: [{ id, title, spoilers }] }], articles: [{ id, title, spoilers }] }`: per film the published articles related to this list and that film; `articles` are those related to the list but to none of its films |
-| `GET /api/articles/:id` | `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
+| `GET /api/articles/:id` | the approved copy of a published article (an article that is not public: its working copy, for its author only): `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
 | `GET /api/community/lists` | `{ lists: [{ id, title, intro, cover, updated_at, author, films, posters (the first five poster paths) }] }`: published lists of authors who are not blocked, newest first, at most 60 |
 | `GET /api/community/articles` | `{ articles: [{ id, title, spoilers, published_at, author, films (titles) }] }`: the same for articles |
 | `GET /media/covers/:id` | a list's cover picture, cached like a still |
@@ -57,10 +57,12 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `DELETE /api/me/lists/:id` | | its items, relations and cover go, articles stay |
 | `PUT /api/me/lists/:id/cover` | the image itself (up to 2 MB; JPEG, PNG or WebP by its bytes) | `201 { cover }`: the new id, the one before is deleted; `413`, `415` |
 | `DELETE /api/me/lists/:id/cover` | | |
-| `GET /api/me/articles` | | `{ articles: [{ id, title, published, updated_at, films: [{ id, title, year }], lists, stills }] }` |
+| `GET /api/me/articles` | | `{ articles: [{ id, title, updated_at, approved, published, review, submitted_at, changed, note, films: [{ id, title, year }], lists, stills }] }` |
 | `POST /api/me/articles` | | `201 { id }`, an empty draft |
-| `GET /api/me/articles/:id` | | `{ article: { id, title, body, published, spoilers, updated_at }, films, lists: [id] }` |
-| `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, spoilers?, films: [id], lists: [id] }`; at most 1 MB | as `GET`; `400` with `field` (an unknown film, a list or still that is not the author's, a title missing on publish) |
+| `GET /api/me/articles/:id` | | `{ article: { id, title, body, spoilers, updated_at, approved, published, review, submitted_at, changed, note }, films, lists: [id] }`: the working copy and where it stands |
+| `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, spoilers?, films: [id], lists: [id] }`; at most 1 MB | as `GET`; saves the working copy and makes nothing public (`published` only takes an approved article offline or puts it back); `400` with `field` (an unknown film, a list or still that is not the author's); `409` when the text is changed while it waits for review |
+| `POST /api/me/articles/:id/submit` | | as `GET`: the working copy waits for the owner; `400` without a title, `409` when this version is approved already |
+| `POST /api/me/articles/:id/withdraw` | | as `GET`: out of the queue, changeable again |
 | `DELETE /api/me/articles/:id` | | |
 | `GET /api/me/stills` | | `{ stills: [{ id, film_id, film_title, film_year, width, height, bytes, caption, timecode (seconds or null), created_at, used }] }`, only stills whose two images arrived |
 | `POST /api/me/stills` | `{ film_id, width, height, caption?, timecode? }` | `201 { id }` |
@@ -80,6 +82,9 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `GET /admin/api/requests` | every submission with its entries |
 | `PATCH /admin/api/requests/:id` | `{ status: "new" \| "seen" \| "done" }` |
 | `DELETE /admin/api/requests/:id` | the entries go with it |
+| `GET /admin/api/reviews` | the submitted articles, oldest first: `{ id, title, body, spoilers, author, author_email, submitted_at, approved, published, films, stills }` |
+| `POST /admin/api/reviews/:id/approve` | the submitted working copy becomes the approved one and is public |
+| `POST /admin/api/reviews/:id/return` | `{ note? }`: back to its author with the note; what is public stays |
 | `GET /admin/api/signups` | every request for an account, newest first: `{ id, email, username, motivation, background, status, created_at, confirmed_at, decided_at }` |
 | `POST /admin/api/signups/:id/approve` | `201 { user, password }`: makes the user (name = username) with a temporary password, answered once; `409` while the email is unconfirmed, when approved already, or when a user has the email |
 | `PATCH /admin/api/signups/:id` | `{ status: "rejected" \| "pending" }`; `409` for an approved request, or when the username was taken meanwhile |

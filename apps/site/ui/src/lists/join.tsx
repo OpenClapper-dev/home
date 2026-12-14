@@ -12,7 +12,7 @@ import { type ApiError, post } from "../api.ts";
 import "../site.css";
 import { useTurnstile } from "../turnstile.ts";
 import "./lists.css";
-import { Bar } from "./parts.tsx";
+import { Bar, EnglishNote, ReviewNote } from "./parts.tsx";
 
 type Confirmed = "yes" | "already" | "no" | null;
 
@@ -60,9 +60,11 @@ function Join() {
               <ol>
                 <li>You fill in this form and confirm your email through the link we send.</li>
                 <li>The maintainer writes to you, maybe with a question or two. It is only to see that you exist.</li>
-                <li>You get your account and can publish film lists and articles.</li>
+                <li>You get your account. Lists you publish yourself; articles go through a review first.</li>
               </ol>
             </div>
+            <ReviewNote />
+            <EnglishNote />
             <form class="l-stack" onSubmit={submit} noValidate>
               <Field label="Email" required error={errors.email} help="For the confirmation link, the maintainer's mail and signing in. It is not shown on the site.">
                 {(id, invalid) => <Input id={id} invalid={invalid} type="email" autoComplete="email" required maxLength={LIMITS.email} value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}

@@ -2,14 +2,19 @@
  * The owner's view (apps/site/src/admin.ts), behind Cloudflare Access. Shows only what the short page
  * collects (issue #10): the notification sign-ups, confirmed or pending, and the CSV of the confirmed
  * addresses for the alpha mail; the requests for a community account, which the owner approves or
- * turns down after getting in touch (issue #16); and the site's users: made by approving a request or
+ * turns down after getting in touch (issue #16); the articles waiting to be read before they are public; and the site's users: made by approving a request or
  * directly here, with a temporary password to pass on. It grows with the forms; the Worker already serves the full page's data.
  */
-import { Banner, Button, Field, IconButton, Input, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Banner, Button, Field, IconButton, Input, Modal, Spinner, Textarea, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import type { Doc, Film } from "@openclapper/home-vocab";
 import { useEffect, useState } from "preact/hooks";
+import type { StillInfo } from "../lists/api.ts";
+import "../lists/lists.css";
+import { DocView } from "../lists/parts.tsx";
 
 interface Wait { id: string; email: string; created_at: string; confirmed_at: string | null }
 interface Signup { id: string; email: string; username: string; motivation: string; background: "industry" | "fan"; status: "pending" | "approved" | "rejected"; created_at: string; confirmed_at: string | null; decided_at: string | null }
+interface Review { id: string; title: string; body: Doc; spoilers: boolean; author: string; author_email: string; submitted_at: string; approved: boolean; published: boolean; films: Film[]; stills: Record<string, StillInfo> }
 interface SiteUser { id: string; email: string; name: string; status: "active" | "blocked"; created_at: string; lists: number; articles: number }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -74,6 +79,63 @@ function Signups({ onUser }: { onUser: () => void }) {
       </div>
       {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
       {secret && <Banner kind="ok" title={`Account made for ${secret.email}`} role="status" action={<Button size="sm" kind="secondary" onClick={() => setSecret(null)}>Hide</Button>}>Temporary password, shown once: <b class="num users__secret">{secret.password}</b>. Send it with your own mail; they sign in at /me/lists and change it under their name.</Banner>}
+    </section>
+  );
+}
+
+/**
+ * The articles their authors submitted, oldest first. Nothing is public before it was read here: the
+ * one question is whether a person wrote it. Approving makes the submitted text the public one;
+ * sending it back takes it out of the queue with a note for the author. The talking happens by mail.
+ */
+function Reviews() {
+  const [rows, setRows] = useState<Review[] | null>(null);
+  const [open, setOpen] = useState<Review | null>(null);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const load = () => api<{ reviews: Review[] }>("/admin/api/reviews").then((r) => { setRows(r.reviews); setError(null); }).catch((e: Error) => setError(e.message));
+  useEffect(() => { void load(); }, []);
+  const decide = async (r: Review, what: "approve" | "return") => {
+    try {
+      await api(`/admin/api/reviews/${r.id}/${what}`, { method: "POST", body: JSON.stringify(what === "return" ? { note } : {}) });
+      setOpen(null);
+      setNote("");
+      await load();
+    } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <section class="sec-box">
+      <div class="sec-box__head">Articles to review<span class="grow" /><span class="num">{rows?.length ?? 0} waiting</span></div>
+      <div class="scroll">
+        <table class="tbl">
+          <thead><tr><th>Title</th><th>Author</th><th>Films</th><th>Submitted</th><th>Kind</th><th /></tr></thead>
+          <tbody>
+            {rows?.length === 0 && <tr><td colSpan={6} class="meta">Nothing waits.</td></tr>}
+            {rows?.map((r) => (
+              <tr key={r.id}>
+                <td><b>{r.title}</b></td>
+                <td>{r.author} · <a href={`mailto:${r.author_email}`}>{r.author_email}</a></td>
+                <td>{r.films.map((f) => f.title).join(", ") || <span class="meta">none</span>}</td>
+                <td class="num meta">{when(r.submitted_at)}</td>
+                <td>{r.approved ? <span class="pill pill--later">change to {r.published ? "a published" : "an approved"} article</span> : <span class="pill pill--soon">new</span>}</td>
+                <td class="tbl__act"><Button size="sm" onClick={() => { setOpen(r); setNote(""); }}>Read</Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
+      <Modal open={!!open} onClose={() => setOpen(null)} title={open ? `By ${open.author}` : ""}>
+        {open && (
+          <div class="rv-read">
+            <h1>{open.title}</h1>
+            <p class="meta">{[open.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", "), open.spoilers ? "spoiler alert" : "", open.approved ? "replaces the approved version" : "first version"].filter(Boolean).join(" · ")}</p>
+            <DocView doc={open.body} stills={open.stills} />
+            <Field label="A note for the author, when sending it back">{(id) => <Textarea id={id} class="l-short" maxLength={2000} value={note} onInput={(e) => setNote(e.currentTarget.value)} />}</Field>
+            <div class="l-actions"><a href={`mailto:${open.author_email}`}>Write to {open.author}</a><span class="l-grow" /><Button kind="secondary" onClick={() => void decide(open, "return")}>Send back</Button><Button kind="approve" onClick={() => void decide(open, "approve")}>Approve and publish</Button></div>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }
@@ -184,6 +246,7 @@ export function Admin() {
           </div>
         </section>
       )}
+      {wait && <Reviews />}
       {wait && <Signups onUser={() => setUsersVersion((v) => v + 1)} />}
       {wait && <Users version={usersVersion} />}
     </div>

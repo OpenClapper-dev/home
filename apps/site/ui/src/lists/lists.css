@@ -105,6 +105,15 @@ dialog.f-modal:has(.l-large) { width: min(1200px, calc(100vw - 2 * var(--space-5
 .l-account svg { width: 18px; height: 18px; }
 .l-top__nav a.f-btn { color: var(--text); }
 
+/* Something the owner says in his own words (parts.tsx: the notes on English and on the review). */
+.l-say { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-left: var(--bw-selected) solid var(--border-strong); background: var(--surface-sunken); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: var(--text-body); color: var(--text-dim); text-wrap: pretty; }
+.l-say b { color: var(--text); }
+/* An article waiting for review: its editor is there to read, not to write. */
+.l-locked { opacity: 0.6; min-width: 0; }
+dialog.f-modal:has(.rv-read) { width: min(900px, calc(100vw - 2 * var(--space-5))); }
+.rv-read { display: flex; flex-direction: column; gap: var(--space-3); }
+.rv-read > h1 { font: var(--weight-heavy) 32px/1.1 var(--font-sans); letter-spacing: -0.015em; }
+
 /* Asking for an account (join.tsx). */
 .j-col { max-width: 620px; }
 .j-how { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: var(--bw) solid var(--border-subtle); border-left: var(--bw-selected) solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); }

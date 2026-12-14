@@ -269,7 +269,7 @@ describe("routes", () => {
       "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/password", "GET /api/me",
       "GET /api/me/films/search", "POST /api/me/films",
       "GET /api/me/lists", "POST /api/me/lists", "GET /api/me/lists/:id", "PUT /api/me/lists/:id", "DELETE /api/me/lists/:id", "GET /api/lists/:id", "PUT /api/me/lists/:id/cover", "DELETE /api/me/lists/:id/cover", "GET /media/covers/:id",
-      "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id",
+      "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id", "POST /api/me/articles/:id/submit", "POST /api/me/articles/:id/withdraw", "GET /admin/api/reviews", "POST /admin/api/reviews/:id/approve", "POST /admin/api/reviews/:id/return",
       "GET /api/me/stills", "POST /api/me/stills", "PUT /api/me/stills/:id/:part", "PATCH /api/me/stills/:id", "DELETE /api/me/stills/:id", "GET /media/stills/:id/:part",
       "GET /list/:id", "GET /article/:id", "GET /api/community/lists", "GET /api/community/articles",
       // Asking for an account: exercised in signup.test.ts.

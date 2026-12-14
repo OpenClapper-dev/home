@@ -132,7 +132,7 @@ export function registerLists(router: Router<Ctx>) {
       itemsOf(ctx.env, id),
       ctx.env.DB.prepare("SELECT name FROM users WHERE id = ?1").bind(row.user_id).first<{ name: string }>(),
       ctx.env.DB.prepare(
-        "SELECT a.id, a.title, a.spoilers, (SELECT json_group_array(film_id) FROM article_films af WHERE af.article_id = a.id) AS films FROM articles a JOIN article_lists al ON al.article_id = a.id WHERE al.list_id = ?1 AND a.published_at IS NOT NULL ORDER BY a.published_at",
+        "SELECT a.id, a.live_title AS title, a.live_spoilers AS spoilers, (SELECT json_group_array(film_id) FROM article_films af WHERE af.article_id = a.id) AS films FROM articles a JOIN article_lists al ON al.article_id = a.id WHERE al.list_id = ?1 AND a.published_at IS NOT NULL AND a.live_body IS NOT NULL ORDER BY a.published_at",
       ).bind(id).all<{ id: string; title: string; spoilers: number; films: string }>(),
     ]);
     const onList = new Set(items.map((i) => i.film.id));

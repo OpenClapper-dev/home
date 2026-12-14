@@ -51,6 +51,30 @@ export function Bar({ children, site }: { children?: ComponentChildren; site?: "
   );
 }
 
+/** Why everything here is in English, in the owner's words: said where people write. */
+export function EnglishNote() {
+  return <p class="l-say"><b>This is an English-language platform.</b> Please write lists and articles in English. I am not a native speaker myself (I am German); English is simply the language most of us share, so everyone here can read everything.</p>;
+}
+
+/** What the review of an article is and is not, in the owner's words: said before an article is submitted, and where people ask for an account. */
+export function ReviewNote() {
+  return (
+    <div class="l-say">
+      <p><b>I read every article before it is public.</b> There is one reason: to keep AI slop off this platform.</p>
+      <p>I will not change your text, and I do not judge your opinions. This is not censorship.</p>
+      <p>I do my best not to turn anything down outright. If I am not sure about something, I write to you and we talk it through.</p>
+    </div>
+  );
+}
+
+/** An article's state as a pill, the same in the list of articles and in the editor. */
+export function ArticleState({ a, dirty = false }: { a: { approved: boolean; published: boolean; review: boolean; changed: boolean; note: string | null }; dirty?: boolean }) {
+  if (a.review) return <span class="pill pill--soon">In review</span>;
+  if (a.published) return <span class="pill pill--ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</span>;
+  if (a.approved) return <span class="pill pill--later">Offline</span>;
+  return <span class="pill pill--later">{a.note ? "Draft · sent back" : "Draft"}</span>;
+}
+
 /** TMDB's terms ask for this notice wherever its data shows. */
 export function Foot() {
   return (

@@ -22,9 +22,9 @@ export function registerCommunity(router: Router<Ctx>) {
 
   router.on("GET", "/api/community/articles", async ({ env }) => {
     const { results } = await env.DB.prepare(
-      `SELECT a.id, a.title, a.spoilers, a.published_at, u.name AS author,
+      `SELECT a.id, a.live_title AS title, a.live_spoilers AS spoilers, a.published_at, u.name AS author,
         (SELECT json_group_array(f.title) FROM article_films af JOIN films f ON f.id = af.film_id WHERE af.article_id = a.id) AS films
-       FROM articles a JOIN users u ON u.id = a.user_id WHERE a.published_at IS NOT NULL AND u.status = 'active' ORDER BY a.published_at DESC LIMIT ?1`,
+       FROM articles a JOIN users u ON u.id = a.user_id WHERE a.published_at IS NOT NULL AND a.live_body IS NOT NULL AND u.status = 'active' ORDER BY a.published_at DESC LIMIT ?1`,
     ).bind(LIMIT).all<{ id: string; title: string; spoilers: number; published_at: string; author: string; films: string }>();
     return json({ articles: results.map((r) => ({ ...r, spoilers: r.spoilers === 1, films: JSON.parse(r.films) as string[] })) });
   });

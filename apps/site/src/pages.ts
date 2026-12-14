@@ -25,7 +25,8 @@ async function page({ env, request, url }: Ctx, title: string | null, image: str
 /** The title (and a list's cover) when the visitor may see the row: published, or the author's own draft. */
 async function seen(ctx: Ctx, table: "lists" | "articles", id: string): Promise<{ title: string; cover: string | null } | null> {
   if (!SHORT_ID.test(id)) return null;
-  const row = await ctx.env.DB.prepare(`SELECT title, user_id, published_at${table === "lists" ? ", cover" : ""} FROM ${table} WHERE id = ?1`).bind(id).first<{ title: string; user_id: string; published_at: string | null; cover?: string | null }>();
+  // A published article is named by its approved copy.
+  const row = await ctx.env.DB.prepare(table === "lists" ? "SELECT title, user_id, published_at, cover FROM lists WHERE id = ?1" : "SELECT CASE WHEN published_at IS NOT NULL AND live_body IS NOT NULL THEN live_title ELSE title END AS title, user_id, CASE WHEN live_body IS NOT NULL THEN published_at END AS published_at FROM articles WHERE id = ?1").bind(id).first<{ title: string; user_id: string; published_at: string | null; cover?: string | null }>();
   if (!row) return null;
   if (row.published_at === null && (await currentUser(ctx))?.id !== row.user_id) return null;
   return { title: row.title || "Untitled", cover: row.cover ?? null };

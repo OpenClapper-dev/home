@@ -12,7 +12,7 @@ import "./lists.css";
 import { api, type ArticleSummary, coverUrl, day, type ListSummary, type User } from "./api.ts";
 import { ArticleEditor } from "./ArticleEditor.tsx";
 import { ListEditor } from "./ListEditor.tsx";
-import { Bar, noteAccount } from "./parts.tsx";
+import { ArticleState, Bar, noteAccount } from "./parts.tsx";
 import { ME, navigate, useRoute } from "./route.ts";
 import { Stills } from "./Stills.tsx";
 
@@ -106,12 +106,13 @@ function Articles() {
     <main class="l-col">
       {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
       <div class="l-actions"><h1 class="l-h">My articles</h1><span class="l-grow" /><Button onClick={() => void create()}>New article</Button></div>
+      <p class="meta">An article is public once the maintainer has read it: write it, then submit it for review from its editor.</p>
       <div class="l-rows">
         {articles.length === 0 && <p class="meta l-results__none">No articles yet.</p>}
         {articles.map((a) => (
           <div class="l-row" key={a.id}>
             <div class="l-row__grow"><a class="l-row__t1" href={`${ME}articles/${a.id}`}>{a.title || "Untitled"}</a><div class="l-row__t2 num">{[a.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", ") || "no film", `${a.stills} ${a.stills === 1 ? "still" : "stills"}`, `on ${a.lists} ${a.lists === 1 ? "list" : "lists"}`, `updated ${day(a.updated_at)}`].join(" · ")}</div></div>
-            {state(a.published)}<a class="f-btn f-btn--secondary f-btn--sm" href={`${ME}articles/${a.id}`}>Edit</a><a class="f-btn f-btn--ghost f-btn--sm" href={`/article/${a.id}`}>View</a>
+            <ArticleState a={a} /><a class="f-btn f-btn--secondary f-btn--sm" href={`${ME}articles/${a.id}`}>Edit</a><a class="f-btn f-btn--ghost f-btn--sm" href={`/article/${a.id}`}>View</a>
           </div>
         ))}
       </div>

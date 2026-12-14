@@ -53,11 +53,10 @@ test("timecode: typed as h:mm:ss, m:ss or seconds, kept as seconds", () => {
   for (const bad of ["1:75:00", "abc", "1:2:3:4", -1, 1.5, 90000]) assert.equal(field(() => parseTimecode(bad)), "timecode");
 });
 
-test("article: related to any number of films and lists, also none; a title only once it is published", () => {
+test("article: related to any number of films and lists, also none", () => {
   assert.deepEqual(parseArticle({}), { title: "", body: { blocks: [] }, published: false, spoilers: false, films: [], lists: [] });
   assert.deepEqual(parseArticle({ title: "Ford", published: true, films: [3114, 3114, 11697], lists: ["abcdefgh2345"] }).films, [3114, 11697]);
   assert.equal(parseArticle({ spoilers: true }).spoilers, true);
-  assert.equal(field(() => parseArticle({ published: true })), "title");
   assert.equal(field(() => parseArticle({ films: ["x"] })), "films");
   assert.equal(field(() => parseArticle({ lists: ["UPPER"] })), "lists");
 });
