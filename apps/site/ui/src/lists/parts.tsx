@@ -56,17 +56,27 @@ export function StillFigure({ still, caption, onOpen }: { still: StillInfo; capt
   );
 }
 
-/** A document as the reader sees it. Consecutive list items become one list; a still that is gone leaves nothing. */
+/**
+ * A document as the reader sees it. Consecutive items of one kind become one list; a still that is
+ * gone leaves nothing. The article's title is the page's h1, so the three heading levels are h2 to h4.
+ */
 export function DocView({ doc, stills, onOpen }: { doc: Doc; stills: Record<string, StillInfo>; onOpen?: (id: string) => void }) {
   const out: ComponentChildren[] = [];
   let items: Block[] = [];
-  const flush = () => { if (items.length) { out.push(<ul key={`ul${out.length}`}>{items.map((b, i) => <li key={i}>{b.type === "li" && spans(b.spans)}</li>)}</ul>); items = []; } };
+  const flush = () => {
+    if (!items.length) return;
+    const lis = items.map((b, i) => <li key={i}>{b.type !== "still" && spans(b.spans)}</li>);
+    out.push(items[0].type === "ol" ? <ol key={`l${out.length}`}>{lis}</ol> : <ul key={`l${out.length}`}>{lis}</ul>);
+    items = [];
+  };
   doc.blocks.forEach((b, i) => {
-    if (b.type === "li") { items.push(b); return; }
+    if (b.type === "li" || b.type === "ol") { if (items.length && items[0].type !== b.type) flush(); items.push(b); return; }
     flush();
     if (b.type === "still") { const s = stills[b.id]; if (s) out.push(<StillFigure key={i} still={s} caption={b.caption} onOpen={onOpen} />); }
     else if (b.spans.length === 0) return;
-    else if (b.type === "h") out.push(<h2 key={i}>{spans(b.spans)}</h2>);
+    else if (b.type === "h1") out.push(<h2 key={i}>{spans(b.spans)}</h2>);
+    else if (b.type === "h2") out.push(<h3 key={i}>{spans(b.spans)}</h3>);
+    else if (b.type === "h3") out.push(<h4 key={i}>{spans(b.spans)}</h4>);
     else if (b.type === "quote") out.push(<blockquote key={i}>{spans(b.spans)}</blockquote>);
     else out.push(<p key={i}>{spans(b.spans)}</p>);
   });

@@ -277,7 +277,7 @@ describe("articles", () => {
 
     await json(call("POST", "/api/me/articles"), 401);
     const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    const body = { blocks: [{ type: "h", spans: [{ text: "The doorway" }] }, { type: "p", spans: [{ text: "Twice, " }, { text: "framed", b: true, href: "https://example.org/" }] }, { type: "still", id: still, caption: "Twelve years later" }, { type: "li", spans: [{ text: "one" }] }] };
+    const body = { blocks: [{ type: "h1", spans: [{ text: "The doorway" }] }, { type: "p", spans: [{ text: "Twice, " }, { text: "framed", b: true, href: "https://example.org/" }] }, { type: "still", id: still, caption: "Twelve years later" }, { type: "li", spans: [{ text: "one" }] }] };
     const put = (over: Record<string, unknown>, cookie = me.cookie) => call("PUT", `/api/me/articles/${id}`, { cookie, body: { title: "The doorway, twice", body, films: [3114], lists: [list.id, draftList.id], ...over } });
     expect((await json(put({ films: [42] }), 400)).field).toBe("films");
     expect((await json(put({ lists: [theirs.id] }), 400)).field).toBe("lists");

@@ -48,8 +48,11 @@ export interface Span {
   i?: true;
   href?: string;
 }
-export const TEXT_KINDS = ["p", "h", "quote", "li"] as const;
-/** Paragraph, heading, quote, list item (consecutive items render as one list). */
+export const TEXT_KINDS = ["p", "h1", "h2", "h3", "quote", "li", "ol"] as const;
+/**
+ * Paragraph, three levels of heading (under the article's title), quote, and an item of a bullet
+ * list (li) or a numbered one (ol); consecutive items of one kind render as one list.
+ */
 export type TextKind = (typeof TEXT_KINDS)[number];
 export interface TextBlock { type: TextKind; spans: Span[] }
 /** A still from the author's library, with the caption it carries in this article. */

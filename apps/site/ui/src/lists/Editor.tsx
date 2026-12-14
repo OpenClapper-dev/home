@@ -2,14 +2,14 @@
  * The article editor: our own, on the document of blocks (packages/vocab, Doc), no Markdown and no
  * editor library. Every text block is its own editable element; the browser edits the text inside
  * it (typing, bold, italic, links), this code owns the blocks: Enter splits one, Backspace at its
- * start joins two, the toolbar changes its kind. A still is a block of its own, never text.
- * What leaves the editor is read from the DOM into spans, so pasted or injected markup cannot get
- * into a document. Known limits: a selection cannot span two blocks, and there is no undo across a
- * split or a join.
+ * start joins two, the toolbar or the menu on a right click changes its kind. A still is a block of
+ * its own, never text. What leaves the editor is read from the DOM into spans, so pasted or
+ * injected markup cannot get into a document. Known limits: a selection cannot span two blocks, and
+ * there is no undo across a split or a join.
  */
-import { Button } from "@openclapper/home-ui";
+import { Button, cx, IconButton, Input } from "@openclapper/home-ui";
 import { type Block, type Doc, isSafeHref, joinSpans, type Span, type TextBlock, type TextKind } from "@openclapper/home-vocab";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Still, stillUrl } from "./api.ts";
 
 /** A block with a key of its own: a new key makes the element anew from its spans. */
@@ -18,7 +18,18 @@ let nextKey = 1;
 const row = (block: Block): Row => ({ key: nextKey++, block });
 const emptyP = (): Row => row({ type: "p", spans: [] });
 
-const PLACEHOLDER: Record<TextKind, string> = { p: "Write…", h: "Heading", quote: "Quote", li: "List item" };
+/** The kinds of text block, as the toolbar (short) and the menu (long) name them. */
+const KINDS: { kind: TextKind; short: string; label: string; placeholder: string }[] = [
+  { kind: "p", short: "Text", label: "Paragraph", placeholder: "Write…" },
+  { kind: "h1", short: "H1", label: "Heading 1", placeholder: "Heading 1" },
+  { kind: "h2", short: "H2", label: "Heading 2", placeholder: "Heading 2" },
+  { kind: "h3", short: "H3", label: "Heading 3", placeholder: "Heading 3" },
+  { kind: "quote", short: "Quote", label: "Quote", placeholder: "Quote" },
+  { kind: "li", short: "• List", label: "Bullet list", placeholder: "List item" },
+  { kind: "ol", short: "1. List", label: "Numbered list", placeholder: "List item" },
+];
+const PLACEHOLDER = Object.fromEntries(KINDS.map((k) => [k.kind, k.placeholder])) as Record<TextKind, string>;
+const isListKind = (k: TextKind) => k === "li" || k === "ol";
 
 /** Spans into DOM nodes, built element by element. */
 function fill(el: HTMLElement, spans: Span[]) {
@@ -84,26 +95,90 @@ function placeCaret(el: HTMLElement, offset: number) {
   sel.addRange(r);
 }
 
-function TextRow({ r, register, on }: { r: Row & { block: TextBlock }; register: (key: number, el: HTMLElement | null) => void; on: { input: (key: number) => void; key: (key: number, e: KeyboardEvent) => void; focus: (key: number) => void } }) {
+/** What someone types as a link address: a bare "example.org" means https. Null when it is not a safe address. */
+function address(typed: string): string | null {
+  const t = typed.trim();
+  if (!t) return null;
+  const href = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`;
+  return isSafeHref(href) ? href : null;
+}
+
+/** The link the node is inside of, within the block. */
+function linkAround(node: Node | null, el: HTMLElement): HTMLAnchorElement | null {
+  for (let n = node; n && n !== el; n = n.parentNode) if (n instanceof HTMLAnchorElement) return n;
+  return null;
+}
+
+interface RowEvents { input: (key: number) => void; key: (key: number, e: KeyboardEvent) => void; focus: (key: number) => void }
+
+function TextRow({ r, register, on }: { r: Row & { block: TextBlock }; register: (key: number, el: HTMLElement | null) => void; on: RowEvents }) {
   const ref = useRef<HTMLDivElement>(null);
   // Filled once: from then on the browser edits it, and this component never renders children into it.
   // The rows' layout effects run before the editor's own, so the element is registered when the caret is placed in it.
   useLayoutEffect(() => { fill(ref.current!, r.block.spans); register(r.key, ref.current); return () => register(r.key, null); }, []);
+  /** Plain text only. An address pasted onto selected text makes that text a link to it. */
+  const paste = (e: ClipboardEvent) => {
+    e.preventDefault();
+    const text = (e.clipboardData?.getData("text/plain") ?? "").replace(/\s*\n+\s*/g, " ");
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed && /^https?:\/\/\S+$/i.test(text.trim()) && isSafeHref(text.trim())) document.execCommand("createLink", false, text.trim());
+    else document.execCommand("insertText", false, text);
+  };
   return (
-    <div ref={ref} class={`ed__b ed__b--${r.block.type}`} contentEditable role="textbox" aria-multiline="false" aria-label={PLACEHOLDER[r.block.type]} data-ph={PLACEHOLDER[r.block.type]} spellcheck
-      onInput={() => on.input(r.key)} onKeyDown={(e) => on.key(r.key, e)} onFocus={() => on.focus(r.key)}
-      onPaste={(e) => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData?.getData("text/plain") ?? "").replace(/\s*\n+\s*/g, " ")); }}
-      onDrop={(e) => e.preventDefault()} />
+    <div ref={ref} data-key={r.key} class={`ed__b ed__b--${r.block.type}`} contentEditable role="textbox" aria-multiline="false" aria-label={PLACEHOLDER[r.block.type]} data-ph={PLACEHOLDER[r.block.type]} spellcheck
+      onInput={() => on.input(r.key)} onKeyDown={(e) => on.key(r.key, e)} onFocus={() => on.focus(r.key)} onPaste={paste} onDrop={(e) => e.preventDefault()} />
   );
 }
 
+/** The library in a dialog: every still under its film, the related films first, narrowed by a search. */
+function StillPicker({ library, onPick, onClose }: { library: Still[]; onPick: (s: Still) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const input = useRef<HTMLSpanElement>(null);
+  useEffect(() => { input.current?.querySelector("input")?.focus(); }, []);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const groups = new Map<number, { title: string; year: number | null; stills: Still[] }>();
+  for (const s of library) {
+    if (!words.every((w) => `${s.film_title} ${s.film_year ?? ""} ${s.caption ?? ""}`.toLowerCase().includes(w))) continue;
+    if (!groups.has(s.film_id)) groups.set(s.film_id, { title: s.film_title, year: s.film_year, stills: [] });
+    groups.get(s.film_id)!.stills.push(s);
+  }
+  return (
+    <div class="ed__overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <div class="f-modal ed__stills" role="dialog" aria-modal="true" aria-label="Insert a still">
+        <div class="f-modal__head"><h2 class="f-modal__title">Insert a still</h2><IconButton icon="close" label="Close" onClick={onClose} /></div>
+        <div class="f-modal__body">
+          <span ref={input}><Input type="search" aria-label="Search stills" placeholder="Search by film or caption" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></span>
+          {library.length === 0 && <p class="meta">No stills yet. Upload some under <a href="#/stills">Stills</a>.</p>}
+          {library.length > 0 && groups.size === 0 && <p class="meta">No still matches.</p>}
+          {[...groups].map(([id, g]) => (
+            <section class="ed__group" key={id}>
+              <h3>{g.title} <span class="meta num">{g.year}</span></h3>
+              <div class="ed__thumbs">{g.stills.map((s) => <button type="button" key={s.id} onClick={() => onPick(s)}><img src={stillUrl(s.id, "thumb")} alt={s.caption ?? `Still from ${s.film_title}`} loading="lazy" style={{ aspectRatio: `${s.width} / ${s.height}` }} /><span>{s.caption ?? "No caption"}</span></button>)}</div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** What is open on top of the text: the menu of a right click, the link's address, or the stills. */
+type Open = { type: "menu"; x: number; y: number } | { type: "link"; x: number; y: number; href: string; linked: boolean } | { type: "still" } | null;
+
 export function Editor({ initial, onChange, library }: { initial: Doc; onChange: (doc: Doc) => void; library: Still[] }) {
   const [rows, setRows] = useState<Row[]>(() => (initial.blocks.length ? initial.blocks.map(row) : [emptyP()]));
-  const [picking, setPicking] = useState(false);
+  const [open, setOpen] = useState<Open>(null);
+  /** The block the caret was last in, as state: the toolbar shows its kind. */
+  const [active, setActive] = useState<number | null>(null);
+  const [linkText, setLinkText] = useState("");
+  const [linkError, setLinkError] = useState(false);
   const els = useRef(new Map<number, HTMLElement>());
   const focused = useRef<number | null>(null);
   /** Where the caret goes once the next render made the elements. */
   const caret = useRef<{ key: number; offset: number } | null>(null);
+  /** The selection as it was when the link's address was asked for: typing the address takes the focus away. */
+  const saved = useRef<Range | null>(null);
+  const pop = useRef<HTMLDivElement>(null);
 
   const commit = (next: Row[]) => { setRows(next); onChange({ blocks: next.map((r) => r.block) }); };
   // A layout effect: it runs with the render, before the next key is handled. A plain effect waits for
@@ -115,19 +190,80 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
     const el = els.current.get(c.key);
     if (el) placeCaret(el, c.offset);
   });
+  // The menu and the link's address close on a press outside them, on Escape, and when the page moves under them.
+  useEffect(() => {
+    if (!open || open.type === "still") return;
+    const away = (e: Event) => { if (!pop.current?.contains(e.target as Node)) setOpen(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(null); restore(); } };
+    const moved = () => setOpen(null);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    addEventListener("scroll", moved, { passive: true });
+    addEventListener("resize", moved);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); removeEventListener("scroll", moved); removeEventListener("resize", moved); };
+  }, [open]);
+  useEffect(() => { if (open?.type === "link") pop.current?.querySelector("input")?.select(); }, [open]);
 
   const at = (key: number) => rows.findIndex((r) => r.key === key);
   const isText = (r: Row | undefined): r is Row & { block: TextBlock } => !!r && r.block.type !== "still";
   /** The rows with one block's text as the DOM has it now. */
   const synced = (key: number): Row[] => rows.map((r) => (r.key === key && isText(r) ? { key, block: { type: r.block.type, spans: read(els.current.get(key)!) } } : r));
+  const currentKey = () => (focused.current !== null && at(focused.current) !== -1 ? focused.current : null);
+  /** Focus and selection back where they were before the address was typed. */
+  function restore() {
+    const key = currentKey(), range = saved.current;
+    if (key === null || !range) return;
+    els.current.get(key)?.focus();
+    const sel = getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
 
-  const on = {
-    input: (key: number) => commit(synced(key)),
-    focus: (key: number) => { focused.current = key; },
-    key: (key: number, e: KeyboardEvent) => {
+  /** Asks for the address of a link on the selection; inside a link, for that link as a whole. */
+  const askLink = () => {
+    const key = currentKey(), sel = getSelection();
+    if (key === null || !sel || sel.rangeCount === 0) return;
+    const el = els.current.get(key)!;
+    if (!el.contains(sel.focusNode)) placeCaret(el, textLength(read(el)));
+    let range = sel.getRangeAt(0);
+    const link = linkAround(sel.focusNode, el) ?? linkAround(sel.anchorNode, el);
+    if (link) { range = document.createRange(); range.selectNodeContents(link); sel.removeAllRanges(); sel.addRange(range); }
+    saved.current = range.cloneRange();
+    const box = range.getClientRects()[0] ?? el.getBoundingClientRect();
+    setLinkText(link?.getAttribute("href") ?? "");
+    setLinkError(false);
+    setOpen({ type: "link", x: Math.max(8, Math.min(box.left, innerWidth - 360)), y: Math.min(box.bottom + 8, innerHeight - 120), href: link?.getAttribute("href") ?? "", linked: !!link });
+  };
+  /** The address onto the selection; with nothing selected the address itself is written and linked. An empty address removes the link. */
+  const applyLink = (typed: string) => {
+    const key = currentKey();
+    if (key === null) return;
+    const href = address(typed);
+    if (typed.trim() && !href) { setLinkError(true); return; }
+    restore();
+    if (!href) document.execCommand("unlink");
+    else {
+      const sel = getSelection()!;
+      if (sel.isCollapsed) {
+        document.execCommand("insertText", false, href);
+        const node = sel.focusNode;
+        if (node && node.nodeType === Node.TEXT_NODE && sel.focusOffset >= href.length) { const r = document.createRange(); r.setStart(node, sel.focusOffset - href.length); r.setEnd(node, sel.focusOffset); sel.removeAllRanges(); sel.addRange(r); }
+      }
+      document.execCommand("createLink", false, href);
+      getSelection()!.collapseToEnd();
+    }
+    setOpen(null);
+    commit(synced(key));
+  };
+
+  const on: RowEvents = {
+    input: (key) => commit(synced(key)),
+    focus: (key) => { focused.current = key; setActive(key); },
+    key: (key, e) => {
       const el = els.current.get(key)!, i = at(key), cur = rows[i];
       if (!isText(cur)) return;
       const sel = getSelection()!;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); askLink(); return; }
       if (e.key === "Enter") {
         e.preventDefault();
         if (!sel.isCollapsed) sel.deleteFromDocument();
@@ -137,7 +273,8 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
         const after = read(tail.extractContents()), before = read(el);
         // Enter on an empty heading, quote or list item leaves it: it becomes a paragraph.
         if (cur.block.type !== "p" && before.length === 0 && after.length === 0) { commit(rows.map((r) => (r.key === key ? { key, block: { type: "p", spans: [] } } : r))); return; }
-        const added = row({ type: cur.block.type === "li" ? "li" : "p", spans: after });
+        // A list goes on with the next item; after anything else comes a paragraph.
+        const added = row({ type: isListKind(cur.block.type) ? cur.block.type : "p", spans: after });
         caret.current = { key: added.key, offset: 0 };
         commit([...rows.slice(0, i), { key, block: { type: cur.block.type, spans: before } }, added, ...rows.slice(i + 1)]);
       } else if (e.key === "Backspace" && sel.isCollapsed && caretOffset(el) === 0) {
@@ -161,28 +298,13 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
     },
   };
 
-  const currentKey = () => (focused.current !== null && at(focused.current) !== -1 ? focused.current : null);
-  /** Bold, italic and links are the browser's own editing commands, inside the focused block. */
+  /** Bold and italic are the browser's own editing commands, inside the focused block. */
   const mark = (command: "bold" | "italic") => { const key = currentKey(); if (key === null) return; document.execCommand(command); commit(synced(key)); };
-  const link = () => {
-    const key = currentKey(), sel = getSelection();
-    if (key === null || !sel || sel.isCollapsed) { alert("Select the text that should become a link first."); return; }
-    const range = sel.getRangeAt(0);
-    const typed = prompt("Link address (leave empty to remove the link)", "https://");
-    if (typed === null) return;
-    sel.removeAllRanges();
-    sel.addRange(range);
-    const href = /^[a-z]+:/i.test(typed.trim()) ? typed.trim() : `https://${typed.trim()}`;
-    if (!typed.trim() || typed.trim() === "https://") document.execCommand("unlink");
-    else if (isSafeHref(href)) document.execCommand("createLink", false, href);
-    else { alert("A link must start with https://, http:// or mailto:"); return; }
-    commit(synced(key));
-  };
   const kind = (to: TextKind) => {
     const key = currentKey();
     if (key === null) return;
     caret.current = { key, offset: caretOffset(els.current.get(key)!) };
-    commit(synced(key).map((r) => (r.key === key && isText(r) ? { key, block: { type: r.block.type === to ? "p" : to, spans: r.block.spans } } : r)));
+    commit(synced(key).map((r) => (r.key === key && isText(r) ? { key, block: { type: to, spans: r.block.spans } } : r)));
   };
   /** A still goes after the block the caret was in, or at the end; a paragraph follows it so writing can go on. */
   const insertStill = (s: Still) => {
@@ -191,9 +313,9 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
     const base = key === null ? rows : synced(key);
     const next = base[i + 1];
     const follow = isText(next) ? [] : [emptyP()];
-    if (follow[0]) caret.current = { key: follow[0].key, offset: 0 };
+    caret.current = { key: (follow[0] ?? next).key, offset: 0 };
     commit([...base.slice(0, i + 1), row({ type: "still", id: s.id, caption: s.caption ?? "" }), ...follow, ...base.slice(i + 1)]);
-    setPicking(false);
+    setOpen(null);
   };
   const move = (key: number, step: -1 | 1) => {
     const i = at(key), j = i + step;
@@ -205,27 +327,34 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
   const remove = (key: number) => { const next = rows.filter((r) => r.key !== key); commit(next.length ? next : [emptyP()]); };
   const caption = (key: number, text: string) => commit(rows.map((r) => (r.key === key && r.block.type === "still" ? { key, block: { ...r.block, caption: text } } : r)));
   const byId = new Map(library.map((s) => [s.id, s]));
-  // The toolbar must not take the focus (and with it the selection) out of the text.
+  // The toolbar and the menu must not take the focus (and with it the selection) out of the text.
   const keep = (e: Event) => e.preventDefault();
+  const activeRow = active === null ? undefined : rows[at(active)];
+  const activeKind = isText(activeRow) ? activeRow.block.type : null;
+
+  /** A right click in the text opens our menu where the pointer is; on a still, the browser's own stays. */
+  const menu = (e: MouseEvent) => {
+    const block = (e.target as HTMLElement).closest<HTMLElement>(".ed__b");
+    if ((e.target as HTMLElement).closest(".ed__still") || e.shiftKey) return;
+    e.preventDefault();
+    if (block) { const key = Number(block.dataset.key); if (focused.current !== key) { focused.current = key; setActive(key); placeCaret(block, textLength(read(block))); } }
+    else if (currentKey() === null) { const last = [...rows].reverse().find(isText); if (last) placeCaret(els.current.get(last.key)!, textLength(last.block.spans)); }
+    setOpen({ type: "menu", x: Math.max(8, Math.min(e.clientX, innerWidth - 232)), y: Math.max(8, Math.min(e.clientY, innerHeight - 452)) });
+  };
+  const item = (label: string, run: () => void, on = false) => <button type="button" role="menuitem" class={cx("ed__item", on && "is-on")} onMouseDown={keep} onClick={() => { setOpen(null); run(); }}>{on && "✓ "}{label}</button>;
 
   return (
     <div class="ed">
       <div class="ed__tools" role="toolbar" aria-label="Formatting">
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => mark("bold")} aria-label="Bold"><b>B</b></Button>
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => mark("italic")} aria-label="Italic"><i>I</i></Button>
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => kind("h")}>Heading</Button>
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => kind("quote")}>Quote</Button>
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => kind("li")}>List</Button>
-        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={link}>Link</Button>
-        <Button kind="secondary" size="sm" onMouseDown={keep} onClick={() => setPicking(!picking)} aria-expanded={picking}>Still</Button>
+        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => mark("bold")} aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></Button>
+        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={() => mark("italic")} aria-label="Italic" title="Italic (Ctrl+I)"><i>I</i></Button>
+        <Button kind="ghost" size="sm" onMouseDown={keep} onClick={askLink} title="Link (Ctrl+K)">Link</Button>
+        <span class="ed__sep" />
+        {KINDS.map((k) => <Button key={k.kind} kind="ghost" size="sm" class={cx(activeKind === k.kind && "is-on")} aria-pressed={activeKind === k.kind} title={k.label} aria-label={k.label} onMouseDown={keep} onClick={() => kind(k.kind)}>{k.short}</Button>)}
+        <span class="ed__sep" />
+        <Button kind="secondary" size="sm" onMouseDown={keep} onClick={() => setOpen({ type: "still" })}>Still</Button>
       </div>
-      {picking && (
-        <div class="ed__pick">
-          {library.length === 0 && <p class="meta">No stills yet. Upload some under <a href="#/stills">Stills</a>; relate the article to a film first to see that film's stills on top.</p>}
-          {library.map((s) => <button type="button" key={s.id} onMouseDown={keep} onClick={() => insertStill(s)} title={`${s.film_title}${s.caption ? `: ${s.caption}` : ""}`}><img src={stillUrl(s.id, "thumb")} alt={s.caption ?? `Still from ${s.film_title}`} loading="lazy" /><span>{s.film_title}</span></button>)}
-        </div>
-      )}
-      <div class="ed__doc">
+      <div class="ed__doc" onContextMenu={menu}>
         {rows.map((r) => isText(r)
           ? <TextRow key={r.key} r={r} register={(k, el) => { if (el) els.current.set(k, el); else els.current.delete(k); }} on={on} />
           : r.block.type === "still" && (
@@ -241,6 +370,28 @@ export function Editor({ initial, onChange, library }: { initial: Doc; onChange:
             </figure>
           ))}
       </div>
+      {open?.type === "menu" && (
+        <div ref={pop} class="ed__menu" role="menu" aria-label="Formatting" style={{ left: `${open.x}px`, top: `${open.y}px` }}>
+          {item("Bold", () => mark("bold"))}
+          {item("Italic", () => mark("italic"))}
+          {item("Link…", askLink)}
+          <hr />
+          {KINDS.map((k) => item(k.label, () => kind(k.kind), activeKind === k.kind))}
+          <hr />
+          {item("Insert a still…", () => setOpen({ type: "still" }))}
+        </div>
+      )}
+      {open?.type === "link" && (
+        <div ref={pop} class="ed__link" role="dialog" aria-label="Link" style={{ left: `${open.x}px`, top: `${open.y}px` }}>
+          <form onSubmit={(e) => { e.preventDefault(); applyLink(linkText); }}>
+            <Input aria-label="Link address" placeholder="https://" invalid={linkError} value={linkText} onInput={(e) => { setLinkText(e.currentTarget.value); setLinkError(false); }} />
+            <Button type="submit" size="sm">{open.linked ? "Change" : "Link"}</Button>
+            {open.linked && <Button size="sm" kind="ghost" onClick={() => applyLink("")}>Remove</Button>}
+          </form>
+          {linkError && <p class="ed__link-error" role="alert">An address starts with https://, http:// or mailto:</p>}
+        </div>
+      )}
+      {open?.type === "still" && <StillPicker library={library} onPick={insertStill} onClose={() => { setOpen(null); const key = currentKey(); if (key !== null) els.current.get(key)?.focus(); }} />}
     </div>
   );
 }

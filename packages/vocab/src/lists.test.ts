@@ -23,14 +23,19 @@ test("document: known blocks only, marks kept, equal runs joined, empty runs dro
     { type: "p", spans: [{ text: "a" }, { text: "b" }, { text: "" }, { text: "c", b: true, i: true, href: "https://example.org/x" }] },
     { type: "still", id: "abcdefgh2345", caption: " The doorway " },
     { type: "li", spans: [] },
+    { type: "h2", spans: [{ text: "x" }] },
+    { type: "ol", spans: [{ text: "one" }] },
   ] });
   assert.deepEqual(doc.blocks, [
     { type: "p", spans: [{ text: "ab" }, { text: "c", b: true, i: true, href: "https://example.org/x" }] },
     { type: "still", id: "abcdefgh2345", caption: "The doorway" },
     { type: "li", spans: [] },
+    { type: "h2", spans: [{ text: "x" }] },
+    { type: "ol", spans: [{ text: "one" }] },
   ]);
   assert.deepEqual(stillIds({ blocks: [...doc.blocks, doc.blocks[1]] }), ["abcdefgh2345"]);
   assert.equal(field(() => parseDoc({ blocks: [{ type: "script", spans: [] }] })), "body.0");
+  assert.equal(field(() => parseDoc({ blocks: [{ type: "h4", spans: [] }] })), "body.0");
   assert.equal(field(() => parseDoc({ blocks: [{ type: "p", spans: [{ text: "x", href: "javascript:alert(1)" }] }] })), "body.0");
   assert.equal(field(() => parseDoc({ blocks: [{ type: "still", id: "../x" }] })), "body.0");
   assert.equal(field(() => parseDoc("<p>")), "body");
