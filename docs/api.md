@@ -29,7 +29,7 @@ Public, no session. A draft answers `404` to everyone but its author.
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, rating, tags, articles: [{ id, title, spoilers }] }], articles: [{ id, title, spoilers }] }`: per film the published articles related to this list and that film; `articles` are those related to the list but to none of its films |
+| `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, rating, tags, articles: [{ id, title, spoilers }] }], articles: [{ id, title, spoilers }] }`: only the entries on the public list, without what the author keeps for themselves; per film the published articles related to this list and that film; `articles` are those related to the list but to none of its films |
 | `GET /api/articles/:id` | the approved copy of a published article (an article that is not public: its working copy, for its author only): `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
 | `GET /api/community/lists` | `{ lists: [{ id, title, intro, cover, updated_at, author, films, posters (the first five poster paths) }] }`: published lists of authors who are not blocked, newest first, at most 60 |
 | `GET /api/community/articles` | `{ articles: [{ id, title, spoilers, published_at, author, films (titles) }] }`: the same for articles |
@@ -58,10 +58,10 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | --- | --- | --- |
 | `GET /api/me/films/search?q=` | | `{ results: [{ id, title, original_title, year, poster_path }] }` from TMDB; under two characters: empty, no request; `503` without a token or on TMDB's 429 |
 | `POST /api/me/films` | `{ id }` | `201 { film }`: the snapshot, fetched from TMDB once; `200` when it was stored already |
-| `GET /api/me/lists` | | `{ lists: [{ id, title, cover, published, updated_at, films, articles }] }` |
+| `GET /api/me/lists` | | `{ lists: [{ id, title, cover, published, updated_at, films, shown (those on the public list), articles }] }` |
 | `POST /api/me/lists` | `{ title }` | `201 { id }`, a draft |
-| `GET /api/me/lists/:id` | | `{ list: { id, title, intro, cover, published, updated_at }, items: [{ film, note, rating, tags }] }` |
-| `PUT /api/me/lists/:id` | `{ title, intro?, published?, items: [{ film_id, note?, rating? (half stars, 1 to 10), tags? }] }`: the whole list, in order; the cover is not part of it | as `GET`; `400` with `field` |
+| `GET /api/me/lists/:id` | | `{ list: { id, title, intro, cover, published, updated_at }, items: [{ film, note, rating, tags, active, watched, private_note }] }` |
+| `PUT /api/me/lists/:id` | `{ title, intro?, published?, items: [{ film_id, note?, rating? (half stars, 1 to 10), tags?, active? (on the public list; default true), watched?, private_note? }] }`: the whole list, in order; the cover is not part of it | as `GET`; `400` with `field` |
 | `DELETE /api/me/lists/:id` | | its items, relations and cover go, articles stay |
 | `PUT /api/me/lists/:id/cover` | the image itself (up to 2 MB; JPEG, PNG or WebP by its bytes) | `201 { cover }`: the new id, the one before is deleted; `413`, `415` |
 | `DELETE /api/me/lists/:id/cover` | | |

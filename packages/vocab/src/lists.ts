@@ -177,6 +177,12 @@ export interface ListItemInput {
   note: string | null;
   rating: number | null;
   tags: string[];
+  /** On the public list. A hidden entry stays on the list for its author and is left out of everything public. */
+  active: boolean;
+  /** The author's own tracking; never public. */
+  watched: boolean;
+  /** A note for the author alone, beside `note`, which readers see. */
+  private_note: string | null;
 }
 export interface ListInput {
   title: string;
@@ -233,7 +239,7 @@ export function parseList(v: unknown): ListInput {
       if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number of half stars, 1 to ${RATING_MAX}`);
       rating = it.rating;
     }
-    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`) };
+    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
   return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items };
 }
@@ -269,4 +275,77 @@ export function parseArticle(v: unknown): ArticleInput {
     if (!lists.includes(l)) lists.push(l);
   }
   return { title, body: parseDoc(v.body ?? EMPTY_DOC), published, spoilers: v.spoilers === true, films, lists };
+}
+
+// ---------- Importing films into a list ----------
+
+/** A list is imported at most this many films at a time: every one of them is looked up on TMDB. */
+export const IMPORT_MAX = 200;
+
+/** A film as an import names it: by its title and, to tell it from others of that title, its year; or by its TMDB id. The rest is what an entry of a list can carry. */
+export interface ImportEntry {
+  title: string | null;
+  year: number | null;
+  tmdb: number | null;
+  note: string | null;
+  rating: number | null;
+  tags: string[];
+  active: boolean;
+  watched: boolean;
+  private_note: string | null;
+}
+
+/**
+ * The films of an import: JSON that is a list of films, or an object with one under `films`. A film
+ * is `{ title, year }` (`name` is read as the title, since exports of other tools say that) or
+ * `{ tmdb }`; `note`, `rating` (half stars, 1 to 10), `tags`, `watched`, `public` and `private_note`
+ * are optional. Strict about its shape, so a mistake is named with its place instead of half a list
+ * coming in.
+ */
+export function parseImport(v: unknown): ImportEntry[] {
+  const raw = Array.isArray(v) ? v : isRecord(v) ? v.films : undefined;
+  if (!Array.isArray(raw)) throw new SubmissionError("films", "expected a list of films, or an object with a list under \"films\"");
+  if (raw.length === 0) throw new SubmissionError("films", "the list of films is empty");
+  if (raw.length > IMPORT_MAX) throw new SubmissionError("films", `at most ${IMPORT_MAX} films at a time; this has ${raw.length}`);
+  return raw.map((it: unknown, i: number): ImportEntry => {
+    const f = `films.${i}`;
+    if (!isRecord(it)) throw new SubmissionError(f, "expected an object");
+    const title = text(it.title ?? it.name, `${f}.title`, LIST_LIMITS.title);
+    const tmdb = it.tmdb === undefined || it.tmdb === null ? null : filmId(it.tmdb, `${f}.tmdb`);
+    if (!title && tmdb === null) throw new SubmissionError(f, "a film needs a title or a tmdb id");
+    let year: number | null = null;
+    if (it.year !== undefined && it.year !== null) {
+      if (typeof it.year !== "number" || !Number.isInteger(it.year) || it.year < 1870 || it.year > 2200) throw new SubmissionError(`${f}.year`, "a year is a whole number, like 1956");
+      year = it.year;
+    }
+    let rating: number | null = null;
+    if (it.rating !== undefined && it.rating !== null) {
+      if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number of half stars, 1 to ${RATING_MAX}`);
+      rating = it.rating;
+    }
+    return { title, year, tmdb, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.public !== false && it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
+  });
+}
+
+/** What a search of the film database gives back for a title, as far as matching needs it. */
+export interface ImportHit { id: number; title: string; original_title: string | null; year: number | null }
+/** How an imported film stands after the search: one film that is it, several it could be, or nothing. */
+export type ImportMatch<H extends ImportHit> = { kind: "exact"; hit: H } | { kind: "choose"; hits: H[] } | { kind: "none" };
+
+const sameTitle = (a: string, b: string | null) => !!b && a.toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]/gu, "") === b.toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Best effort, and never a guess: a film is matched by itself only when exactly one hit has its
+ * title (or original title) and its year. Without a year, or with anything less sure, the likely
+ * hits are offered to choose from: those within a year of it first.
+ */
+export function matchImport<H extends ImportHit>(entry: Pick<ImportEntry, "title" | "year">, hits: H[]): ImportMatch<H> {
+  if (hits.length === 0 || !entry.title) return { kind: "none" };
+  const title = entry.title;
+  if (entry.year !== null) {
+    const sure = hits.filter((h) => h.year === entry.year && (sameTitle(title, h.title) || sameTitle(title, h.original_title)));
+    if (sure.length === 1) return { kind: "exact", hit: sure[0] };
+  }
+  const near = entry.year === null ? [] : hits.filter((h) => h.year !== null && Math.abs(h.year - entry.year!) <= 1);
+  return { kind: "choose", hits: [...near, ...hits.filter((h) => !near.includes(h))].slice(0, 5) };
 }

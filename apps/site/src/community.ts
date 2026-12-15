@@ -13,8 +13,8 @@ export function registerCommunity(router: Router<Ctx>) {
   router.on("GET", "/api/community/lists", async ({ env }) => {
     const { results } = await env.DB.prepare(
       `SELECT l.id, l.title, l.intro, l.cover, l.updated_at, u.name AS author,
-        (SELECT count(*) FROM list_items i WHERE i.list_id = l.id) AS films,
-        (SELECT json_group_array(p) FROM (SELECT f.poster_path AS p FROM list_items i JOIN films f ON f.id = i.film_id WHERE i.list_id = l.id AND f.poster_path IS NOT NULL ORDER BY i.position LIMIT 5)) AS posters
+        (SELECT count(*) FROM list_items i WHERE i.list_id = l.id AND i.active = 1) AS films,
+        (SELECT json_group_array(p) FROM (SELECT f.poster_path AS p FROM list_items i JOIN films f ON f.id = i.film_id WHERE i.list_id = l.id AND i.active = 1 AND f.poster_path IS NOT NULL ORDER BY i.position LIMIT 5)) AS posters
        FROM lists l JOIN users u ON u.id = l.user_id WHERE l.published_at IS NOT NULL AND u.status = 'active' ORDER BY l.updated_at DESC LIMIT ?1`,
     ).bind(LIMIT).all<{ id: string; title: string; intro: string | null; cover: string | null; updated_at: string; author: string; films: number; posters: string }>();
     return json({ lists: results.map((r) => ({ ...r, posters: JSON.parse(r.posters) as string[] })) });
