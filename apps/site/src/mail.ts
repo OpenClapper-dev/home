@@ -107,6 +107,29 @@ export async function sendReviewMail(mailer: Mailer, env: { MAIL_FROM: string },
   await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
 }
 
+/**
+ * The link that confirms a deletion, of an account or of an address on the notification list. It
+ * leads to a page with a button: opening it deletes nothing (src/deletion.ts).
+ */
+export async function sendDeletionMail(mailer: Mailer, env: { MAIL_FROM: string }, to: string, link: string, kind: "account" | "address", name = ""): Promise<void> {
+  const say = {
+    account: { subject: "Confirm that you want to delete your OpenClapper account", lines: [`You asked to delete your account in the OpenClapper community, ${name}.`, "Open this page and press the button there to confirm:", "Your account, lists, articles and stills are then deleted for good. Nothing is deleted before that."], button: "Go to the confirmation", fine: "If this was not you, do not confirm, and change your password: whoever asked knew it." },
+    address: { subject: "Confirm that you want your address removed from OpenClapper", lines: ["Someone, hopefully you, asked to remove this address from openclapper.org.", "Open this page and press the button there to confirm:", "Your address is then deleted from the alpha notification list, and with it a request for an account that is still open or was turned down."], button: "Go to the confirmation", fine: "If this was not you, ignore this mail: nothing changes." },
+  }[kind];
+  const fine = `The link works for 24 hours. ${say.fine}`;
+  const text = [say.lines[0], "", say.lines[1], link, "", say.lines[2], "", fine, "", "openclapper.org"].join("\n");
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+<p>${escapeHtml(say.lines[0])}</p>
+<p>${escapeHtml(say.lines[1])}</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
+<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p>${escapeHtml(say.lines[2])}</p>
+<p style="color:#46464C;font-size:14px">${escapeHtml(fine)}</p>
+<p style="color:#46464C;font-size:14px">openclapper.org</p>
+</body></html>`;
+  await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
+}
+
 const RESEND = "https://api.resend.com/emails";
 
 /** Resend's send endpoint: one JSON POST with the API key as a bearer token; anything but 2xx is an error with Resend's message. */

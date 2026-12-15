@@ -31,7 +31,7 @@
   // secret (docs/deploying.md). Locally without a key the Worker logs the mail instead of sending it.
   // The stills library: private, served by the Worker under /media.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "openclapper-home-media" }],
-  // Mondays 04:00 UTC: film snapshots older than 150 days are fetched again (TMDB allows 6 months), expired sessions go.
+  // Mondays 04:00 UTC: film snapshots older than 150 days are fetched again (TMDB allows 6 months); expired sessions and links and unconfirmed sign-ups go.
   "triggers": { "crons": ["0 4 * * 1"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "openclapper-home", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }

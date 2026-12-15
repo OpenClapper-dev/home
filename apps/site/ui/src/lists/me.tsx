@@ -1,7 +1,7 @@
 /**
  * The author's pages, each under its own address: /me/lists and /me/lists/<id>, /me/articles and
  * /me/articles/<id>, /me/stills, /me/account. One page (route.ts); signed out, every address shows the
- * sign-in. /me/password/<token> is where the link in an account mail leads: a password is set there, signed in or not.
+ * sign-in. /me/password/<token> is where the link in an account mail leads: a password is set there, signed in or not; /me/delete/<token> likewise is where the account's deletion is confirmed.
  */
 import "@openclapper/home-ui";
 import { Banner, Button, Field, Input, Spinner } from "@openclapper/home-ui";
@@ -132,6 +132,63 @@ function Account({ user }: { user: User }) {
         {done && <Banner kind="ok" title="Password changed" role="status">Your other sessions were signed out.</Banner>}
         <Button type="submit">Change password</Button>
       </form>
+      <DeleteAccount user={user} />
+    </main>
+  );
+}
+
+/** Asks for the link that deletes the account. The password now and the mail after it: a browser left signed in is not enough. */
+function DeleteAccount({ user }: { user: User }) {
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    try { await api("POST", "/api/me/delete", { password }); setSent(true); setPassword(""); } catch (err) { const a = err as ApiError; setErrors({ [a.field ?? "form"]: a.message }); } finally { setBusy(false); }
+  };
+  return (
+    <section class="l-stack l-delete">
+      <h2>Delete your account</h2>
+      <p>This deletes your account and everything in it for good: your lists, articles and stills, public ones too. Your username is free again. We mail you a link to confirm; nothing is deleted before that.</p>
+      <p class="meta">The alpha notification is separate: <a href="/privacy#remove">remove your address there</a>.</p>
+      {sent
+        ? <Banner kind="ok" title="Check your mail" role="status">A link to confirm is on its way to {user.email}. It works for 24 hours.</Banner>
+        : (
+          <form class="l-stack" onSubmit={submit}>
+            <Field label="Your password" required error={errors.password}>{(id, invalid) => <Input id={id} invalid={invalid} type="password" autoComplete="current-password" required value={password} onInput={(e) => setPassword(e.currentTarget.value)} />}</Field>
+            {errors.form && <Banner kind="danger" title={errors.form} role="alert" />}
+            <Button type="submit" kind="danger" loading={busy}>Mail me the link</Button>
+          </form>
+        )}
+    </section>
+  );
+}
+
+/** Where the mailed link leads, signed in or not: opening it deletes nothing, the button does (a mail scanner opens links too). */
+function ConfirmDelete({ token, onGone }: { token: string; onGone: () => void }) {
+  const [who, setWho] = useState<{ name: string; email: string } | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const path = `/api/auth/delete-link/${encodeURIComponent(token)}`;
+  useEffect(() => { api<{ name: string; email: string }>("GET", path).then(setWho).catch(() => setWho(null)); }, [token]);
+  const remove = async () => {
+    setBusy(true);
+    try { await api("POST", path); setGone(true); onGone(); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  };
+  if (gone) return <main class="l-col l-col--narrow"><h1 class="l-h">Your account is deleted</h1><p class="l-by">So are your lists, articles and stills. Thank you for having been here. <a href="/community">To the community</a></p></main>;
+  if (who === undefined) return <div class="status"><Spinner size="lg" /></div>;
+  if (who === null) return <main class="l-col l-col--narrow"><h1 class="l-h">This link does not work any more</h1><p class="l-by">It was used already, replaced by a newer one, or it is older than 24 hours. You can ask for a new one on your <a href={`${ME}account`}>Account page</a>.</p></main>;
+  return (
+    <main class="l-col l-col--narrow">
+      <h1 class="l-h">Delete your account?</h1>
+      <p class="l-by"><b>{who.name}</b> · {who.email}</p>
+      <p>Your account, lists, articles and stills are deleted for good, public ones too. This cannot be undone.</p>
+      {error && <Banner kind="danger" title={error} role="alert" />}
+      <div class="l-actions"><Button kind="danger" loading={busy} onClick={() => void remove()}>Delete my account</Button><a href={`${ME}lists`}>Keep it</a></div>
     </main>
   );
 }
@@ -200,14 +257,17 @@ function Me() {
   // /me/ itself is the lists.
   useEffect(() => { if (!page) navigate(`${ME}lists`, true); }, [page]);
   const signOut = async () => { noteAccount(null); await api("POST", "/api/auth/logout").catch(() => null); setUser(null); };
+  /** An address a mail leads to, with its own page whoever is signed in. */
+  const mailed = (page === "password" || page === "delete") && !!id;
   const tab = (to: string, label: string) => <a class={page === to ? "is-here" : undefined} aria-current={page === to ? "page" : undefined} href={`${ME}${to}`}>{label}</a>;
   return (
     <div class="l-page">
       <Bar>{user && <><a href="/community">Community</a>{tab("lists", "Lists")}{tab("articles", "Articles")}{tab("stills", "Stills")}{tab("account", user.name)}<button type="button" class="f-linkbtn" onClick={() => void signOut()}>Sign out</button></>}</Bar>
       {page === "password" && id && <SetPassword token={id} onUser={setUser} />}
-      {page !== "password" && user === undefined && <div class="status"><Spinner size="lg" /></div>}
-      {page !== "password" && user === null && <SignIn onUser={setUser} />}
-      {page !== "password" && user && (page === "lists" && id ? <ListEditor key={id} id={id} /> : page === "articles" && id ? <ArticleEditor key={id} id={id} /> : page === "articles" ? <Articles /> : page === "stills" ? <Stills /> : page === "account" ? <Account user={user} /> : <Lists />)}
+      {page === "delete" && id && <ConfirmDelete token={id} onGone={() => setUser(null)} />}
+      {!mailed && user === undefined && <div class="status"><Spinner size="lg" /></div>}
+      {!mailed && user === null && <SignIn onUser={setUser} />}
+      {!mailed && user && (page === "lists" && id ? <ListEditor key={id} id={id} /> : page === "articles" && id ? <ArticleEditor key={id} id={id} /> : page === "articles" ? <Articles /> : page === "stills" ? <Stills /> : page === "account" ? <Account user={user} /> : <Lists />)}
     </div>
   );
 }

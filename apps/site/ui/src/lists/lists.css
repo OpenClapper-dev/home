@@ -23,6 +23,8 @@ h1.l-h { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-
 .l-grow { flex: 1; }
 .l-stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .l-stack--tight { gap: var(--space-2); }
+.l-delete { margin-top: var(--space-8); padding-top: var(--space-6); border-top: var(--bw) solid var(--border-subtle); }
+.l-delete h2 { font: var(--weight-bold) var(--text-heading)/var(--lh-snug) var(--font-sans); }
 
 /* A poster is 2:3; without one, the film's initials on the sunken surface. */
 .l-poster { flex: none; display: grid; place-items: center; width: 84px; aspect-ratio: 2 / 3; overflow: hidden; background: var(--surface-sunken); border: var(--bw) solid var(--border-subtle); border-radius: var(--radius-xs); color: var(--text-dim); font: var(--weight-heavy) 20px/1 var(--font-sans); }

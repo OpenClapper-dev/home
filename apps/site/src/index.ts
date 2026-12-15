@@ -8,6 +8,7 @@ import { registerAdmin } from "./admin.ts";
 import { registerArticles } from "./articles.ts";
 import { registerCommunity } from "./community.ts";
 import { crossSiteWrite, purgeExpiredSessions, registerAuth } from "./auth.ts";
+import { purgeDeletionLinks, purgeUnconfirmed, registerDeletion } from "./deletion.ts";
 import { refreshFilms, registerFilms } from "./films.ts";
 import { registerForms } from "./forms.ts";
 import { HttpError, json, Router } from "./http.ts";
@@ -70,6 +71,7 @@ registerCommunity(router);
 registerSignup(router);
 registerOverview(router);
 registerThread(router);
+registerDeletion(router);
 
 const isLocal = (url: URL) => url.hostname === "localhost" || url.hostname === "127.0.0.1";
 
@@ -115,9 +117,11 @@ export default {
     }
   },
 
-  /** Weekly: film snapshots stay younger than TMDB's 6 months, expired sessions go. */
+  /** Weekly: film snapshots stay younger than TMDB's 6 months, expired sessions, deletion links and unconfirmed sign-ups go. */
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     await purgeExpiredSessions(env);
+    await purgeDeletionLinks(env);
+    console.log(`cron: ${await purgeUnconfirmed(env)} unconfirmed sign-ups removed`);
     const r = await refreshFilms(env);
     console.log(`cron: ${r.refreshed} films refreshed, ${r.removed} removed`);
   },

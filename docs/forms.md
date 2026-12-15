@@ -61,10 +61,24 @@ row with an empty about-you block, and runs the same double opt-in as the sign-u
 (issue #14). The two full forms above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
 confirmed, remove, and the CSV of the confirmed addresses (issue #10); it grows with the forms.
 
+## Unconfirmed sign-ups
+
+The weekly cron deletes waiting-list rows and requests for an account whose email was not confirmed within
+the 7 days their link works (`purgeUnconfirmed`, `src/deletion.ts`), so they are gone after at most two
+weeks. A repeated sign-up sends a new link and starts the time anew.
+
+## Removing an address
+
+The privacy page ends with a form (`POST /api/remove`, behind Turnstile, issue #22) that takes an address
+off the waiting list, and with it a request for an account that did not become one. A stored address gets
+a mail with a link to `/privacy?remove=<token>`, where a button removes it; opening the link removes
+nothing, because mail scanners open links on their own. The form answers the same for any address. An
+account is deleted on its own page instead (docs/lists.md).
+
 ## Turnstile
 
-`apps/site/ui/src/turnstile.ts` renders one widget per form (explicit mode, `action` = `waitlist` or
-`request`, theme following the page). The token goes into the JSON body; the Worker verifies it with
+`apps/site/ui/src/turnstile.ts` renders one widget per form (explicit mode, its `action` naming
+the form, theme following the page). The token goes into the JSON body; the Worker verifies it with
 siteverify, checks the action and that the hostname is the site's own (`SITE_URL`), and resets nothing
 itself: the page resets the widget after every submission. Locally and in CI the page uses Cloudflare's
 visible test site key and `.dev.vars` the matching test secret, which always pass.
