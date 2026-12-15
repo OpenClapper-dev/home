@@ -32,12 +32,16 @@ export interface Film {
   original_title: string | null;
   year: number | null;
   directors: string[];
+  /** The directors of photography. Empty for a film stored before they were kept, until the cron fetched it again. */
+  cinematographers: string[];
   runtime: number | null;
   poster_path: string | null;
 }
 
 /** Posters stay on TMDB's image server; only the path is stored. */
 export const posterUrl = (path: string, size: "w92" | "w185" | "w342" = "w185") => `https://image.tmdb.org/t/p/${size}${path}`;
+/** A film's page on TMDB: the id is TMDB's, so the address needs no request. */
+export const filmUrl = (id: number) => `https://www.themoviedb.org/movie/${id}`;
 
 // ---------- The document ----------
 

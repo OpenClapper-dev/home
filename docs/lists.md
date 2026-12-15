@@ -86,7 +86,7 @@ Film data comes from TMDB (themoviedb.org), free for non-commercial use with att
   `GET /api/me/films/search` while typing (the page waits 300 ms and starts at two characters), and
   one details request when a film is first added (`POST /api/me/films`).
 - A film is stored once as a **snapshot** in `films` (title, original title, year, directors,
-  runtime, poster path, IMDb id), shared by every list, article and still. A film that is stored
+  directors of photography, runtime, poster path, IMDb id), shared by every list, article and still. A film that is stored
   costs no request. **Public pages read only our database.**
 - TMDB's terms forbid keeping data longer than 6 months. The cron (Mondays 04:00 UTC,
   `refreshFilms`) fetches snapshots older than 150 days again, 20 per run, and deletes films nothing
@@ -116,7 +116,10 @@ the title in a 2.39:1 frame, cut to fit, and a shared link carries it as `og:ima
 In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
 it, a touch screen has not) or with the two arrows next to it.
 
-On the public page a reader can search the list (title, original title, director, year, note, tags),
+On the public page a film's title leads to its page on TMDB (`filmUrl`: the id is TMDB's). A reader
+can search the list (title, original title, director, director of photography, year, note, tags),
+keep only the films of one director or one director of photography (two choices, offered when the
+list has more than one of either),
 keep only the films between two years ("60" to "69" is read as 1960 to 1969), keep only the films
 with the chosen tags, and put it in another order: the author's (the default), release year either
 way, rating, title. All of that happens in the page; the number in front of a film stays its place

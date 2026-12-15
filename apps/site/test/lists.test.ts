@@ -55,7 +55,7 @@ let siteverify: Record<string, unknown> = { success: true, action: "forgot", hos
 const tmdbCalls: string[] = [];
 let tmdbStatus = 200;
 const MOVIES: Record<number, Record<string, unknown>> = {
-  3114: { id: 3114, title: "The Searchers", original_title: "The Searchers", release_date: "1956-05-16", runtime: 119, poster_path: "/searchers.jpg", imdb_id: "tt0049730", credits: { crew: [{ job: "Director", name: "John Ford" }, { job: "Producer", name: "C. V. Whitney" }] } },
+  3114: { id: 3114, title: "The Searchers", original_title: "The Searchers", release_date: "1956-05-16", runtime: 119, poster_path: "/searchers.jpg", imdb_id: "tt0049730", credits: { crew: [{ job: "Director", name: "John Ford" }, { job: "Producer", name: "C. V. Whitney" }, { job: "Director of Photography", name: "Winton C. Hoch" }] } },
   335: { id: 335, title: "Once Upon a Time in the West", original_title: "C'era una volta il West", release_date: "1968-12-21", runtime: 166, poster_path: "/west.jpg", imdb_id: "tt0064116", credits: { crew: [{ job: "Director", name: "Sergio Leone" }] } },
 };
 beforeAll(() => {
@@ -253,7 +253,7 @@ describe("films", () => {
   test("a film is fetched once and kept as a snapshot; TMDB's 429 and a missing token are said, not retried", async () => {
     const me = await signedIn();
     const { film } = await addFilm(me.cookie, 3114);
-    expect(film).toEqual({ id: 3114, title: "The Searchers", original_title: null, year: 1956, directors: ["John Ford"], runtime: 119, poster_path: "/searchers.jpg" });
+    expect(film).toEqual({ id: 3114, title: "The Searchers", original_title: null, year: 1956, directors: ["John Ford"], cinematographers: ["Winton C. Hoch"], runtime: 119, poster_path: "/searchers.jpg" });
     await json(call("POST", "/api/me/films", { cookie: me.cookie, body: { id: 3114 } }), 200);
     expect(tmdbCalls).toEqual(["/3/movie/3114?append_to_response=credits"]);
     await json(call("POST", "/api/me/films", { cookie: me.cookie, body: { id: 999 } }), 404);
@@ -273,7 +273,8 @@ describe("films", () => {
     const local = { cookie: me.cookie, host: "localhost:8790", env: { ...base, TMDB_TOKEN: undefined } };
     const r = await json(call("GET", "/api/me/films/search?q=rio", local), 200);
     expect(r.results.map((f: any) => f.title)).toEqual(["Rio Bravo"]);
-    expect((await json(call("POST", "/api/me/films", { ...local, body: { id: r.results[0].id } }), 201)).film.directors).toEqual(["Howard Hawks"]);
+    const rio = (await json(call("POST", "/api/me/films", { ...local, body: { id: r.results[0].id } }), 201)).film;
+    expect([rio.directors, rio.cinematographers]).toEqual([["Howard Hawks"], ["Russell Harlan"]]);
     expect(tmdbCalls).toHaveLength(0);
   });
   test("the cron fetches old snapshots again and drops films nothing refers to", async () => {

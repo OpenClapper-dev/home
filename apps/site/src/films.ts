@@ -23,10 +23,10 @@ interface Snapshot extends Film { imdb_id: string | null }
  * (they start at 9 000 000) and they have no poster; put a token in .dev.vars for the real search.
  */
 const FIXTURE: Snapshot[] = [
-  ["The Searchers", 1956, ["John Ford"], 119], ["Once Upon a Time in the West", 1968, ["Sergio Leone"], 166], ["McCabe & Mrs. Miller", 1971, ["Robert Altman"], 121],
-  ["The Man Who Shot Liberty Valance", 1962, ["John Ford"], 123], ["Rio Bravo", 1959, ["Howard Hawks"], 141], ["The Great Silence", 1968, ["Sergio Corbucci"], 105],
-  ["Johnny Guitar", 1954, ["Nicholas Ray"], 110], ["Unforgiven", 1992, ["Clint Eastwood"], 130],
-].map(([title, year, directors, runtime], i) => ({ id: 9_000_001 + i, title: title as string, original_title: null, year: year as number, directors: directors as string[], runtime: runtime as number, poster_path: null, imdb_id: null }));
+  ["The Searchers", 1956, "John Ford", "Winton C. Hoch", 119], ["Once Upon a Time in the West", 1968, "Sergio Leone", "Tonino Delli Colli", 166], ["McCabe & Mrs. Miller", 1971, "Robert Altman", "Vilmos Zsigmond", 121],
+  ["The Man Who Shot Liberty Valance", 1962, "John Ford", "William H. Clothier", 123], ["Rio Bravo", 1959, "Howard Hawks", "Russell Harlan", 141], ["The Great Silence", 1968, "Sergio Corbucci", "Silvano Ippoliti", 105],
+  ["Johnny Guitar", 1954, "Nicholas Ray", "Harry Stradling", 110], ["Unforgiven", 1992, "Clint Eastwood", "Jack N. Green", 130],
+].map(([title, year, director, dp, runtime], i) => ({ id: 9_000_001 + i, title: title as string, original_title: null, year: year as number, directors: [director as string], cinematographers: [dp as string], runtime: runtime as number, poster_path: null, imdb_id: null }));
 
 const yearOf = (date: unknown) => (typeof date === "string" && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null);
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
@@ -59,6 +59,9 @@ function useFixture(ctx: Pick<Ctx, "env" | "local">): boolean {
   throw new HttpError(503, "film search is not configured");
 }
 
+/** The people TMDB credits with a job, each once, in TMDB's order. */
+const named = (crew: { job?: string; name?: string }[], job: string) => [...new Set(crew.filter((c) => c.job === job && c.name).map((c) => c.name!))];
+
 async function fetchFilm(env: Env, id: number): Promise<Snapshot> {
   const m = await tmdb(env, `/movie/${id}?append_to_response=credits`);
   const crew = ((m.credits as { crew?: { job?: string; name?: string }[] } | undefined)?.crew ?? []);
@@ -66,18 +69,18 @@ async function fetchFilm(env: Env, id: number): Promise<Snapshot> {
   const original = str(m.original_title);
   return {
     id, title, original_title: original && original !== title ? original : null, year: yearOf(m.release_date),
-    directors: crew.filter((c) => c.job === "Director" && c.name).map((c) => c.name!), runtime: typeof m.runtime === "number" && m.runtime > 0 ? m.runtime : null,
+    directors: named(crew, "Director"), cinematographers: named(crew, "Director of Photography"), runtime: typeof m.runtime === "number" && m.runtime > 0 ? m.runtime : null,
     poster_path: str(m.poster_path), imdb_id: str(m.imdb_id),
   };
 }
 
 const store = (env: Env, f: Snapshot) => env.DB.prepare(
-  "INSERT INTO films (id, title, original_title, year, directors, runtime, poster_path, imdb_id, fetched_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(id) DO UPDATE SET title = ?2, original_title = ?3, year = ?4, directors = ?5, runtime = ?6, poster_path = ?7, imdb_id = ?8, fetched_at = ?9",
-).bind(f.id, f.title, f.original_title, f.year, JSON.stringify(f.directors), f.runtime, f.poster_path, f.imdb_id, new Date().toISOString());
+  "INSERT INTO films (id, title, original_title, year, directors, runtime, poster_path, imdb_id, fetched_at, cinematographers) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT(id) DO UPDATE SET title = ?2, original_title = ?3, year = ?4, directors = ?5, runtime = ?6, poster_path = ?7, imdb_id = ?8, fetched_at = ?9, cinematographers = ?10",
+).bind(f.id, f.title, f.original_title, f.year, JSON.stringify(f.directors), f.runtime, f.poster_path, f.imdb_id, new Date().toISOString(), JSON.stringify(f.cinematographers));
 
-export interface FilmRow { id: number; title: string; original_title: string | null; year: number | null; directors: string; runtime: number | null; poster_path: string | null }
-export const FILM_COLUMNS = "f.id, f.title, f.original_title, f.year, f.directors, f.runtime, f.poster_path";
-export const filmOut = (r: FilmRow): Film => ({ id: r.id, title: r.title, original_title: r.original_title, year: r.year, directors: JSON.parse(r.directors) as string[], runtime: r.runtime, poster_path: r.poster_path });
+export interface FilmRow { id: number; title: string; original_title: string | null; year: number | null; directors: string; cinematographers: string; runtime: number | null; poster_path: string | null }
+export const FILM_COLUMNS = "f.id, f.title, f.original_title, f.year, f.directors, f.cinematographers, f.runtime, f.poster_path";
+export const filmOut = (r: FilmRow): Film => ({ id: r.id, title: r.title, original_title: r.original_title, year: r.year, directors: JSON.parse(r.directors) as string[], cinematographers: JSON.parse(r.cinematographers) as string[], runtime: r.runtime, poster_path: r.poster_path });
 
 /** The films among `ids` that have a snapshot, by id. */
 export async function filmsById(env: Env, ids: number[]): Promise<Map<number, Film>> {

@@ -153,7 +153,8 @@ export function StarInput({ value, onChange, label }: { value: number | null; on
   );
 }
 
-export const credit = (f: Film) => [f.directors.join(", "), f.runtime ? `${f.runtime} min` : "", f.original_title ?? ""].filter(Boolean).join(" · ");
+/** A film's line under its title: who directed it, who shot it (DP: the director of photography), how long it is, its original title. */
+export const credit = (f: Film) => [f.directors.join(", "), f.cinematographers.length ? `DP ${f.cinematographers.join(", ")}` : "", f.runtime ? `${f.runtime} min` : "", f.original_title ?? ""].filter(Boolean).join(" · ");
 
 function SpanView({ s }: { s: Span }) {
   let node: ComponentChildren = s.text;
