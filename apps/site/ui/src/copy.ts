@@ -1,6 +1,6 @@
 /**
  * Every string of the page, the forms and the privacy page, in one place, English only (the owner's
- * decision: no localisation; feature requests may still be written in German, the form says so).
+ * decision: no localisation).
  * The page says four things: the goal, where the project stands, the plan, and that everyone is
  * welcome to contribute. It does not describe the current code: the project starts with the community.
  */
@@ -79,7 +79,6 @@ export const t = {
       "Whether you have done one student short or thirty features, whether you are in production, camera, sound, costume, post or anywhere else: your experience is what this project is missing. A single annoyance from a single shoot is a valid contribution.",
       "It does not have to be well written. Brainstorms, half-thoughts, a list of things that went wrong: anything goes. I sort it out and make sense of it.",
     ],
-    language: "Write in English or German, whichever comes easier.",
   },
   waitlist: {
     h: "Sign up", sub: "Test the alpha, follow the plan, or both.",
@@ -114,7 +113,7 @@ export const t = {
   rq: {
     n: (i: number) => `Request ${i}`, removeN: (i: number) => `Remove request ${i}`,
     title: "Title", titlePh: "Call sheets on the phone",
-    text: "What do you need?", textHelp: "Brainstorm, bullet points, a rant about the last shoot: anything goes. Which department, what went wrong, what would have helped. English or German, as you like.",
+    text: "What do you need?", textHelp: "Brainstorm, bullet points, a rant about the last shoot: anything goes. Which department, what went wrong, what would have helped.",
     textRequired: "Write what you need; a sentence is enough.",
     prototype: "Ask me questions while it takes shape",
     addAnother: "Add another request",

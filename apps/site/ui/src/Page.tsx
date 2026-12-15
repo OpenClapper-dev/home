@@ -115,7 +115,7 @@ export function Page() {
         </Band>
 
         <Band id="ideas" n={6} h={t.ideas.h} sub={t.ideas.sub}>
-          <Voice p={[...t.ideas.p, t.ideas.language]} />
+          <Voice p={t.ideas.p} />
           <Requests />
         </Band>
 

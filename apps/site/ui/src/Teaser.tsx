@@ -1,13 +1,13 @@
 /**
  * The short page until the alpha (issue #8): one centred card with the logo, the goal, where the
  * project stands (with the link to the code), and one email field for a single mail when the alpha
- * starts. Strings from teaser.ts, English and German.
+ * starts. Strings from teaser.ts.
  */
 import { LIMITS } from "@openclapper/home-vocab";
 import { Banner, Button, Field, IconButton, Input, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, post } from "./api.ts";
-import { useT } from "./teaser.ts";
+import { t } from "./teaser.ts";
 import { useTurnstile } from "./turnstile.ts";
 
 export const CORE = "https://github.com/OpenClapper-dev/core";
@@ -23,13 +23,11 @@ function useConfirmed(): Confirmed {
   return state;
 }
 
-/** Language and theme, the two buttons on both pages. */
+/** The theme button, in the corner of the front page, the application's page and the privacy page. */
 export function Controls() {
   const [theme, setTheme] = useTheme();
-  const [t, lang, setLang] = useT();
   return (
     <div class="ctl">
-      <Button kind="ghost" size="sm" icon="translate" title={t.langTitle} aria-label={t.langTitle} lang={lang === "en" ? "de" : "en"} onClick={() => setLang(lang === "en" ? "de" : "en")}>{t.lang}</Button>
       <IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} />
     </div>
   );
@@ -37,7 +35,6 @@ export function Controls() {
 
 /** The one form: an email, the bot check, the double opt-in. */
 function Notify({ confirmed }: { confirmed: Confirmed }) {
-  const [t] = useT();
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -80,7 +77,6 @@ function Notify({ confirmed }: { confirmed: Confirmed }) {
 }
 
 export function Teaser() {
-  const [t] = useT();
   const confirmed = useConfirmed();
   return (
     <div class="t">
