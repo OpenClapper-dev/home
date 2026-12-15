@@ -40,6 +40,13 @@ h1.l-h { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-ui) var(--f
 /* The public list: numbered rows. */
 .l-films { list-style: none; margin: 0; padding: 0; border-top: var(--border-w) solid var(--border-divider); }
 .l-film { display: grid; grid-template-columns: 32px 252px minmax(0, 1fr); gap: var(--space-7); padding: var(--space-7) 0; border-bottom: var(--border-w) solid var(--border-divider); }
+/*
+ * A long list: a film far from the viewport is not laid out or painted until one scrolls near it.
+ * The browser keeps the room it will take (a guess first, then the height it had), so the page's
+ * length and the scrollbar stay true. The data is all there, so nothing waits.
+ */
+.l-film { content-visibility: auto; contain-intrinsic-size: auto 430px; }
+.l-rows > .l-row { content-visibility: auto; contain-intrinsic-size: auto 280px; }
 .l-film__n { font: var(--weight-bold) var(--font-size-2xl)/1.2 var(--font-sans); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .l-film__body { display: flex; flex-direction: column; gap: var(--space-5); align-items: flex-start; min-width: 0; }
 .l-film h2 { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-tight) var(--font-sans); }
