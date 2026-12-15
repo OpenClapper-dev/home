@@ -11,6 +11,7 @@ import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { EnglishNote, Poster, StarInput } from "./parts.tsx";
+import { Reorder } from "./Reorder.tsx";
 import { ME, navigate } from "./route.ts";
 import { scaled } from "./Stills.tsx";
 
@@ -85,6 +86,7 @@ export function ListEditor({ id }: { id: string }) {
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
   /** Which entries the editor shows. Anything but all of them is a look at a part of the list: its order is not changed there. */
   const [show, setShow] = useState<Show>("all");
+  const [ordering, setOrdering] = useState(false);
   /** Changes are counted, so a save knows whether more came in while it ran. */
   const version = useRef(0);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -161,7 +163,9 @@ export function ListEditor({ id }: { id: string }) {
           {items.length > 0 && (
             <div class="l-show">
               <Segmented label="Show" value={show} onChange={(v) => setShow(v as Show)} options={(Object.keys(SHOW) as Show[]).map((k) => ({ value: k, label: `${SHOW[k].label} ${items.filter(SHOW[k].keep).length}` }))} />
-              {show !== "all" && <span class="oc-meta">The order is changed under "All".</span>}
+              {items.length > 1 && <Button icon="sort" onClick={() => setOrdering(true)}>Order</Button>}
+              {show !== "all" && <span class="oc-meta">Here the order is changed under "All", or with Order.</span>}
+              <Reorder open={ordering} onClose={() => setOrdering(false)} items={items} onChange={(next) => change({}, next)} />
             </div>
           )}
           <div class="l-rows">

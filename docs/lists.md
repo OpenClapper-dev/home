@@ -132,7 +132,9 @@ of the count and the posters on the community page), whether they have **watched
 of the accent when public, grey when hidden) and the bar on its left the second (green when
 watched, amber when still to watch), each also in words (the switch, the badges). Above the entries
 the author picks which to see: all, public, hidden, watched, to watch, each with its count; the
-order is changed only under "All". `GET /api/lists/:id` answers through `publicItems`
+order is changed only under "All". For a long list there is **Order** (`Reorder.tsx`): a dialog with one
+line a film (title, year, director), where a film is dragged, stepped up or down, sent to the top or
+the bottom, or given its place by typing the number; a field finds a film and brings it into view. `GET /api/lists/:id` answers through `publicItems`
 (`src/lists.ts`), which drops hidden entries and these fields; only `/api/me/lists` carries them.
 
 On the public page a film's title leads to its page on TMDB (`filmUrl`: the id is TMDB's). Under it
