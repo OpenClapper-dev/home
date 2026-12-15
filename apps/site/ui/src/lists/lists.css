@@ -131,10 +131,45 @@ dialog.oc-dialog:has(.rv-read) { width: min(900px, calc(100vw - 2 * var(--space-
 .th__form .oc-textarea { min-height: 56px; font-size: var(--font-size-sm); }
 .th__error { color: var(--danger); font-size: var(--font-size-2xs); font-weight: var(--weight-semibold); }
 
-/* Asking for an account (join.tsx). */
-.j-col { max-width: 620px; }
-.j-how { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6); border: var(--border-w) solid var(--border-divider); border-left: var(--border-w-strong) solid var(--accent); border-radius: var(--radius-control); background: var(--surface); }
-.j-how ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: var(--space-2); color: var(--text-secondary); }
+/* Asking for an account (join.tsx): what is said before the form, one thing at a time. */
+.j-col { max-width: 660px; }
+.j-text { display: flex; flex-direction: column; gap: var(--space-5); text-wrap: pretty; }
+.j-text ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: var(--space-2); }
+/* A step's number in a ring; a step that is done shows a tick on the accent instead. */
+.j-steps__n { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border: var(--border-w) solid var(--border-control); border-radius: var(--radius-pill); background: var(--surface); color: var(--text-secondary); font: var(--weight-bold) var(--font-size-2xs)/1 var(--font-mono); }
+.is-here > button .j-steps__n { border-color: var(--text); color: var(--text); }
+.is-done > button .j-steps__n { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); }
+/* A panel that has just come up rises into place (the duration tokens: none under reduced motion). */
+.j-panel { animation: oc-rise-in var(--dur) var(--ease) both; }
+.j-panel { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-7); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.j-panel__h { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-tight) var(--font-sans); letter-spacing: 0; text-wrap: balance; outline: 0; }
+.j-panel__foot { margin-top: var(--space-4); padding-top: var(--space-6); border-top: var(--border-w) solid var(--border-divider); }
+/* The heading takes the focus when one arrives at its step; it is not a control, so it shows no ring. */
+.j-panel__h:focus-visible { box-shadow: none; }
+
+/* The start, then the row of steps over one panel. */
+.j-start { display: flex; flex-direction: column; gap: var(--space-7); padding: var(--space-8) 0; }
+.j-start h1 { font: var(--weight-bold) clamp(36px, 6.5vw, 60px)/1.04 var(--font-sans); letter-spacing: -0.02em; }
+.j-preview { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.j-preview li { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-card); background: var(--surface-sunken); color: var(--text-secondary); font-size: var(--font-size-sm); font-weight: var(--weight-semibold); }
+.j-steps { list-style: none; margin: var(--space-6) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.j-steps li { border-top: var(--border-w-strong) solid var(--border-divider); }
+.j-steps li.is-here { border-top-color: var(--text); }
+.j-steps li.is-done { border-top-color: var(--accent); }
+.j-steps button { display: flex; align-items: center; gap: var(--space-4); width: 100%; padding: var(--space-5) 0 var(--space-2); border: 0; border-radius: var(--radius-xs); background: none; color: var(--text-secondary); font: var(--weight-semibold) var(--font-size-sm)/var(--leading-ui) var(--font-sans); text-align: left; cursor: pointer; }
+.j-steps button:hover:not(:disabled), .j-steps li.is-here button { color: var(--text); }
+.j-steps li.is-here button { font-weight: var(--weight-bold); }
+.j-steps button:disabled { color: var(--text-disabled); cursor: default; }
+.j-steps button:disabled .j-steps__n { border-style: dashed; color: var(--text-disabled); }
+
+@media (max-width: 900px) {
+  .j-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .j-steps__t { display: none; }
+  .j-steps li.is-here .j-steps__t { display: inline; }
+  .j-steps { grid-template-columns: auto auto auto auto; justify-content: start; gap: var(--space-5); }
+  .j-steps li { border-top: 0; }
+  .j-panel { padding: var(--space-6); }
+}
 
 /* The community page (community.tsx): the newest list large, then cards and rows. */
 .c-hub { width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--space-7) var(--space-7) var(--space-9); display: flex; flex-direction: column; gap: var(--space-8); }

@@ -52,20 +52,28 @@ export function Bar({ children, site }: { children?: ComponentChildren; site?: "
 }
 
 /** Why everything here is in English, in the owner's words: said where people write. */
+/** Why everything here is in English: bare, for a place that frames it itself. */
+export function EnglishText() {
+  return <p><b>This is an English-language platform.</b> Please write lists and articles in English. I am not a native speaker myself (I am German); English is simply the language most of us share, so everyone here can read everything.</p>;
+}
 export function EnglishNote() {
-  return <p class="l-say"><b>This is an English-language platform.</b> Please write lists and articles in English. I am not a native speaker myself (I am German); English is simply the language most of us share, so everyone here can read everything.</p>;
+  return <div class="l-say"><EnglishText /></div>;
 }
 
-/** What the review of an article is and is not, in the owner's words: said before an article is submitted, and where people ask for an account. */
-export function ReviewNote() {
+/** What the review of an article is and is not, in the owner's words: bare, for a place that frames it itself. */
+export function ReviewText() {
   return (
-    <div class="l-say">
-      <p><b>I read every article before it is public.</b> There is one reason: to keep AI slop off this platform.</p>
+    <>
+      <p><b>New accounts start as untrusted: I read their articles before they are public.</b> There is one reason: to keep AI slop off this platform. Lists are not reviewed.</p>
       <p>I will not change your text, and I do not judge your opinions. This is not censorship.</p>
       <p>I do my best not to turn anything down outright. If I am not sure about something, I write to you and we talk it through.</p>
-      <p>This is not forever. I cannot say after how many articles, but once I see that you are someone to trust, I mark your account as trusted, and from then on you publish without me looking first.</p>
-    </div>
+      <p>This is not forever. I cannot say after how many articles, but once I see that you are not publishing slop, I mark your account as trusted, and from then on you publish without me looking first.</p>
+    </>
   );
+}
+/** The same, as a note: said before an article is submitted. */
+export function ReviewNote() {
+  return <div class="l-say"><ReviewText /></div>;
 }
 
 /** An article's state as a pill, the same in the list of articles and in the editor. */

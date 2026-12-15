@@ -12,7 +12,9 @@ a password. There is no open registration, to keep bots out: **every account is 
 A person asks for an account at `/join` (`src/signup.ts`, table `signups`, apart from the waiting list):
 email, a username (3 to 30 letters, digits, dots, hyphens, underscores), whether they work or have
 worked in filmmaking or come to it as someone who loves films, and up to 1000 characters on why they
-want to join. The form is behind Turnstile and double opt-in like the waiting list: a mail through
+want to join. The page walks through three notes first, one step at a time (how an account is
+approved, that a new account's articles are reviewed until it is marked trusted, that the platform
+is in English), and shows the form as the fourth step. The form is behind Turnstile and double opt-in like the waiting list: a mail through
 Resend carries a link (7 days), and only a confirmed request counts. Like the waiting list it never
 tells whether an address is known. A username is taken by a user's name and by every request that
 was not rejected, whatever its case; that is said, a username being public anyway.
