@@ -123,6 +123,18 @@ the title in a 2.39:1 frame, cut to fit, and a shared link carries it as `og:ima
 In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
 it, a touch screen has not) or with the two arrows next to it.
 
+**Importing films** (`Import.tsx`; the format and the matching are `parseImport` and `matchImport` in
+`packages/vocab`). In the list editor an author brings films in from JSON, for a list they have
+elsewhere: a list of films, or one under `films`, each `{ title, year }` (`name` is read as the title)
+or `{ tmdb }`, optionally with `note`, `rating`, `tags`, `watched`, `public` and `private_note`; at
+most `IMPORT_MAX` (200) at a time. It needs no route of its own: the page searches each title through
+`GET /api/me/films/search` and stores the chosen films through `POST /api/me/films`, one request at
+a time with a pause of 350 ms between, so an import never floods TMDB. It is best effort and never
+guesses: a film is matched by itself only when exactly one hit has its title and its year, and is
+then ticked for the author to confirm; anything less sure (no year, several hits) is theirs to
+choose among up to five; nothing found is shown as that. Films on the list already are left out.
+What is added is an unsaved change like any other.
+
 **What is the author's alone.** A list is also its author's own record, with films still to watch
 beside the ones to show. Three things on an entry are theirs and never public (`list_items`:
 `active`, `watched`, `private_note`; migration 0007): whether it is **on the public list** (a hidden

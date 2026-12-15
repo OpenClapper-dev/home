@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatTimecode, isSafeHref, parseArticle, parseDoc, parseList, parseTags, parseTimecode, stillIds } from "./lists.ts";
+import { formatTimecode, IMPORT_MAX, isSafeHref, matchImport, parseArticle, parseDoc, parseImport, parseList, parseTags, parseTimecode, stillIds } from "./lists.ts";
 import type { SubmissionError } from "./submissions.ts";
 
 const field = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as SubmissionError).field; } return null; };
@@ -59,4 +59,29 @@ test("article: related to any number of films and lists, also none", () => {
   assert.equal(parseArticle({ spoilers: true }).spoilers, true);
   assert.equal(field(() => parseArticle({ films: ["x"] })), "films");
   assert.equal(field(() => parseArticle({ lists: ["UPPER"] })), "lists");
+});
+
+test("import: a list of films or one under films; a film needs a title or a tmdb id; at most 200; mistakes are named with their place", () => {
+  assert.deepEqual(parseImport({ films: [{ name: " Stagecoach ", year: 1939, in_library: true }, { tmdb: 3114, rating: 10, tags: ["Ford"], watched: true, public: false, private_note: " mine " }] }), [
+    { title: "Stagecoach", year: 1939, tmdb: null, note: null, rating: null, tags: [], active: true, watched: false, private_note: null },
+    { title: null, year: null, tmdb: 3114, note: null, rating: 10, tags: ["Ford"], active: false, watched: true, private_note: "mine" },
+  ]);
+  assert.equal(parseImport([{ title: "Rio Bravo" }]).length, 1);
+  assert.equal(field(() => parseImport({ movies: [] })), "films");
+  assert.equal(field(() => parseImport([])), "films");
+  assert.equal(field(() => parseImport(Array.from({ length: IMPORT_MAX + 1 }, () => ({ title: "x" })))), "films");
+  assert.equal(field(() => parseImport([{ title: "x" }, { year: 1950 }])), "films.1");
+  assert.equal(field(() => parseImport([{ title: "x", year: "1950" }])), "films.0.year");
+  assert.equal(field(() => parseImport([{ title: "x", rating: 11 }])), "films.0.rating");
+});
+
+test("import matching: one film by title and year is it; anything less sure is offered, the nearest years first; nothing found is nothing", () => {
+  const hits = [{ id: 1, title: "True Grit", original_title: null, year: 2010 }, { id: 2, title: "True Grit", original_title: null, year: 1969 }, { id: 3, title: "Pat Garrett & Billy the Kid", original_title: null, year: 1973 }, { id: 4, title: "Il grande silenzio", original_title: "The Great Silence", year: 1968 }];
+  assert.deepEqual(matchImport({ title: "True Grit", year: 1969 }, hits), { kind: "exact", hit: hits[1] });
+  assert.deepEqual(matchImport({ title: "Pat Garrett and Billy the Kid", year: 1973 }, hits), { kind: "exact", hit: hits[2] });
+  assert.deepEqual(matchImport({ title: "the great silence", year: 1968 }, hits), { kind: "exact", hit: hits[3] });
+  assert.deepEqual(matchImport({ title: "True Grit", year: null }, hits), { kind: "choose", hits });
+  assert.deepEqual(matchImport({ title: "True Grit", year: 1970 }, hits), { kind: "choose", hits: [hits[1], hits[0], hits[2], hits[3]] });
+  assert.deepEqual(matchImport({ title: "True Grit", year: 1969 }, [hits[1], { ...hits[1], id: 9 }]).kind, "choose");
+  assert.deepEqual(matchImport({ title: "Nothing", year: 1950 }, []), { kind: "none" });
 });

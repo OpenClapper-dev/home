@@ -11,6 +11,7 @@ import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { EnglishNote, Poster, StarInput } from "./parts.tsx";
+import { Import } from "./Import.tsx";
 import { Reorder } from "./Reorder.tsx";
 import { ME, navigate } from "./route.ts";
 import { scaled } from "./Stills.tsx";
@@ -95,6 +96,7 @@ export function ListEditor({ id }: { id: string }) {
   /** Which entries the editor shows. Anything but all of them is a look at a part of the list: its order is not changed there. */
   const [show, setShow] = useState<Show>("all");
   const [ordering, setOrdering] = useState(false);
+  const [importing, setImporting] = useState(false);
   /** The order the editor shows the entries in. Anything but the list's own is only a way to look at it: nothing is moved. */
   const [view, setView] = useState<View>("mine");
   /** Changes are counted, so a save knows whether more came in while it ran. */
@@ -219,6 +221,11 @@ export function ListEditor({ id }: { id: string }) {
         <aside class="l-panel">
           <h3>Add a film</h3>
           <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => change({}, [...items, { film, note: null, rating: null, tags: [], active: true, watched: false, private_note: null }])} />
+          <div class="l-import">
+            <p class="oc-meta">Have the list elsewhere already? Bring its films in from JSON.</p>
+            <div><Button icon="upload" disabled={items.length >= LIST_LIMITS.items} onClick={() => setImporting(true)}>Import films</Button></div>
+          </div>
+          <Import open={importing} onClose={() => setImporting(false)} taken={items.map((it) => it.film.id)} room={LIST_LIMITS.items - items.length} onAdd={(more) => change({}, [...items, ...more])} />
         </aside>
       </div>
     </main>

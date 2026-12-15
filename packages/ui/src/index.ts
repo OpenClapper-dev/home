@@ -28,6 +28,7 @@ export { TextArea } from "./design/forms/TextArea";
 export { PasswordInput } from "./design/forms/PasswordInput";
 export { SearchInput } from "./design/forms/SearchInput";
 export { Checkbox } from "./design/forms/Checkbox";
+export { Radio } from "./design/forms/Radio";
 export { Chip } from "./design/forms/Chip";
 export { Switch } from "./design/forms/Switch";
 export { Segmented } from "./design/forms/Segmented";
