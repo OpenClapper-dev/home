@@ -68,7 +68,7 @@ function Cover({ id, cover, onChange }: { id: string; cover: string | null; onCh
 
 /** The parts of a list its author can look at by themselves: by whether an entry is public, and by whether they have watched it. */
 const SHOW = {
-  all: { label: "All", keep: (_: OwnItem) => true },
+  all: { label: "All", keep: (): boolean => true },
   public: { label: "Public", keep: (it: OwnItem) => it.active },
   hidden: { label: "Hidden", keep: (it: OwnItem) => !it.active },
   watched: { label: "Watched", keep: (it: OwnItem) => it.watched },
