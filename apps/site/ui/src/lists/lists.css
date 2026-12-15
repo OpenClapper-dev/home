@@ -16,6 +16,8 @@
 /* The article editor: wide with the preview next to it, one centred column without. */
 .l-wide--xl { max-width: 1560px; }
 .l-wide--one { max-width: 900px; }
+/* The list editor: wider by what the poster of each entry takes, so the fields beside it keep their width. */
+.l-wide--list { max-width: 1220px; }
 .l-col > h1 { font: var(--weight-bold) clamp(36px, 6.5vw, 60px)/1.04 var(--font-sans); letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 h1.l-h { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-ui) var(--font-sans); letter-spacing: 0; }
 .l-by { color: var(--text-secondary); font-size: var(--font-size-sm); }
@@ -442,6 +444,7 @@ a.l-row__t1:hover { text-decoration: underline; }
   .c-lead, .c-cards, .c-arts { grid-template-columns: minmax(0, 1fr); }
   .c-hub { padding-inline: var(--space-6); }
   .l-two, .l-relate, .l-edit { grid-template-columns: minmax(0, 1fr); }
+  .l-rows .l-poster--lg { width: 64px; font-size: 16px; }
   .l-film { grid-template-columns: 24px 132px minmax(0, 1fr); gap: var(--space-5); }
   .l-film .l-poster { width: 132px; font-size: 28px; }
   .sk-frame--poster { width: 132px; }

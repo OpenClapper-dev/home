@@ -145,7 +145,7 @@ export function ListEditor({ id }: { id: string }) {
   };
 
   return (
-    <main class="l-wide">
+    <main class="l-wide l-wide--list">
       <div class="l-actions">
         <a href={`${ME}lists`}>My lists</a><span class="l-grow" />
         <span class="oc-meta oc-tnum" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
@@ -177,7 +177,7 @@ export function ListEditor({ id }: { id: string }) {
                   onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); const rowEl = e.currentTarget.parentElement!; e.dataTransfer!.setDragImage(rowEl, 16, 16); setDrag({ from: i, gap: i }); }}
                   onDragEnd={() => setDrag(null)}><Icon name="grip" /></span>
                 <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0 || show !== "all"} onClick={() => move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={i === items.length - 1 || show !== "all"} onClick={() => move(i, 1)} /></div>
-                <Poster film={it.film} size="sm" />
+                <Poster film={it.film} size="lg" />
                 <div class="l-row__grow l-stack l-stack--tight">
                   <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{" "}{it.watched ? <Badge tone="success" icon="check">Watched</Badge> : <Badge tone="warning" icon="clock">To watch</Badge>}{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
                   <div class="l-own">
