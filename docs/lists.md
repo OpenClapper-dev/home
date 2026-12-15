@@ -132,7 +132,9 @@ of the count and the posters on the community page), whether they have **watched
 of the accent when public, grey when hidden) and the bar on its left the second (green when
 watched, amber when still to watch), each also in words (the switch, the badges). Above the entries
 the author picks which to see: all, public, hidden, watched, to watch, each with its count; the
-order is changed only under "All". For a long list there is **Order** (`Reorder.tsx`): a dialog with one
+order is changed only under "All". Beside it the entries can be sorted for looking at (release year
+either way, title): that moves nothing, each entry keeps the number of its place, and moving is
+off until "My order" is back. For a long list there is **Order** (`Reorder.tsx`): a dialog with one
 line a film (title, year, director), where a film is dragged, stepped up or down, sent to the top or
 the bottom, or given its place by typing the number; a field finds a film and brings it into view. `GET /api/lists/:id` answers through `publicItems`
 (`src/lists.ts`), which drops hidden entries and these fields; only `/api/me/lists` carries them.

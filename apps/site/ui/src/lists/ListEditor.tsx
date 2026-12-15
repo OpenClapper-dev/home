@@ -4,7 +4,7 @@
  * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
  * Saved by the button and by itself once a minute.
  */
-import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Segmented, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
+import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Segmented, Select, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
@@ -76,6 +76,14 @@ const SHOW = {
   towatch: { label: "To watch", keep: (it: OwnItem) => !it.watched },
 } as const;
 type Show = keyof typeof SHOW;
+/** The orders to look at a list in. A film without a year goes last. */
+const VIEW = {
+  mine: { label: "My order", by: null },
+  oldest: { label: "Release year, oldest first", by: (a: OwnItem, b: OwnItem) => (a.film.year ?? Infinity) - (b.film.year ?? Infinity) },
+  newest: { label: "Release year, newest first", by: (a: OwnItem, b: OwnItem) => (b.film.year ?? -Infinity) - (a.film.year ?? -Infinity) },
+  title: { label: "Title, A to Z", by: (a: OwnItem, b: OwnItem) => a.film.title.localeCompare(b.film.title) },
+} as const;
+type View = keyof typeof VIEW;
 
 export function ListEditor({ id }: { id: string }) {
   const [data, setData] = useState<EditableList | null>(null);
@@ -87,6 +95,8 @@ export function ListEditor({ id }: { id: string }) {
   /** Which entries the editor shows. Anything but all of them is a look at a part of the list: its order is not changed there. */
   const [show, setShow] = useState<Show>("all");
   const [ordering, setOrdering] = useState(false);
+  /** The order the editor shows the entries in. Anything but the list's own is only a way to look at it: nothing is moved. */
+  const [view, setView] = useState<View>("mine");
   /** Changes are counted, so a save knows whether more came in while it ran. */
   const version = useRef(0);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -109,6 +119,11 @@ export function ListEditor({ id }: { id: string }) {
   const change = (next: Partial<EditableList["list"]>, nextItems: OwnItem[] = items) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
   const item = (i: number, next: Partial<OwnItem>) => change({}, items.map((it, k) => (k === i ? { ...it, ...next } : it)));
   const move = (i: number, step: -1 | 1) => { const next = [...items]; [next[i], next[i + step]] = [next[i + step], next[i]]; change({}, next); };
+  /** Entries are moved only where the whole list is shown in its own order. */
+  const free = show === "all" && view === "mine";
+  /** The places of the entries, in the order they are shown. */
+  const by = VIEW[view].by;
+  const sorted = items.map((_, i) => i).sort((a, b) => (by ? by(items[a], items[b]) : 0) || a - b);
   /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
   const drop = () => {
     if (drag && drag.gap !== drag.from && drag.gap !== drag.from + 1) {
@@ -164,19 +179,20 @@ export function ListEditor({ id }: { id: string }) {
             <div class="l-show">
               <Segmented label="Show" value={show} onChange={(v) => setShow(v as Show)} options={(Object.keys(SHOW) as Show[]).map((k) => ({ value: k, label: `${SHOW[k].label} ${items.filter(SHOW[k].keep).length}` }))} />
               {items.length > 1 && <Button icon="sort" onClick={() => setOrdering(true)}>Order</Button>}
-              {show !== "all" && <span class="oc-meta">Here the order is changed under "All", or with Order.</span>}
+              <Select aria-label="Sorted by" options={(Object.keys(VIEW) as View[]).map((k) => ({ value: k, label: VIEW[k].label }))} value={view} onChange={(v) => setView(v as View)} />
+              {!free && <span class="oc-meta">{view === "mine" ? "The order is changed under \"All\", or with Order." : "Only a way to look at the list: its own order stays, and is changed under \"My order\" or with Order."}</span>}
               <Reorder open={ordering} onClose={() => setOrdering(false)} items={items} onChange={(next) => change({}, next)} />
             </div>
           )}
           <div class="l-rows">
             {items.length === 0 && <p class="oc-meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.length > 0 && !items.some(SHOW[show].keep) && <p class="oc-meta l-results__none">No film under "{SHOW[show].label}".</p>}
-            {items.map((it, i) => SHOW[show].keep(it) && (
+            {sorted.map((i) => [items[i], i] as const).map(([it, i]) => SHOW[show].keep(it) && (
               <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.watched ? "is-watched" : "is-towatch", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} key={it.film.id} onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
-                <span class={cx("l-grip", show !== "all" && "is-off")} draggable={show === "all"} title={show === "all" ? "Drag to move" : undefined} aria-hidden="true"
+                <span class={cx("l-grip", !free && "is-off")} draggable={free} title={free ? "Drag to move" : undefined} aria-hidden="true"
                   onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); const rowEl = e.currentTarget.parentElement!; e.dataTransfer!.setDragImage(rowEl, 16, 16); setDrag({ from: i, gap: i }); }}
                   onDragEnd={() => setDrag(null)}><Icon name="grip" /></span>
-                <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0 || show !== "all"} onClick={() => move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={i === items.length - 1 || show !== "all"} onClick={() => move(i, 1)} /></div>
+                <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0 || !free} onClick={() => move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={i === items.length - 1 || !free} onClick={() => move(i, 1)} /></div>
                 <Poster film={it.film} size="lg" />
                 <div class="l-row__grow l-stack l-stack--tight">
                   <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{" "}{it.watched ? <Badge tone="success" icon="check">Watched</Badge> : <Badge tone="warning" icon="clock">To watch</Badge>}{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
