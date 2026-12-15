@@ -1,6 +1,8 @@
 /* Film lists, articles and stills (issue #16): the public pages and the author's pages, on the design tokens. */
 .l-page { min-height: 100dvh; display: flex; flex-direction: column; }
-.l-page > .foot { margin-top: auto; }
+.l-page > .foot { margin-top: auto; align-items: center; }
+.foot__tmdb { display: inline-flex; }
+.foot__tmdb img { display: block; height: 10px; width: auto; }
 .l-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--space-3) var(--space-6); }
 .l-top__nav { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) var(--space-4); font-size: var(--text-body); }
 .l-top__nav a { color: var(--text-dim); text-decoration: none; font-weight: var(--weight-semibold); }
@@ -335,3 +337,17 @@ a.l-row__t1:hover { text-decoration: underline; }
 }
 /* In the list editor the cover is a preview, not the page's banner. */
 .f-field > .l-cover { max-width: 420px; }
+
+/* A phone: the bar is two rows (the mark and the theme, then where you are and your account), and a banner's button goes under its text. */
+@media (max-width: 560px) {
+  .l-top { position: relative; flex-wrap: wrap; row-gap: var(--space-2); }
+  .l-top__nav { flex-basis: 100%; justify-content: flex-start; gap: var(--space-2) var(--space-3); }
+  .l-top__nav > .f-btn--icon { position: absolute; top: var(--space-2); right: var(--space-3); }
+  .l-top__nav a.is-here + a { margin-left: auto; }
+  .l-col > .f-banner { flex-wrap: wrap; padding-block: var(--space-3); }
+  .l-col > .f-banner > .f-banner__text { flex-basis: calc(100% - 40px); }
+  .l-col > .f-banner > .f-btn { margin-left: 30px; }
+}
+@media (max-width: 360px) {
+  .l-top__nav { gap: var(--space-2); font-size: var(--text-small); }
+}

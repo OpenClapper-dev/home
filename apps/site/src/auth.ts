@@ -60,6 +60,44 @@ async function linkUser(env: Env, token: string): Promise<{ id: string; email: s
   return row && Date.parse(row.expires_at) > Date.now() ? row : null;
 }
 
+/** Failed sign-ins are counted over this long. */
+export const LOGIN_WINDOW_MS = 15 * 60_000;
+/**
+ * How many failures in that time before sign-in is refused: for one email (whoever tries, so a
+ * guesser spread over many addresses is slowed too) and, higher, from one address (which may be a
+ * whole office). A stranger can lock an email out for the window by failing on purpose; "forgot
+ * password" still works then.
+ */
+export const LOGIN_LIMITS = { email: 10, ip: 30 };
+
+/** The keys a sign-in is counted under. Hashed: the table holds no email and no IP address. */
+async function loginKeys(email: string, ip: string | null): Promise<{ key: string; limit: number }[]> {
+  const keys = [{ key: `e:${await sha256Hex(email.trim().toLowerCase())}`, limit: LOGIN_LIMITS.email }];
+  if (ip) keys.push({ key: `i:${await sha256Hex(ip)}`, limit: LOGIN_LIMITS.ip });
+  return keys;
+}
+
+/** Seconds until the next try is allowed, or 0. */
+async function loginWait(env: Env, keys: { key: string; limit: number }[]): Promise<number> {
+  const now = Date.now();
+  const { results } = await env.DB.prepare("SELECT key, count(*) AS n, min(at) AS first FROM login_failures WHERE key IN (SELECT value FROM json_each(?1)) AND at > ?2 GROUP BY key")
+    .bind(JSON.stringify(keys.map((k) => k.key)), new Date(now - LOGIN_WINDOW_MS).toISOString()).all<{ key: string; n: number; first: string }>();
+  let wait = 0;
+  for (const r of results) {
+    if (r.n >= keys.find((k) => k.key === r.key)!.limit) wait = Math.max(wait, Math.ceil((Date.parse(r.first) + LOGIN_WINDOW_MS - now) / 1000));
+  }
+  return wait;
+}
+
+/** Counts a failure, and drops what is older than the window (the table stays as small as the last 15 minutes). */
+async function loginFailed(env: Env, keys: { key: string }[]): Promise<void> {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM login_failures WHERE at <= ?1").bind(new Date(now - LOGIN_WINDOW_MS).toISOString()),
+    ...keys.map((k) => env.DB.prepare("INSERT INTO login_failures (key, at) VALUES (?1, ?2)").bind(k.key, new Date(now).toISOString())),
+  ]);
+}
+
 export function sessionToken(request: Request): string | null {
   for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
     const [k, ...v] = part.trim().split("=");
@@ -110,20 +148,31 @@ export function crossSiteWrite(request: Request): boolean {
   return request.headers.get("Sec-Fetch-Site") === "cross-site";
 }
 
-/** Daily cron: expired sessions are only clutter (they are already refused). */
+/** The cron: expired sessions and counted failures past their window are only clutter (neither counts any more). */
 export async function purgeExpiredSessions(env: Env): Promise<void> {
-  await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?1").bind(new Date().toISOString()).run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?1").bind(new Date().toISOString()),
+    env.DB.prepare("DELETE FROM login_failures WHERE at <= ?1").bind(new Date(Date.now() - LOGIN_WINDOW_MS).toISOString()),
+  ]);
 }
 
 export function registerAuth(router: Router<Ctx>) {
-  /** One answer for an unknown email and a wrong password, after the same work, so neither is told apart. */
+  /**
+   * One answer for an unknown email and a wrong password, after the same work, so neither is told
+   * apart. Failures are counted per email and per address; past the limit the answer is 429 before
+   * any password is looked at, for a known and an unknown email alike.
+   */
   router.on("POST", "/api/auth/login", async ({ env, request }) => {
     const b = await readJson<{ email?: unknown; password?: unknown }>(request);
     if (typeof b.email !== "string" || typeof b.password !== "string" || b.password.length > 200) throw new HttpError(400, "email and password are required");
+    const keys = await loginKeys(b.email, request.headers.get("cf-connecting-ip"));
+    const wait = await loginWait(env, keys);
+    if (wait > 0) return json({ error: `too many failed sign-ins; try again in ${Math.ceil(wait / 60)} minutes, or use "Forgot password"` }, 429, { "retry-after": String(wait) });
     const row = await env.DB.prepare("SELECT id, email, name, password_hash, status FROM users WHERE email = ?1").bind(b.email.trim()).first<{ id: string; email: string; name: string; password_hash: string; status: string }>();
-    if (!row) { await burnVerification(b.password); throw new HttpError(401, "wrong email or password"); }
-    if (!(await verifyPassword(b.password, row.password_hash)).ok) throw new HttpError(401, "wrong email or password");
+    if (!row) await burnVerification(b.password);
+    if (!row || !(await verifyPassword(b.password, row.password_hash)).ok) { await loginFailed(env, keys); throw new HttpError(401, "wrong email or password"); }
     if (row.status !== "active") throw new HttpError(403, "this account is blocked");
+    await env.DB.prepare("DELETE FROM login_failures WHERE key = ?1").bind(keys[0].key).run();
     const token = await createSession(env, row.id);
     return json({ user: { id: row.id, email: row.email, name: row.name } }, 200, { "set-cookie": sessionCookie(token) });
   });
@@ -193,6 +242,8 @@ export function registerAuth(router: Router<Ctx>) {
       env.DB.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1").bind(user.id, await hashPassword(b.password as string)),
       env.DB.prepare("DELETE FROM password_links WHERE user_id = ?1").bind(user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(user.id),
+      // Whoever has the mail is the owner: failed sign-ins before it do not keep them out.
+      env.DB.prepare("DELETE FROM login_failures WHERE key = ?1").bind((await loginKeys(user.email, null))[0].key),
     ]);
     const session = await createSession(env, user.id);
     return json({ user: { id: user.id, email: user.email, name: user.name } }, 200, { "set-cookie": sessionCookie(session) });

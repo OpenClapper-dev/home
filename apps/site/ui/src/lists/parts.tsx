@@ -78,10 +78,11 @@ export function ArticleState({ a, dirty = false }: { a: { approved: boolean; pub
   return <>{message}<span class="pill pill--later">Draft</span></>;
 }
 
-/** TMDB's terms ask for this notice wherever its data shows. */
+/** TMDB's terms ask for its logo and this notice wherever its data shows; the logo is theirs, unchanged, and smaller than our own mark. */
 export function Foot() {
   return (
     <footer class="foot">
+      <a class="foot__tmdb" href="https://www.themoviedb.org/" rel="noopener"><img src="/icons/tmdb.svg" alt="TMDB" width="77" height="10" /></a>
       <span>Film data and posters from <a href="https://www.themoviedb.org/" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
       <a href="/privacy">Privacy</a>
     </footer>
