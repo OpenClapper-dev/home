@@ -156,8 +156,11 @@ function SpanView({ s }: { s: Span }) {
 }
 const spans = (list: Span[]) => list.map((s, i) => <SpanView key={i} s={s} />);
 
-export function StillFigure({ still, caption, onOpen }: { still: StillInfo; caption: string; onOpen?: (id: string) => void }) {
-  const img = <img src={stillUrl(still.id, "full")} width={still.width} height={still.height} alt={caption || `Still from ${still.film_title}`} loading="lazy" />;
+/** Where an image of a still is read: the public address, or the admin's own for a review. */
+export type StillSrc = (id: string, part: "full" | "thumb") => string;
+
+export function StillFigure({ still, caption, onOpen, src = stillUrl }: { still: StillInfo; caption: string; onOpen?: (id: string) => void; src?: StillSrc }) {
+  const img = <img src={src(still.id, "full")} width={still.width} height={still.height} alt={caption || `Still from ${still.film_title}`} loading="lazy" />;
   return (
     <figure class="l-fig">
       {onOpen ? <button type="button" class="l-fig__open" onClick={() => onOpen(still.id)} aria-label="Open the still large">{img}</button> : img}
@@ -171,7 +174,7 @@ export function StillFigure({ still, caption, onOpen }: { still: StillInfo; capt
  * gone leaves nothing. The article's title is the page's h1, so the three heading levels are h2 to h4.
  * Every element carries the place of its block (data-b): the editor's preview scrolls to it.
  */
-export function DocView({ doc, stills, onOpen }: { doc: Doc; stills: Record<string, StillInfo>; onOpen?: (id: string) => void }) {
+export function DocView({ doc, stills, onOpen, src }: { doc: Doc; stills: Record<string, StillInfo>; onOpen?: (id: string) => void; src?: StillSrc }) {
   const out: ComponentChildren[] = [];
   let items: { b: Block; i: number }[] = [];
   const flush = () => {
@@ -183,7 +186,7 @@ export function DocView({ doc, stills, onOpen }: { doc: Doc; stills: Record<stri
   doc.blocks.forEach((b, i) => {
     if (b.type === "li" || b.type === "ol") { if (items.length && items[0].b.type !== b.type) flush(); items.push({ b, i }); return; }
     flush();
-    if (b.type === "still") { const s = stills[b.id]; if (s) out.push(<div key={i} data-b={i}><StillFigure still={s} caption={b.caption} onOpen={onOpen} /></div>); }
+    if (b.type === "still") { const s = stills[b.id]; if (s) out.push(<div key={i} data-b={i}><StillFigure still={s} caption={b.caption} onOpen={onOpen} src={src} /></div>); }
     else if (b.type === "space") out.push(<div key={i} data-b={i} class={`l-space l-space--${b.size}`} aria-hidden="true" />);
     else if (b.spans.length === 0) return;
     else if (b.type === "h1") out.push(<h2 key={i} data-b={i}>{spans(b.spans)}</h2>);

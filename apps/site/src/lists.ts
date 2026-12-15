@@ -113,10 +113,14 @@ export function registerLists(router: Router<Ctx>) {
     return json({ ok: true });
   });
 
-  /** A cover picture. Public like the stills: the id is random and changes with the picture. */
+  /** A cover picture (issue #19): for everyone while its list is published, otherwise for the list's author alone. */
   router.on("GET", "/media/covers/:id", async (ctx, { id }) => {
     if (!SHORT_ID.test(id)) throw new HttpError(404, "not found");
-    return serveMedia(ctx, coverKey(id));
+    const row = await ctx.env.DB.prepare("SELECT user_id, published_at FROM lists WHERE cover = ?1").bind(id).first<{ user_id: string; published_at: string | null }>();
+    if (!row) throw new HttpError(404, "not found");
+    if (row.published_at !== null) return serveMedia(ctx, coverKey(id), "public");
+    if ((await currentUser(ctx))?.id !== row.user_id) throw new HttpError(404, "not found");
+    return serveMedia(ctx, coverKey(id), "private");
   });
 
   /**

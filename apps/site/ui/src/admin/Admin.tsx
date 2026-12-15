@@ -348,7 +348,7 @@ function Articles({ onChange }: { onChange: () => void }) {
           <div class="rv-read">
             <h1>{open.title}</h1>
             <p class="meta">{[open.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", "), open.spoilers ? "spoiler alert" : "", open.review ? (open.approved ? "waits for review: replaces the approved version" : "waits for review: first version") : open.returned ? "sent back: with its author, as they left it" : open.published ? "the approved version, public" : "the approved version, offline"].filter(Boolean).join(" · ")}</p>
-            <DocView doc={open.body} stills={open.stills} />
+            <DocView doc={open.body} stills={open.stills} src={(id, part) => `/admin/api/media/stills/${id}/${part}`} />
             <h2 class="rv-read__talk">Conversation with {open.author}</h2>
             <Thread key={open.id} path={`/admin/api/reviews/${open.id}/messages`} me="owner" names={{ owner: "The maintainer", author: open.author }} />
             <div class="l-actions">

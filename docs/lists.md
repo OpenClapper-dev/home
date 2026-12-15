@@ -99,7 +99,8 @@ its public address is `/list/<id>`.
 
 A list can have a **cover picture** (the editor calls it the thumbnail), optional and wide: scaled in
 the browser to at most 1920 px, stored at once in R2 under a new random id (`covers/<id>`, so the
-address changes with the picture) and served under `/media/covers/<id>`. The page shows it above
+address changes with the picture) and served under `/media/covers/<id>`: to everyone while the list is
+published (cached a day), otherwise only to its author (not cached). The page shows it above
 the title in a 2.39:1 frame, cut to fit, and a shared link carries it as `og:image`.
 
 In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
@@ -226,8 +227,14 @@ any film (the caption under it names the film). Uploading: the browser scales th
 size (5 MB, 400 KB) and takes the type from the bytes, as core's photo upload does; it never touches pixels.
 
 The images are in R2 (`MEDIA`, `stills/<id>/full` and `/thumb`), private; the Worker serves them
-under `/media/stills/<id>/<part>` without a session, cached for good. The id is random (16 characters);
-that is the only protection of a still that no published article shows yet.
+under `/media/stills/<id>/<part>` (issue #19):
+
+- to everyone while the approved copy of a published article embeds the still, cached a day (`public, max-age=86400`), so
+  an article taken offline or a still removed from it leaves browsers within a day;
+- otherwise only to its uploader (session), not cached (`private, no-store`); anyone else gets the
+  `404` of an unknown id. A still added to the working copy stays private until that copy is approved.
+
+The owner's review reads stills under `/admin/api/media/stills/<id>/<part>`, behind Access.
 
 `article_stills` is rewritten on every save of an article from the stills its body embeds. A still
 in it cannot be deleted.
