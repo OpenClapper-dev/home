@@ -128,7 +128,11 @@ beside the ones to show. Three things on an entry are theirs and never public (`
 `active`, `watched`, `private_note`; migration 0007): whether it is **on the public list** (a hidden
 entry stays in the editor and is left out of the list's page, also in the author's own "View", and
 of the count and the posters on the community page), whether they have **watched** it, and a
-**private note** beside the note readers see. `GET /api/lists/:id` answers through `publicItems`
+**private note** beside the note readers see. In the editor a row's ground says the first (a breath
+of the accent when public, grey when hidden) and the bar on its left the second (green when
+watched, amber when still to watch), each also in words (the switch, the badges). Above the entries
+the author picks which to see: all, public, hidden, watched, to watch, each with its count; the
+order is changed only under "All". `GET /api/lists/:id` answers through `publicItems`
 (`src/lists.ts`), which drops hidden entries and these fields; only `/api/me/lists` carries them.
 
 On the public page a film's title leads to its page on TMDB (`filmUrl`: the id is TMDB's). Under it

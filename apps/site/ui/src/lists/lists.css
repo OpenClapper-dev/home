@@ -297,6 +297,17 @@ a.l-row__t1:hover { text-decoration: underline; }
 /* What is the author's alone on an entry: on the public list or hidden, watched, and a private note under a lock. A hidden entry sits on the sunken surface and says so by a badge. */
 .l-own { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-7); }
 .l-row.is-hidden { background: var(--surface-sunken); }
+/* Two things at a glance, kept apart: the row's ground says whether the entry is public (a breath of the accent) or hidden (grey), the bar on its left whether it is watched (green) or still to watch (amber). Each also has its words: the switch, the badges. */
+.l-row.is-public { background: color-mix(in srgb, var(--accent-tint) 45%, var(--surface)); }
+.l-row.is-watched { border-left: 4px solid var(--success); }
+.l-row.is-towatch { border-left: 4px solid var(--warning); }
+.l-rows > .l-row:first-child { border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0; }
+.l-rows > .l-row:last-child { border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px); }
+.l-rows > .l-row:only-child { border-radius: calc(var(--radius-card) - 1px); }
+.l-show { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
+.l-show .oc-seg { flex-wrap: wrap; height: auto; }
+.l-show .oc-seg__opt { min-height: calc(var(--control-h) - 4px); }
+.l-grip.is-off { visibility: hidden; }
 .l-private { display: flex; flex-direction: column; gap: var(--space-2); }
 .l-private__label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--font-size-2xs); }
 .l-private .oc-textarea { border-style: dashed; }
