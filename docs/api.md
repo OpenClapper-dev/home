@@ -39,7 +39,7 @@ Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure,
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST /api/auth/login` | `{ email, password }` | `200 { user }` and the cookie; `401` for a wrong password and an unknown email alike; `403` blocked |
+| `POST /api/auth/login` | `{ email, password }` | `200 { user }` and the cookie; `401` for a wrong password and an unknown email alike; `403` blocked; `429` with `Retry-After` after 10 failures for the email or 30 from the address in 15 minutes |
 | `POST /api/auth/logout` | | `200`, the cookie cleared |
 | `POST /api/auth/password` | `{ current, next }` (10 to 200 characters) | `200`; the other sessions end; `400` with `field` |
 | `GET /api/me` | | `{ user: { id, email, name } }` or `401` |

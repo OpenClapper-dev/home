@@ -61,7 +61,12 @@ session is 32 random bytes in the `openclapper_home_session` cookie (HttpOnly, S
 stored only as its SHA-256, valid 30 days and extended while in use (`auth.ts`). Sign-in answers the
 same for a wrong password and an unknown email. A change sent from another site's page is refused
 (`Sec-Fetch-Site`). Blocking a user or resetting the password ends the sessions at once.
-There is no rate limit on sign-in yet (neither has core, its #224).
+Failed sign-ins are counted (`login_failures`, `0003_login_failures.sql`): after 10 for one email or 30
+from one address within 15 minutes, sign-in answers `429` with `Retry-After` before any password is
+looked at, for a known and an unknown email alike. The keys are SHA-256 hashes of the email tried and of
+the address, and rows older than the window are deleted with the next failure and by the cron. A
+sign-in clears the email's count, and so does setting a password through a mailed link, so someone
+locked out by a stranger's failures gets in through "Forgot password".
 
 ## Film data: TMDB
 

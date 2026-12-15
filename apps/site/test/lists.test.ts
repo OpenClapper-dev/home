@@ -6,7 +6,7 @@
  */
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { COOKIE } from "../src/auth.ts";
+import { COOKIE, LOGIN_LIMITS, LOGIN_WINDOW_MS } from "../src/auth.ts";
 import { REFRESH_AFTER_MS, refreshFilms } from "../src/films.ts";
 import worker, { type Env } from "../src/index.ts";
 import type { Mailer } from "../src/mail.ts";
@@ -78,7 +78,7 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["review_messages", "article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["review_messages", "article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 /** An article becomes public the only way there is: its author submits it, the owner approves it. */
@@ -197,6 +197,41 @@ describe("users and sessions", () => {
     await json(admin("PATCH", `/admin/api/users/${me.id}`, { status: "blocked" }), 200);
     await json(forgot("andrea@example.test"), 200);
     expect(sent).toHaveLength(1);
+  });
+  test("failed sign-ins are counted per email and per address; past the limit nothing is tried for 15 minutes, and the mailed link still lets the owner in", async () => {
+    const me = await signedIn();
+    const login = (email: string, password: string, ip?: string) => call("POST", "/api/auth/login", { body: { email, password }, headers: ip ? { "cf-connecting-ip": ip } : {} });
+    for (let i = 0; i < LOGIN_LIMITS.email; i++) await json(login("Andrea@example.test", "wrong-password"), 401);
+    // Now even the right password is refused, and the answer says for how long.
+    const refused = await login("andrea@example.test", me.password);
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(LOGIN_WINDOW_MS / 1000 - 60);
+    expect((await refused.json<{ error: string }>()).error).toContain("15 minutes");
+    // An unknown email is counted the same way, so the limit tells nobody who has an account.
+    for (let i = 0; i < LOGIN_LIMITS.email; i++) await json(login("nobody@example.test", "wrong-password"), 401);
+    await json(login("nobody@example.test", "wrong-password"), 429);
+    // Neither an email nor an address is stored as it is.
+    const keys = (await env.DB.prepare("SELECT DISTINCT key FROM login_failures").all<{ key: string }>()).results.map((r) => r.key);
+    expect(keys).toHaveLength(2);
+    expect(keys.every((k) => /^e:[0-9a-f]{64}$/.test(k))).toBe(true);
+    // After the window the count is over, and a sign-in clears it.
+    await env.DB.prepare("UPDATE login_failures SET at = ?1").bind(new Date(Date.now() - LOGIN_WINDOW_MS - 1000).toISOString()).run();
+    await json(login("andrea@example.test", me.password), 200);
+    await json(login("andrea@example.test", "wrong-password"), 401);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM login_failures").first<{ n: number }>())!.n).toBe(1); // the old rows went with the first new failure
+    await json(login("andrea@example.test", me.password), 200);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM login_failures").first<{ n: number }>())!.n).toBe(0);
+    // One address trying many emails is stopped too, for every email, while other addresses go on.
+    for (let i = 0; i < LOGIN_LIMITS.ip; i++) await json(login(`guess${i}@example.test`, "wrong-password", "203.0.113.7"), 401);
+    await json(login("andrea@example.test", me.password, "203.0.113.7"), 429);
+    await json(login("andrea@example.test", me.password, "203.0.113.8"), 200);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM login_failures WHERE key LIKE 'i:%' AND length(key) = 66").first<{ n: number }>())!.n).toBe(LOGIN_LIMITS.ip);
+    // Locked out, the owner of the address gets in through the mailed link, and the count is gone.
+    for (let i = 0; i < LOGIN_LIMITS.email; i++) await json(login("andrea@example.test", "wrong-password"), 401);
+    await json(login("andrea@example.test", me.password), 429);
+    await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
+    await json(call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "set-through-the-link" } }), 200);
+    await json(login("andrea@example.test", "set-through-the-link"), 200);
   });
   test("a change sent by another site's page is refused", async () => {
     const me = await signedIn();
