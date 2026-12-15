@@ -9,6 +9,7 @@
 .l-top__nav a:hover { color: var(--text); text-decoration: underline; }
 .l-top__nav a.is-here { color: var(--text); font-weight: var(--weight-bold); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
+.l-col.l-col--list { max-width: 960px; }
 .l-col { width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-7) var(--space-7) var(--space-9); display: flex; flex-direction: column; gap: var(--space-6); }
 .l-col--narrow { max-width: 420px; }
 .l-wide { width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--space-6) var(--space-7) var(--space-9); display: flex; flex-direction: column; gap: var(--space-6); }
@@ -31,20 +32,40 @@ h1.l-h { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-ui) var(--f
 .l-poster--sm { width: 40px; font-size: 12px; }
 .l-poster--md { width: 64px; font-size: 16px; }
 .l-poster--lg { width: 126px; font-size: 28px; }
+.l-poster--xl { width: 252px; font-size: 48px; }
 .l-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* The public list: numbered rows. */
 .l-films { list-style: none; margin: 0; padding: 0; border-top: var(--border-w) solid var(--border-divider); }
-.l-film { display: grid; grid-template-columns: 32px 126px minmax(0, 1fr); gap: var(--space-6); padding: var(--space-6) 0; border-bottom: var(--border-w) solid var(--border-divider); }
+.l-film { display: grid; grid-template-columns: 32px 252px minmax(0, 1fr); gap: var(--space-7); padding: var(--space-7) 0; border-bottom: var(--border-w) solid var(--border-divider); }
 .l-film__n { font: var(--weight-bold) var(--font-size-2xl)/1.2 var(--font-sans); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.l-film__body { display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
-.l-film__body .l-film__credit { margin-top: calc(-1 * var(--space-2)); }
+.l-film__body { display: flex; flex-direction: column; gap: var(--space-5); align-items: flex-start; min-width: 0; }
 .l-film h2 { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-tight) var(--font-sans); }
 .l-film__year { font-weight: var(--weight-regular); color: var(--text-secondary); }
 /* The title leads to the film on TMDB: it keeps the heading's look and is underlined under the pointer. */
 .l-film h2 a { color: inherit; text-decoration: none; }
 .l-film h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.l-film__credit { color: var(--text-secondary); font-size: var(--font-size-sm); }
+.l-film__facts { margin-top: calc(-1 * var(--space-4)); color: var(--text-secondary); font-size: var(--font-size-sm); }
+/* Credits (People.tsx): the role in the muted colour, the people in the text colour. A name is a button that narrows the list; one that is chosen is bold with the accent under it. */
+.l-credits { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3) var(--space-7); width: 100%; margin: 0; font-size: var(--font-size-sm); line-height: var(--leading-body); }
+.l-credits > div { display: grid; grid-template-columns: subgrid; grid-column: span 2; }
+.l-credits dt { color: var(--text-secondary); }
+.l-credits dd { margin: 0; }
+.l-credits--cols { grid-template-columns: repeat(2, max-content minmax(0, 1fr)); }
+.l-who { padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--text); font: inherit; font-weight: var(--weight-semibold); text-decoration: underline; text-decoration-color: var(--border-control); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.l-who:hover { text-decoration-color: var(--text); text-decoration-thickness: 2px; }
+.l-who[aria-pressed="true"] { font-weight: var(--weight-bold); text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+/* Under a film, set off by a line: its cast and its crew, each behind a button with a glyph and a count, one open at a time. */
+.l-film__people { display: flex; flex-wrap: wrap; gap: var(--space-4); width: 100%; margin-top: var(--space-4); padding-top: var(--space-5); border-top: var(--border-w) solid var(--border-divider); }
+.l-film__people .oc-btn { margin-left: calc(-1 * var(--space-4)); margin-right: var(--space-4); }
+.l-film__count { color: var(--text-secondary); font-weight: var(--weight-regular); }
+.l-cast { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: var(--space-6) var(--space-7); font-size: var(--font-size-sm); }
+.l-cast li { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.l-cast .l-who { align-self: flex-start; text-align: left; }
+.l-cast span { color: var(--text-secondary); overflow-wrap: anywhere; }
+/* The cast or the whole crew of a film, opened under it. */
+.l-crew { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; margin-top: calc(-1 * var(--space-2)); padding: var(--space-6) var(--space-7); border-radius: var(--radius-card); background: var(--surface-sunken); animation: oc-rise-in var(--dur) var(--ease) both; }
+.l-crew__none { color: var(--text-secondary); font-size: var(--font-size-2xs); text-wrap: pretty; }
 .l-film__note { margin-top: var(--space-2); text-wrap: pretty; white-space: pre-line; }
 .l-film__more { margin-top: var(--space-2); font-weight: var(--weight-semibold); }
 /* The reader's controls on a list: search, years, order, tags. */
@@ -53,7 +74,30 @@ h1.l-h { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-ui) var(--f
 .l-filter__row > .oc-input:first-child { flex: 1; min-width: 200px; }
 .l-filter__years { display: flex; align-items: center; gap: var(--space-4); font-size: var(--font-size-sm); color: var(--text-secondary); }
 .l-filter__years .oc-input { width: 76px; }
-.l-filter__who { flex: 1 1 220px; }
+/* The people picker (People.tsx): a field, and under it the roles the list has on the left, the people of one role on the right. */
+.l-pp { position: relative; }
+.l-pp > .oc-input { width: 100%; }
+.l-pp__panel { position: absolute; top: calc(100% + var(--space-2)); left: 0; right: 0; z-index: var(--z-menu); display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 440px; max-height: 70dvh; overflow: hidden; border: var(--border-w) solid var(--border-control); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: var(--shadow-menu); animation: oc-pop-in var(--dur) var(--ease) both; }
+.l-pp__none { grid-column: 1 / -1; padding: var(--space-7); color: var(--text-secondary); }
+.l-pp__roles { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); overflow: auto; border-right: var(--border-w) solid var(--border-divider); background: var(--surface-sunken); }
+.l-pp__role { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); min-height: 40px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-control); background: none; color: var(--text-secondary); font: var(--weight-semibold) var(--font-size-sm)/1.2 var(--font-sans); text-align: left; cursor: pointer; }
+.l-pp__role:hover { background: var(--surface-hover); color: var(--text); }
+.l-pp__role[aria-selected="true"] { background: var(--selection); color: var(--text); font-weight: var(--weight-bold); }
+.l-pp__role[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: var(--radius-pill); background: var(--accent); }
+.l-pp__role:focus-visible, .l-pp__person:focus-visible { box-shadow: inset 0 0 0 1px var(--focus), inset 0 0 0 4px var(--focus-ring); }
+.l-pp__cover { flex: none; color: var(--text-secondary); font: var(--weight-medium) var(--font-size-2xs)/1 var(--font-mono); }
+.l-pp__people { display: flex; flex-direction: column; min-width: 0; overflow: auto; }
+.l-pp__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-5); padding: var(--space-6) var(--space-7) var(--space-5); border-bottom: var(--border-w) solid var(--border-divider); background: var(--surface-raised); }
+.l-pp__head b { font-size: var(--font-size-xl); line-height: var(--leading-tight); }
+.l-pp__head span { color: var(--text-secondary); font-size: var(--font-size-sm); }
+.l-pp__person { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-6); min-height: 64px; padding: var(--space-5) var(--space-7); border: 0; border-bottom: var(--border-w) solid var(--border-divider); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.l-pp__person:hover { background: var(--surface-hover); }
+.l-pp__person b { font-size: var(--font-size-md); line-height: var(--leading-ui); }
+.l-pp__person small { grid-column: 1; overflow: hidden; color: var(--text-secondary); font-size: var(--font-size-sm); line-height: var(--leading-ui); text-overflow: ellipsis; white-space: nowrap; }
+.l-pp__person .oc-badge { grid-column: 2; grid-row: 1 / span 2; }
+.l-pp__person[aria-pressed="true"] { background: var(--selection); }
+/* The order's chevron keeps its distance from the text and from the edge. */
+.l-filter__order .oc-select { gap: var(--space-5); }
 .l-filter__count { font-size: var(--font-size-sm); color: var(--text-secondary); }
 .l-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 /* A rating: five stars filled by the half, in the text colour: amber is kept for warnings. */
@@ -212,7 +256,7 @@ dialog.oc-dialog:has(.rv-read) { width: min(900px, calc(100vw - 2 * var(--space-
 .sk-line::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(from var(--text) r g b / 0.10) 50%, transparent 70%) 0 0 / 220% 100%; animation: sk-light 1.6s ease-in-out infinite; }
 /* A frame of film, for the small and many: sprocket holes run along its edges, the gate's light passes over it. */
 .sk-frame { display: block; width: 100%; aspect-ratio: 2.39 / 1; border-radius: var(--radius-xs); background: var(--photo-bg); position: relative; overflow: hidden; }
-.sk-frame--poster { width: 126px; aspect-ratio: 2 / 3; }
+.sk-frame--poster { width: 252px; aspect-ratio: 2 / 3; }
 .sk-frame::before { content: ""; position: absolute; inset: 0; animation: sk-run 1.1s linear infinite; background:
   radial-gradient(circle, rgb(from var(--over-frame) r g b / 0.38) 0 3px, transparent 3.5px) 0 6px / 22px 12px repeat-x,
   radial-gradient(circle, rgb(from var(--over-frame) r g b / 0.38) 0 3px, transparent 3.5px) 0 calc(100% - 6px) / 22px 12px repeat-x; }
@@ -361,9 +405,14 @@ a.l-row__t1:hover { text-decoration: underline; }
   .c-lead, .c-cards, .c-arts { grid-template-columns: minmax(0, 1fr); }
   .c-hub { padding-inline: var(--space-6); }
   .l-two, .l-relate, .l-edit { grid-template-columns: minmax(0, 1fr); }
-  .l-film { grid-template-columns: 24px 84px minmax(0, 1fr); gap: var(--space-5); }
-  .l-film .l-poster { width: 84px; font-size: 20px; }
-  .sk-frame--poster { width: 84px; }
+  .l-film { grid-template-columns: 24px 132px minmax(0, 1fr); gap: var(--space-5); }
+  .l-film .l-poster { width: 132px; font-size: 28px; }
+  .sk-frame--poster { width: 132px; }
+  .l-credits--cols { grid-template-columns: max-content minmax(0, 1fr); }
+  .l-crew { padding: var(--space-5) var(--space-6); }
+  .l-credits { gap: var(--space-3) var(--space-5); }
+  .l-pp__panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .l-pp__roles { flex-direction: row; border-right: 0; border-bottom: var(--border-w) solid var(--border-divider); }
   .l-top, .l-col, .l-wide { padding-inline: var(--space-6); }
 }
 /* In the list editor the cover is a preview, not the page's banner. */

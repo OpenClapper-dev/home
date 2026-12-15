@@ -25,6 +25,24 @@ export const RATING_MAX = 10;
 /** Ids of lists, articles and stills: short, random, lowercase (the Worker makes them). */
 export const SHORT_ID = /^[a-z0-9]{8,24}$/;
 
+/**
+ * The roles of a film's crew that the site keeps: the heads of department and the few others people
+ * look for, in the order they are shown. TMDB has many more jobs and fills them unevenly (a gaffer
+ * is named on few films), so every role is optional on every film.
+ */
+export const CREW_ROLES = ["director", "cinematography", "writer", "music", "editing", "production_design", "art_direction", "set_decoration", "costume", "makeup_hair", "gaffer", "key_grip", "sound", "sound_design", "producer", "casting", "first_ad", "vfx", "stunts"] as const;
+export type CrewRole = (typeof CREW_ROLES)[number];
+export type Crew = Partial<Record<CrewRole, string[]>>;
+export const CREW_LABEL: Record<CrewRole, string> = {
+  director: "Director", cinematography: "Cinematography", writer: "Writer", music: "Music", editing: "Editing", production_design: "Production design", art_direction: "Art direction",
+  set_decoration: "Set decoration", costume: "Costume", makeup_hair: "Makeup and hair", gaffer: "Gaffer", key_grip: "Key grip", sound: "Sound", sound_design: "Sound design", producer: "Producer",
+  casting: "Casting", first_ad: "First assistant director", vfx: "Visual effects", stunts: "Stunts",
+};
+/** An actor and the character played, as TMDB has it; some entries have no character. */
+export interface CastMember { name: string; character: string | null }
+/** The four credits a film shows before its crew is opened. */
+export const CREW_LEAD: readonly CrewRole[] = ["director", "cinematography", "writer", "music"];
+
 /** A film as the site keeps it (the TMDB snapshot). */
 export interface Film {
   id: number;
@@ -32,14 +50,16 @@ export interface Film {
   original_title: string | null;
   year: number | null;
   directors: string[];
-  /** The directors of photography. Empty for a film stored before they were kept, until the cron fetched it again. */
-  cinematographers: string[];
+  /** Who TMDB names for each role, the director among them. Best effort: a role TMDB names nobody for is absent, and a film stored before the crew was kept has none until the cron fetched it again. */
+  crew: Crew;
+  /** The first actors TMDB bills, in billing order. Empty when TMDB has none, or for a film stored before the cast was kept. */
+  cast: CastMember[];
   runtime: number | null;
   poster_path: string | null;
 }
 
 /** Posters stay on TMDB's image server; only the path is stored. */
-export const posterUrl = (path: string, size: "w92" | "w185" | "w342" = "w185") => `https://image.tmdb.org/t/p/${size}${path}`;
+export const posterUrl = (path: string, size: "w92" | "w185" | "w342" | "w500" = "w185") => `https://image.tmdb.org/t/p/${size}${path}`;
 /** A film's page on TMDB: the id is TMDB's, so the address needs no request. */
 export const filmUrl = (id: number) => `https://www.themoviedb.org/movie/${id}`;
 

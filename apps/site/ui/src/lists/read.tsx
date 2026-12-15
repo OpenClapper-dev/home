@@ -4,13 +4,14 @@
  */
 import "@openclapper/home-ui";
 import { Banner, Button, Chip, Modal, Select, StateBadge, TextInput } from "@openclapper/home-ui";
-import { filmUrl, stillIds } from "@openclapper/home-vocab";
+import { CREW_LABEL, CREW_LEAD, CREW_ROLES, filmUrl, stillIds } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import "../site.css";
 import "./lists.css";
 import { api, coverUrl, day, type PublicArticle, type PublicList, stillUrl } from "./api.ts";
-import { Bar, credit, DocView, Foot, Poster, Stars } from "./parts.tsx";
+import { Bar, DocView, Foot, Poster, Stars } from "./parts.tsx";
+import { Cast, Credits, crewOf, isPicked, namesOf, PeoplePicker, type PersonPick, ROLE_LABEL } from "./People.tsx";
 import { ArticleSkeleton, ListSkeleton } from "./Skeleton.tsx";
 
 const ORDERS = { list: "List order", oldest: "Release year, oldest first", newest: "Release year, newest first", rating: "Rating, highest first", title: "Title, A to Z" } as const;
@@ -24,8 +25,8 @@ function year(text: string): number | null {
 }
 
 /**
- * A list as readers see it. They can search it, keep only the films of some years or with some tags,
- * and put it in another order; the number in front of a film stays its place in the author's order.
+ * A list as readers see it. They can search it, keep only the films of some years, with some tags or
+ * with some people in the crew, and put it in another order; the number in front of a film stays its place in the author's order.
  */
 function ListPage({ data }: { data: PublicList }) {
   const { list, items, articles } = data;
@@ -33,21 +34,19 @@ function ListPage({ data }: { data: PublicList }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [director, setDirector] = useState("");
-  const [dp, setDp] = useState("");
+  const [picks, setPicks] = useState<PersonPick[]>([]);
+  /** Per film, which of its two lists of people is open: one at a time. */
+  const [open, setOpen] = useState<Record<number, "cast" | "crew" | undefined>>({});
   const [order, setOrder] = useState<Order>("list");
   const allTags = useMemo(() => [...new Set(items.flatMap((i) => i.tags))].sort((a, b) => a.localeCompare(b)), [items]);
-  /** The people to narrow the list to: everyone credited on it, by name. */
-  const people = (of: (f: PublicList["items"][number]["film"]) => string[]) => [...new Set(items.flatMap((i) => of(i.film)))].sort((a, b) => a.localeCompare(b));
-  const directors = useMemo(() => people((f) => f.directors), [items]);
-  const dps = useMemo(() => people((f) => f.cinematographers), [items]);
+  const films = useMemo(() => items.map((i) => i.film), [items]);
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean), lo = year(from), hi = year(to);
     const rows = items.map((item, i) => ({ item, n: i + 1 })).filter(({ item: { film, note, tags: own } }) => {
-      const hay = [film.title, film.original_title, film.directors.join(" "), film.cinematographers.join(" "), film.year, note, own.join(" ")].filter(Boolean).join(" ").toLowerCase();
+      const hay = [film.title, film.original_title, Object.values(namesOf(film)).flat().join(" "), film.year, note, own.join(" ")].filter(Boolean).join(" ").toLowerCase();
       if (!words.every((w) => hay.includes(w))) return false;
       if ((lo !== null || hi !== null) && (film.year === null || (lo !== null && film.year < lo) || (hi !== null && film.year > hi))) return false;
-      if ((director && !film.directors.includes(director)) || (dp && !film.cinematographers.includes(dp))) return false;
+      if (!picks.every((p) => namesOf(film)[p.role]?.includes(p.name))) return false;
       return tags.every((t) => own.includes(t));
     });
     // Films without a year or a rating go last in the orders that need one.
@@ -59,12 +58,13 @@ function ListPage({ data }: { data: PublicList }) {
       title: (a, b) => a.item.film.title.localeCompare(b.item.film.title) || a.n - b.n,
     };
     return rows.sort(by[order]);
-  }, [items, q, from, to, tags, director, dp, order]);
-  const filtered = !!q.trim() || year(from) !== null || year(to) !== null || tags.length > 0 || !!director || !!dp;
-  const clear = () => { setQ(""); setFrom(""); setTo(""); setTags([]); setDirector(""); setDp(""); };
+  }, [items, q, from, to, tags, picks, order]);
+  const filtered = !!q.trim() || year(from) !== null || year(to) !== null || tags.length > 0 || picks.length > 0;
+  const clear = () => { setQ(""); setFrom(""); setTo(""); setTags([]); setPicks([]); };
+  const person = (p: PersonPick) => setPicks(isPicked(picks, p.role, p.name) ? picks.filter((x) => !(x.role === p.role && x.name === p.name)) : [...picks, p]);
   const toggle = (t: string) => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
   return (
-    <main class="l-col">
+    <main class="l-col l-col--list">
       {!list.published && <p><StateBadge kind="soon">Draft: only you can see this page</StateBadge></p>}
       {list.cover && <img class="l-cover" src={coverUrl(list.cover)} alt="" />}
       <h1>{list.title}</h1>
@@ -77,31 +77,45 @@ function ListPage({ data }: { data: PublicList }) {
             <span class="l-filter__years">Years <TextInput aria-label="From year" placeholder="1960" inputMode="numeric" maxLength={4} value={from} onInput={(e) => setFrom(e.currentTarget.value)} /> to <TextInput aria-label="To year" placeholder="1969" inputMode="numeric" maxLength={4} value={to} onInput={(e) => setTo(e.currentTarget.value)} /></span>
             <Select className="l-filter__order" aria-label="Order" options={(Object.keys(ORDERS) as Order[]).map((o) => ({ value: o, label: ORDERS[o] }))} value={order} onChange={(o) => setOrder(o as Order)} />
           </div>
-          {(directors.length > 1 || dps.length > 1) && (
-            <div class="l-filter__row">
-              {directors.length > 1 && <Select className="l-filter__who" aria-label="Director" options={[{ value: "", label: "Any director" }, ...directors.map((d) => ({ value: d, label: d }))]} value={director} onChange={setDirector} />}
-              {dps.length > 1 && <Select className="l-filter__who" aria-label="Cinematographer" options={[{ value: "", label: "Any cinematographer" }, ...dps.map((d) => ({ value: d, label: d }))]} value={dp} onChange={setDp} />}
-            </div>
-          )}
+          <PeoplePicker films={films} picks={picks} onToggle={person} />
           {allTags.length > 0 && <div class="l-filter__row" role="group" aria-label="Tags">{allTags.map((t) => <Chip key={t} selected={tags.includes(t)} onToggle={() => toggle(t)}>{t}</Chip>)}</div>}
-          {filtered && <div class="l-filter__row l-filter__count" role="status"><span class="oc-tnum">{shown.length} of {items.length} films</span><button type="button" class="oc-link" onClick={clear}>Clear</button></div>}
+          {filtered && <div class="l-filter__row l-filter__count" role="status">{picks.map((p) => <Chip key={`${p.role} ${p.name}`} onRemove={() => person(p)}>{ROLE_LABEL[p.role]}: {p.name}</Chip>)}<span class="oc-tnum">{shown.length} of {items.length} films</span><button type="button" class="oc-link" onClick={clear}>Clear</button></div>}
         </form>
       )}
       <ol class="l-films">
-        {shown.map(({ n, item: { film, note, rating, tags: own, articles: about } }) => (
-          <li class="l-film" key={film.id} value={n}>
-            <span class="l-film__n" aria-hidden="true">{n}</span>
-            <Poster film={film} size="lg" />
-            <div class="l-film__body">
-              <h2><a href={filmUrl(film.id)} rel="noopener" title={`${film.title} on TMDB`}>{film.title}</a> {film.year && <span class="l-film__year oc-tnum">{film.year}</span>}</h2>
-              <p class="l-film__credit">{credit(film)}</p>
-              {rating !== null && <Stars value={rating} />}
-              {own.length > 0 && <p class="l-tags">{own.map((t) => <Chip key={t} selected={tags.includes(t)} title={`Only films tagged ${t}`} onToggle={() => toggle(t)}>{t}</Chip>)}</p>}
-              {note && <p class="l-film__note">{note}</p>}
-              {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}{a.spoilers && <span class="l-spoil"> · spoilers</span>}</a>)}
-            </div>
-          </li>
-        ))}
+        {shown.map(({ n, item: { film, note, rating, tags: own, articles: about } }) => {
+          const crew = crewOf(film), rest = CREW_ROLES.filter((r) => crew[r] && !CREW_LEAD.includes(r)), none = CREW_ROLES.filter((r) => !crew[r]), at = open[film.id];
+          const show = (what: "cast" | "crew") => setOpen({ ...open, [film.id]: at === what ? undefined : what });
+          const facts = [film.runtime ? `${film.runtime} min` : "", film.original_title ?? ""].filter(Boolean).join(" · ");
+          return (
+            <li class="l-film" key={film.id} value={n}>
+              <span class="l-film__n" aria-hidden="true">{n}</span>
+              <Poster film={film} size="xl" />
+              <div class="l-film__body">
+                <h2><a href={filmUrl(film.id)} rel="noopener" title={`${film.title} on TMDB`}>{film.title}</a> {film.year && <span class="l-film__year oc-tnum">{film.year}</span>}</h2>
+                {facts && <p class="l-film__facts oc-tnum">{facts}</p>}
+                {rating !== null && <Stars value={rating} />}
+                <Credits crew={crew} roles={CREW_LEAD} picks={picks} onToggle={person} />
+                {note && <p class="l-film__note">{note}</p>}
+                {own.length > 0 && <p class="l-tags">{own.map((t) => <Chip key={t} selected={tags.includes(t)} title={`Only films tagged ${t}`} onToggle={() => toggle(t)}>{t}</Chip>)}</p>}
+                {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}{a.spoilers && <span class="l-spoil"> · spoilers</span>}</a>)}
+                {(film.cast.length > 0 || rest.length > 0) && (
+                  <div class="l-film__people" role="group" aria-label={`The people of ${film.title}`}>
+                    {film.cast.length > 0 && <Button variant="quiet" icon="users" iconAfter={at === "cast" ? "chevron-up" : "chevron-down"} selected={at === "cast"} aria-expanded={at === "cast"} onClick={() => show("cast")}>Cast <span class="l-film__count oc-tnum">{film.cast.length}</span></Button>}
+                    {rest.length > 0 && <Button variant="quiet" icon="slate" iconAfter={at === "crew" ? "chevron-up" : "chevron-down"} selected={at === "crew"} aria-expanded={at === "crew"} onClick={() => show("crew")}>Crew <span class="l-film__count oc-tnum">{CREW_ROLES.filter((r) => crew[r]).length}</span></Button>}
+                  </div>
+                )}
+                {at === "cast" && <div class="l-crew"><Cast cast={film.cast} picks={picks} onToggle={person} /></div>}
+                {at === "crew" && (
+                  <div class="l-crew">
+                    <Credits crew={crew} roles={rest} picks={picks} onToggle={person} cols />
+                    {none.length > 0 && <p class="l-crew__none">TMDB names nobody for: {none.map((r) => CREW_LABEL[r].toLowerCase()).join(", ")}.</p>}
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ol>
       {shown.length === 0 && items.length > 0 && <p class="l-by">No film on this list matches. <button type="button" class="oc-link" onClick={clear}>Clear the filters</button></p>}
       {articles.length > 0 && (

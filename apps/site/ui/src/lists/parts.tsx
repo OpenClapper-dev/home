@@ -99,11 +99,11 @@ export function Foot() {
 
 const initials = (title: string) => title.replace(/^(the|a|an)\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
-/** The poster from TMDB's image server, in four sizes; a film without one shows its initials. */
-export function Poster({ film, size }: { film: Pick<Film, "title" | "poster_path">; size?: "sm" | "md" | "lg" }) {
+/** The poster from TMDB's image server, in five sizes; a film without one shows its initials. */
+export function Poster({ film, size }: { film: Pick<Film, "title" | "poster_path">; size?: "sm" | "md" | "lg" | "xl" }) {
   return (
     <span class={cx("l-poster", size && `l-poster--${size}`)} aria-hidden="true">
-      {film.poster_path ? <img src={posterUrl(film.poster_path, size === "sm" ? "w92" : size === "lg" ? "w342" : "w185")} alt="" loading="lazy" /> : initials(film.title)}
+      {film.poster_path ? <img src={posterUrl(film.poster_path, size === "sm" ? "w92" : size === "xl" ? "w500" : size === "lg" ? "w342" : "w185")} alt="" loading="lazy" /> : initials(film.title)}
     </span>
   );
 }
@@ -152,9 +152,6 @@ export function StarInput({ value, onChange, label }: { value: number | null; on
     </span>
   );
 }
-
-/** A film's line under its title: who directed it, who shot it (DP: the director of photography), how long it is, its original title. */
-export const credit = (f: Film) => [f.directors.join(", "), f.cinematographers.length ? `DP ${f.cinematographers.join(", ")}` : "", f.runtime ? `${f.runtime} min` : "", f.original_title ?? ""].filter(Boolean).join(" · ");
 
 function SpanView({ s }: { s: Span }) {
   let node: ComponentChildren = s.text;
