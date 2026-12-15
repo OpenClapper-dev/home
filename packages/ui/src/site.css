@@ -82,3 +82,9 @@ dialog.oc-dialog > .oc-dialog__body h3 { margin-top: var(--space-4); font-size: 
 /* The site's name with its mark, in a page's bar. */
 .brand { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--text); font: var(--weight-bold) var(--font-size-lg)/1 var(--font-sans); text-decoration: none; white-space: nowrap; }
 .brand img { border-radius: 22%; }
+/*
+ * A chosen chip under the pointer keeps its fill. Core's hover rule (button.oc-chip:hover) outweighs
+ * its .is-selected, so the fill went and the text on it was left without contrast. To be fixed in
+ * core; this line goes when the copy has it.
+ */
+button.oc-chip.is-selected:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
