@@ -6,11 +6,13 @@
  */
 import { parseNotify } from "@openclapper/home-vocab";
 import { b64url, CLEAR_COOKIE, loginKeys, requireUser, sha256Hex } from "./auth.ts";
+import { TOKEN_TTL_MS } from "./forms.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx, Env } from "./index.ts";
 import { coverKey } from "./lists.ts";
 import { sendDeletionMail } from "./mail.ts";
 import { verifyPassword } from "./password.ts";
+import { SIGNUP_TOKEN_TTL_MS } from "./signup.ts";
 import { PARTS, stillKey } from "./stills.ts";
 import { TurnstileError, verifyTurnstile } from "./turnstile.ts";
 import { checked, FieldError } from "./validate.ts";
@@ -77,6 +79,19 @@ const LOOSE_SIGNUP = "FROM signups WHERE email = ?1 AND NOT EXISTS (SELECT 1 FRO
 /** Deletion links past their time name an address for nothing. */
 export async function purgeDeletionLinks(env: Env): Promise<void> {
   await env.DB.prepare("DELETE FROM deletion_links WHERE expires_at <= ?1").bind(new Date().toISOString()).run();
+}
+
+/**
+ * The cron: a sign-up for the notification and a request for an account whose email was not confirmed
+ * while the link in the mail worked. The mails and the privacy page promise it. A new mail starts the time anew.
+ */
+export async function purgeUnconfirmed(env: Env): Promise<number> {
+  const sentBefore = (ttl: number) => new Date(Date.now() - ttl).toISOString();
+  const gone = await env.DB.batch([
+    env.DB.prepare("DELETE FROM waitlist WHERE confirmed_at IS NULL AND coalesce(token_sent_at, created_at) <= ?1").bind(sentBefore(TOKEN_TTL_MS)),
+    env.DB.prepare("DELETE FROM signups WHERE confirmed_at IS NULL AND coalesce(token_sent_at, created_at) <= ?1").bind(sentBefore(SIGNUP_TOKEN_TTL_MS)),
+  ]);
+  return gone.reduce((n, r) => n + (r.meta.changes ?? 0), 0);
 }
 
 export function registerDeletion(router: Router<Ctx>) {

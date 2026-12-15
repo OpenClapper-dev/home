@@ -6,7 +6,7 @@
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { COOKIE, sha256Hex } from "../src/auth.ts";
-import { DELETION_LINK_TTL_MS, purgeDeletionLinks } from "../src/deletion.ts";
+import { DELETION_LINK_TTL_MS, purgeDeletionLinks, purgeUnconfirmed } from "../src/deletion.ts";
 import worker, { type Env } from "../src/index.ts";
 import type { Mailer } from "../src/mail.ts";
 import { hashPassword } from "../src/password.ts";
@@ -166,5 +166,26 @@ describe("removing an address", () => {
     await json(ask("ford@example.test"), 200);
     await json(call("POST", `/api/remove/${addressToken()}`), 200);
     expect([await count("waitlist"), await count("users"), await count("signups")]).toEqual([0, 1, 1]);
+  });
+});
+
+describe("the cron", () => {
+  test("drops sign-ups and requests not confirmed within seven days of their last mail, and nothing else", async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const wait = (id: string, created: string, mailed: string | null, confirmed: string | null) => run("INSERT INTO waitlist (id, email, created_at, token_sent_at, confirmed_at) VALUES (?1, ?1 || '@example.test', ?2, ?3, ?4)", id, created, mailed, confirmed);
+    await wait("old", day(8), day(8), null);
+    await wait("old-unsent", day(8), null, null);
+    await wait("mailed-again", day(30), day(6), null);
+    await wait("fresh", day(1), day(1), null);
+    await wait("confirmed", day(90), day(90), day(89));
+    const ask = (id: string, at: string, confirmed: string | null, status: string) => run("INSERT INTO signups (id, email, username, motivation, background, status, created_at, token_sent_at, confirmed_at) VALUES (?1, ?1 || '@example.test', ?1, 'x', 'fan', ?4, ?2, ?2, ?3)", id, at, confirmed, status);
+    await ask("old", day(8), null, "pending");
+    await ask("fresh", day(6), null, "pending");
+    await ask("open", day(90), day(89), "pending");
+    await ask("rejected", day(90), day(89), "rejected");
+    expect(await purgeUnconfirmed(base)).toBe(3);
+    const left = async (t: string) => (await env.DB.prepare(`SELECT id FROM ${t} ORDER BY id`).all<{ id: string }>()).results.map((r) => r.id);
+    expect(await left("waitlist")).toEqual(["confirmed", "fresh", "mailed-again"]);
+    expect(await left("signups")).toEqual(["fresh", "open", "rejected"]);
   });
 });

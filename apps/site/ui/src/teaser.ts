@@ -20,7 +20,7 @@ export const t = {
   notifyH: "Want to be notified when the alpha starts?",
   notifyP: "Leave your email and you get a single mail when the alpha starts.",
   email: "Email", submit: "Notify me",
-  fine: "Double opt-in: nothing is kept until you confirm.",
+  fine: "Double opt-in: an address that is not confirmed is deleted again.",
   botWait: "The bot check has not finished yet; give it a moment.", botFailed: "The bot check could not load", reload: "Reload the page and try again.",
   doneTitle: "One more step: confirm your email", done: (email: string) => `We sent a link to ${email}. Open it within 7 days and you are on the list. No mail? Check the spam folder, then try again in ten minutes.`,
   confirmedTitle: "You are on the list", confirmed: "Thanks for confirming. One mail when the alpha starts, nothing before.",
@@ -41,11 +41,11 @@ export const t = {
       ] },
       { h: "The alpha notification", p: [
         "Stored: your email address, when you signed up and confirmed, and the code of the confirmation link. You get one mail to confirm the address and, if you did, one mail when the alpha starts. The address is used for nothing else.",
-        "The link in the mail works for seven days. An address that is never confirmed gets no further mail, but stays stored, like a confirmed one, until you remove it with the form at the end of this page or I delete it.",
+        "The link in the mail works for seven days. An address that is not confirmed by then is deleted by the next weekly clean-up. A confirmed one stays until you remove it with the form at the end of this page or I delete it.",
       ] },
       { h: "Asking for an account", p: [
         "Stored: your email address, the username you chose, what you wrote about why you want to join, whether you work in filmmaking, when you asked and confirmed, the code of the confirmation link, and what I decided. I read each confirmed request myself and may write to you by mail.",
-        "A request that is open, unconfirmed or turned down stays until you remove it with the form at the end of this page or I delete it. If it is approved it stays with your account and is deleted with it.",
+        "A request whose address is not confirmed within seven days is deleted by the next weekly clean-up. One that is open or was turned down stays until you remove it with the form at the end of this page or I delete it. If it is approved it stays with your account and is deleted with it.",
       ] },
       { h: "With an account", p: [
         "Stored: your email address, your display name, your password as a hash that cannot be turned back into the password, and everything you make here: film lists with your notes, ratings and tags, articles, stills and cover pictures. Pictures are scaled and saved anew in your browser before they are sent, so details a camera wrote into the file, such as a place, do not come along.",

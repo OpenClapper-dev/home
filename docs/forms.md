@@ -61,6 +61,12 @@ row with an empty about-you block, and runs the same double opt-in as the sign-u
 (issue #14). The two full forms above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
 confirmed, remove, and the CSV of the confirmed addresses (issue #10); it grows with the forms.
 
+## Unconfirmed sign-ups
+
+The weekly cron deletes waiting-list rows and requests for an account whose email was not confirmed within
+the 7 days their link works (`purgeUnconfirmed`, `src/deletion.ts`), so they are gone after at most two
+weeks. A repeated sign-up sends a new link and starts the time anew.
+
 ## Removing an address
 
 The privacy page ends with a form (`POST /api/remove`, behind Turnstile, issue #22) that takes an address

@@ -8,7 +8,7 @@ import { registerAdmin } from "./admin.ts";
 import { registerArticles } from "./articles.ts";
 import { registerCommunity } from "./community.ts";
 import { crossSiteWrite, purgeExpiredSessions, registerAuth } from "./auth.ts";
-import { purgeDeletionLinks, registerDeletion } from "./deletion.ts";
+import { purgeDeletionLinks, purgeUnconfirmed, registerDeletion } from "./deletion.ts";
 import { refreshFilms, registerFilms } from "./films.ts";
 import { registerForms } from "./forms.ts";
 import { HttpError, json, Router } from "./http.ts";
@@ -117,10 +117,11 @@ export default {
     }
   },
 
-  /** Weekly: film snapshots stay younger than TMDB's 6 months, expired sessions and deletion links go. */
+  /** Weekly: film snapshots stay younger than TMDB's 6 months, expired sessions, deletion links and unconfirmed sign-ups go. */
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     await purgeExpiredSessions(env);
     await purgeDeletionLinks(env);
+    console.log(`cron: ${await purgeUnconfirmed(env)} unconfirmed sign-ups removed`);
     const r = await refreshFilms(env);
     console.log(`cron: ${r.refreshed} films refreshed, ${r.removed} removed`);
   },
