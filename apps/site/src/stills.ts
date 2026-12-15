@@ -4,7 +4,7 @@
  * the two sizes, the body of each PUT is the image itself, and the type comes from its bytes.
  */
 import { LIST_LIMITS, parseTimecode, SHORT_ID } from "@openclapper/home-vocab";
-import { requireUser, shortId } from "./auth.ts";
+import { currentUser, requireUser, shortId } from "./auth.ts";
 import { filmsById } from "./films.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import { assertBodySize, sniffImageType } from "./images.ts";
@@ -105,23 +105,41 @@ export function registerStills(router: Router<Ctx>) {
   });
 
   /**
-   * A still's image. Public: the id is random and long, and an article's reader has no session.
-   * Stored images never change, so they are cached for good; conditional requests answer 304.
+   * A still's image (issue #19): for everyone once the approved copy of a published article embeds it,
+   * otherwise for its uploader alone. Anyone else gets the 404 of an unknown id, so taking an article
+   * offline stops its stills being served.
    */
   router.on("GET", "/media/stills/:id/:part", async (ctx, { id, part }) => {
     if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
-    return serveMedia(ctx, key(id, part as Part));
+    const row = await ctx.env.DB.prepare(
+      // Only the uploader's own articles can embed a still (checked on save), so only theirs are looked through.
+      `SELECT s.user_id, EXISTS (SELECT 1 FROM articles a, json_each(a.live_body, '$.blocks') b WHERE a.user_id = s.user_id AND a.published_at IS NOT NULL AND a.live_body IS NOT NULL AND json_extract(b.value, '$.type') = 'still' AND json_extract(b.value, '$.id') = s.id) AS public FROM stills s WHERE s.id = ?1`,
+    ).bind(id).first<{ user_id: string; public: number }>();
+    if (!row) throw new HttpError(404, "not found");
+    if (row.public) return serveMedia(ctx, key(id, part as Part), "public");
+    if ((await currentUser(ctx))?.id !== row.user_id) throw new HttpError(404, "not found");
+    return serveMedia(ctx, key(id, part as Part), "private");
+  });
+
+  /** Any still, for the owner's review in /admin (behind Access): an article in review is not public yet. */
+  router.on("GET", "/admin/api/media/stills/:id/:part", async (ctx, { id, part }) => {
+    if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
+    return serveMedia(ctx, key(id, part as Part), "private");
   });
 }
 
-/** An image from the bucket, as it is: stored once under a random key, so cached for good; conditional requests answer 304. */
-export async function serveMedia({ env, request }: Pick<Ctx, "env" | "request">, objectKey: string): Promise<Response> {
+/**
+ * An image from the bucket, as it is; conditional requests answer 304. A public image is cached for a
+ * day, not for good: it stops being public when its article or list does, and should leave browsers
+ * soon after. A private one is not kept at all.
+ */
+export async function serveMedia({ env, request }: Pick<Ctx, "env" | "request">, objectKey: string, audience: "public" | "private"): Promise<Response> {
   const obj = await env.MEDIA.get(objectKey, { onlyIf: request.headers });
   if (!obj) throw new HttpError(404, "not found");
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
-  headers.set("cache-control", "public, max-age=31536000, immutable");
+  headers.set("cache-control", audience === "public" ? "public, max-age=86400" : "private, no-store");
   headers.set("x-content-type-options", "nosniff");
   if (!("body" in obj) || !obj.body) return new Response(null, { status: 304, headers });
   return new Response(obj.body, { headers });

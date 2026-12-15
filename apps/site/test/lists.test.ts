@@ -232,7 +232,7 @@ describe("users and sessions", () => {
     await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
     await json(call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "set-through-the-link" } }), 200);
     await json(login("andrea@example.test", "set-through-the-link"), 200);
-  });
+  }, 30_000); // some 60 password hashes
   test("a change sent by another site's page is refused", async () => {
     const me = await signedIn();
     await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "x" }, headers: { "sec-fetch-site": "cross-site" } }), 403);
@@ -329,7 +329,7 @@ describe("lists", () => {
 });
 
 describe("a list's cover", () => {
-  test("one picture, typed by its bytes, replaced under a new address, gone with the list; the shared link shows it", async () => {
+  test("one picture, typed by its bytes, replaced under a new address, gone with the list; the shared link shows it; public only while the list is", async () => {
     const me = await signedIn();
     const stranger = await signedIn("other@example.test", "Other");
     const { id } = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Westerns" } }), 201);
@@ -338,14 +338,20 @@ describe("a list's cover", () => {
     await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: new TextEncoder().encode("<svg>") }), 415);
     await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: new Uint8Array(COVER_BYTES + 1) }), 413);
     const first = await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: PNG }), 201);
-    const img = await call("GET", `/media/covers/${first.cover}`);
-    expect([img.status, img.headers.get("content-type"), img.headers.get("cache-control")]).toEqual([200, "image/png", "public, max-age=31536000, immutable"]);
-    await img.arrayBuffer();
+    // A draft's cover is its author's alone, and not kept by the browser.
+    await json(call("GET", `/media/covers/${first.cover}`), 404);
+    await json(call("GET", `/media/covers/${first.cover}`, { cookie: stranger.cookie }), 404);
+    const own = await call("GET", `/media/covers/${first.cover}`, { cookie: me.cookie });
+    expect([own.status, own.headers.get("content-type"), own.headers.get("cache-control")]).toEqual([200, "image/png", "private, no-store"]);
+    await own.arrayBuffer();
     expect((await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200)).list.cover).toBe(first.cover);
     expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists[0].cover).toBe(first.cover);
     // A save of the list leaves the cover alone.
     await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", published: true } }), 200);
     expect((await json(call("GET", `/api/lists/${id}`), 200)).list.cover).toBe(first.cover);
+    const img = await call("GET", `/media/covers/${first.cover}`);
+    expect([img.status, img.headers.get("cache-control")]).toEqual([200, "public, max-age=86400"]);
+    await img.arrayBuffer();
     expect(await (await call("GET", `/list/${id}`)).text()).toContain(`property="og:image" content="https://openclapper.example/media/covers/${first.cover}"`);
     const second = await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: WEBP }), 201);
     expect(second.cover).not.toBe(first.cover);
@@ -356,6 +362,11 @@ describe("a list's cover", () => {
     expect((await json(call("GET", `/api/lists/${id}`), 200)).list.cover).toBeNull();
     expect(await (await call("GET", `/list/${id}`)).text()).toContain("/icons/og-1024.png");
     const third = await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: PNG }), 201);
+    await (await call("GET", `/media/covers/${third.cover}`)).arrayBuffer();
+    // Taken offline, the list's cover is its author's alone again.
+    await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", published: false } }), 200);
+    await json(call("GET", `/media/covers/${third.cover}`), 404);
+    expect((await call("GET", `/media/covers/${third.cover}`, { cookie: me.cookie })).status).toBe(200);
     await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/media/covers/${third.cover}`), 404);
     await json(call("GET", "/media/covers/not-an-id"), 404);
@@ -363,7 +374,7 @@ describe("a list's cover", () => {
 });
 
 describe("stills", () => {
-  test("a still is a row and two images, typed by their bytes, served for good; one in use cannot be deleted", async () => {
+  test("a still is a row and two images, typed by their bytes, served to its uploader; one in use cannot be deleted", async () => {
     const me = await signedIn();
     const stranger = await signedIn("other@example.test", "Other");
     await addFilm(me.cookie, 3114);
@@ -384,13 +395,23 @@ describe("stills", () => {
     expect(lib.stills).toMatchObject([{ id, film_id: 3114, film_title: "The Searchers", width: 1920, height: 1038, bytes: PNG.byteLength, caption: "The doorway", used: 0 }]);
     expect((await json(call("GET", "/api/me/stills", { cookie: stranger.cookie }), 200)).stills).toEqual([]);
 
-    const img = await call("GET", `/media/stills/${id}/full`);
-    expect([img.status, img.headers.get("content-type"), img.headers.get("cache-control"), img.headers.get("x-content-type-options")]).toEqual([200, "image/png", "public, max-age=31536000, immutable", "nosniff"]);
+    // In no public article: the uploader's alone; anyone else gets the answer of an unknown id.
+    await json(call("GET", `/media/stills/${id}/full`), 404);
+    await json(call("GET", `/media/stills/${id}/full`, { cookie: stranger.cookie }), 404);
+    const img = await call("GET", `/media/stills/${id}/full`, { cookie: me.cookie });
+    expect([img.status, img.headers.get("content-type"), img.headers.get("cache-control"), img.headers.get("x-content-type-options")]).toEqual([200, "image/png", "private, no-store", "nosniff"]);
     expect(new Uint8Array(await img.arrayBuffer())).toEqual(PNG);
-    const thumb = await call("GET", `/media/stills/${id}/thumb`);
+    const thumb = await call("GET", `/media/stills/${id}/thumb`, { cookie: me.cookie });
     expect(thumb.headers.get("content-type")).toBe("image/webp");
     await thumb.arrayBuffer();
-    expect((await call("GET", `/media/stills/${id}/full`, { headers: { "if-none-match": img.headers.get("etag")! } })).status).toBe(304);
+    expect((await call("GET", `/media/stills/${id}/full`, { cookie: me.cookie, headers: { "if-none-match": img.headers.get("etag")! } })).status).toBe(304);
+    // The owner's review reads any still, behind Access.
+    const review = await admin("GET", `/admin/api/media/stills/${id}/full`);
+    expect([review.status, review.headers.get("cache-control")]).toEqual([200, "private, no-store"]);
+    await review.arrayBuffer();
+    await json(call("GET", `/admin/api/media/stills/${id}/full`), 401);
+    await json(admin("GET", "/admin/api/media/stills/aaaaaaaaaaaaaaaa/full"), 404);
+    await json(admin("GET", `/admin/api/media/stills/${id}/poster`), 404);
     await json(call("GET", "/media/stills/aaaaaaaaaaaaaaaa/full"), 404);
     await json(call("GET", `/media/stills/${id}/poster`), 404);
 
@@ -406,7 +427,29 @@ describe("stills", () => {
     await json(call("DELETE", `/api/me/stills/${id}`, { cookie: me.cookie }), 409);
     await json(call("DELETE", `/api/me/articles/${article.id}`, { cookie: me.cookie }), 200);
     await json(call("DELETE", `/api/me/stills/${id}`, { cookie: me.cookie }), 200);
-    await json(call("GET", `/media/stills/${id}/full`), 404);
+    await json(call("GET", `/media/stills/${id}/full`, { cookie: me.cookie }), 404);
+  });
+  test("a still is public while the approved copy of a published article embeds it, and stops being so with the article", async () => {
+    const me = await signedIn();
+    await addFilm(me.cookie, 3114);
+    const [shown, later] = [await addStill(me.cookie, 3114), await addStill(me.cookie, 3114)];
+    const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
+    const save = (stills: string[], published?: boolean) => json(call("PUT", `/api/me/articles/${id}`, { cookie: me.cookie, body: { title: "The doorway", published, body: { blocks: stills.map((s) => ({ type: "still", id: s, caption: "" })) } } }), 200);
+    const anyone = async (still: string) => { const r = await call("GET", `/media/stills/${still}/thumb`); await r.arrayBuffer(); return [r.status, r.headers.get("cache-control")]; };
+    await save([shown]);
+    expect(await anyone(shown)).toEqual([404, "no-store"]); // a draft: nobody else
+    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
+    expect(await anyone(shown)).toEqual([404, "no-store"]); // in review: still nobody else
+    await json(admin("POST", `/admin/api/reviews/${id}/approve`), 200);
+    expect(await anyone(shown)).toEqual([200, "public, max-age=86400"]);
+    // A still added to the working copy waits for the next approval; the approved copy keeps the first public.
+    await save([shown, later], true);
+    expect(await anyone(later)).toEqual([404, "no-store"]);
+    expect(await anyone(shown)).toEqual([200, "public, max-age=86400"]);
+    // Offline, the article's stills are its author's alone again.
+    await save([shown, later], false);
+    expect(await anyone(shown)).toEqual([404, "no-store"]);
+    expect((await call("GET", `/media/stills/${shown}/thumb`, { cookie: me.cookie })).status).toBe(200);
   });
 });
 

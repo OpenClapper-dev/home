@@ -31,8 +31,8 @@ Public, no session. A draft answers `404` to everyone but its author.
 | `GET /api/articles/:id` | the approved copy of a published article (an article that is not public: its working copy, for its author only): `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
 | `GET /api/community/lists` | `{ lists: [{ id, title, intro, cover, updated_at, author, films, posters (the first five poster paths) }] }`: published lists of authors who are not blocked, newest first, at most 60 |
 | `GET /api/community/articles` | `{ articles: [{ id, title, spoilers, published_at, author, films (titles) }] }`: the same for articles |
-| `GET /media/covers/:id` | a list's cover picture, cached like a still |
-| `GET /media/stills/:id/:part` | the image (`full` or `thumb`), `cache-control: public, max-age=31536000, immutable`; `304` on `If-None-Match` |
+| `GET /media/covers/:id` | a list's cover picture: everyone while the list is published, else its author; cached like a still |
+| `GET /media/stills/:id/:part` | the image (`full` or `thumb`): to everyone while a published article's approved copy embeds it (`public, max-age=86400`), else to its uploader (`private, no-store`), else `404`; `304` on `If-None-Match` |
 | `GET /list/:id`, `GET /article/:id` | the page (HTML) with the title in `<title>` and `og:title`, a list's cover as `og:image`; `404` with the same page for an unknown id |
 
 Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax). A change carrying `Sec-Fetch-Site: cross-site` answers `403`.
@@ -94,6 +94,7 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `DELETE /admin/api/requests/:id` | the entries go with it |
 | `POST /admin/api/reviews/:id/approve` | the submitted working copy becomes the approved one and is public; the author is told by mail |
 | `POST /admin/api/reviews/:id/return` | `{ note? }`: back to its author to change and submit again, the note as a message in the conversation; what is public stays; the author is told by mail |
+| `GET /admin/api/media/stills/:id/:part` | any still's image, for reading an article in review (`private, no-store`) |
 | `GET /admin/api/reviews/:id/messages` | the conversation, as the author's route gives it; reading marks it seen by the owner |
 | `POST /admin/api/reviews/:id/messages` | `{ text }`: the owner writes; the author gets a mail for the first message they have not seen |
 | `GET /admin/api/signups` | every request for an account, newest first: `{ id, email, username, motivation, background, status, created_at, confirmed_at, decided_at }` |
