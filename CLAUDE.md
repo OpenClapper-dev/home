@@ -21,17 +21,17 @@ The owner talks to you in English.
 | `apps/site/migrations` | D1 schema, numbered, additive |
 | `apps/site/test` | Route tests (vitest + the Cloudflare plugin, in workerd) |
 | `packages/vocab` | Positions by department, the submission parsers, and lists, articles and the article document (`lists.ts`): what the page and the Worker must agree on |
-| `packages/ui` | The design system: tokens and component CSS **copied from core's `packages/ui`** (see its README), plus this site's components |
+| `packages/ui` | The design system: `src/design` is **copied from core's `packages/design`** by `scripts/sync-design.mjs` (see its README), plus this site's own layer (`site.css`, `components.tsx`, `theme.ts`) |
 
 ## Rules of the house
 
-- **The design system is a copy.** Tokens and `design/*.css` come from core; change them there and copy, never fork them here. The components in `packages/ui/src/components.tsx` are this repository's own.
+- **The design system is a copy.** `packages/ui/src/design` comes from core's `packages/design`; change it there and run `node scripts/sync-design.mjs`, never edit it here. `site.css`, `components.tsx` and `theme.ts` beside it are this repository's own (`docs/design.md`).
 - **Shared rules go in `packages/vocab`** and the Worker validates with them.
 - **Both forms are anonymous and behind Turnstile.** Nothing is stored before siteverify passed. The waiting list is double opt-in; the form never reveals whether an address is on the list.
 - **Migrations**: production is live (first deploy 2026-11-03) and holds real people's addresses. A new numbered file for every change, never edit an applied one, and ask before anything destructive.
 - **Articles are reviewed**: nothing an author writes in an article is public before the owner approved it (the approved copy in `live_*`); every public read uses that copy. The one exception is an author the owner marked as trusted (`users.trusted`), whose own publishing approves. Lists are not reviewed.
 - **Film lists**: only the Worker calls TMDB, only for a signed-in author; public pages read our own data. An article body is a document of blocks (`packages/vocab`), never HTML or Markdown from a person. No editor or Markdown library.
-- **Match the surrounding code**: terse doc comments on exported functions explaining *why*; plain CSS on the design tokens, never hard-coded colours; both themes (Sun and Set) must stay high contrast. No new dependencies without a reason.
+- **Match the surrounding code**: terse doc comments on exported functions explaining *why*; plain CSS on the design tokens, never hard-coded colours; both themes (Light and Dark) must stay high contrast. No new dependencies without a reason.
 - **One version** in the root `package.json`.
 - **CI is a gate**: never pass `--admin` to `gh pr merge`; a red check is fixed, not bypassed.
 - **Deploys are done by the owner** from GitHub Actions (`Deploy`), reading everything from the `production` environment (`docs/deploying.md`). Scripts read the environment, never a settings file. The tracked `wrangler.jsonc` is local-dev only: never put an account, database or Access id in it. Commit only when asked or when working through an agreed plan; work on a branch.

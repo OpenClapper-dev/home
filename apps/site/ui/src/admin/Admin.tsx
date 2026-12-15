@@ -5,7 +5,7 @@
  * 50 rows a page, so the view holds whatever the site grows to; nothing leaves a table when it is
  * decided, it only changes its state.
  */
-import { Banner, Button, Field, Icon, IconButton, Input, Modal, Spinner, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Badge, Banner, Button, Field, Modal, Pagination, SearchInput, Select, Spinner, StateBadge, TextInput, THEME_CYCLE, THEME_ICON, THEME_LABEL, Toast, useTheme } from "@openclapper/home-ui";
 import type { Doc, Film } from "@openclapper/home-vocab";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -62,16 +62,12 @@ function Toolbar<T>({ t, states, label, children }: { t: TableState<T>; states: 
   const from = d && d.total ? (d.page - 1) * d.per + 1 : 0, to = d ? Math.min(d.total, d.page * d.per) : 0;
   return (
     <div class="tbar">
-      <Input type="search" aria-label={`Search ${label}`} placeholder={`Search ${label}`} value={t.q} onInput={(e) => t.setQ(e.currentTarget.value)} />
-      <select class="l-select tbar__state" aria-label="State" value={t.state} onChange={(e) => t.setState(e.currentTarget.value)}>
-        <option value="">Every state</option>
-        {Object.entries(states).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-      </select>
+      <SearchInput aria-label={`Search ${label}`} placeholder={`Search ${label}`} value={t.q} onChange={t.setQ} />
+      <Select className="tbar__state" aria-label="State" options={[{ value: "", label: "Every state" }, ...Object.entries(states).map(([value, text]) => ({ value, label: text }))]} value={t.state} onChange={t.setState} />
       {children}
       <span class="grow" />
-      <span class="num meta" role="status">{d ? (d.total ? `${from}–${to} of ${d.total}` : "nothing found") : ""}</span>
-      <Button size="sm" kind="secondary" disabled={!d || d.page <= 1} onClick={() => t.setPage(t.page - 1)}>Previous</Button>
-      <Button size="sm" kind="secondary" disabled={!d || to >= d.total} onClick={() => t.setPage(t.page + 1)}>Next</Button>
+      <span class="oc-tnum oc-meta" role="status">{d ? (d.total ? `${from}–${to} of ${d.total}` : "nothing found") : ""}</span>
+      <Pagination page={t.page} pageCount={d ? Math.max(1, Math.ceil(d.total / d.per)) : 1} onChange={t.setPage} />
     </div>
   );
 }
@@ -79,14 +75,14 @@ function Toolbar<T>({ t, states, label, children }: { t: TableState<T>; states: 
 function Table({ head, empty, error, loaded, children }: { head: string[]; empty: boolean; error: string | null; loaded: boolean; children: ComponentChildren }) {
   return (
     <>
-      {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
-      {!loaded && !error && <div class="status"><Spinner size="lg" /></div>}
+      {error && <Banner tone="danger" title="That did not work" role="alert">{error}</Banner>}
+      {!loaded && !error && <div class="status"><Spinner size={24} /></div>}
       {loaded && (
         <div class="scroll">
-          <table class="tbl">
+          <table class="oc-table">
             <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
             <tbody>
-              {empty && <tr><td colSpan={head.length} class="meta">Nothing here.</td></tr>}
+              {empty && <tr><td colSpan={head.length} class="oc-meta">Nothing here.</td></tr>}
               {children}
             </tbody>
           </table>
@@ -100,7 +96,7 @@ function Table({ head, empty, error, loaded, children }: { head: string[]; empty
  * A short word that something was done. It comes up at the bottom of the window, goes by itself after
  * a few seconds, and is shown as a popover so it is above an open dialog too.
  */
-function Toast({ text, onGone }: { text: string | null; onGone: () => void }) {
+function Done({ text, onGone }: { text: string | null; onGone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!text) return;
@@ -111,12 +107,11 @@ function Toast({ text, onGone }: { text: string | null; onGone: () => void }) {
   if (!text) return null;
   return (
     <div ref={ref} class="toasts" popover="manual">
-      <div class="f-toast f-toast--ok" role="status"><Icon name="check-circle" /><span class="f-toast__text">{text}</span><IconButton icon="close" size="sm" label="Dismiss" onClick={onGone} /></div>
+      <Toast tone="success" onDismiss={onGone}>{text}</Toast>
     </div>
   );
 }
 
-const Pill = ({ kind, children }: { kind: "ok" | "soon" | "later" | "accent"; children: ComponentChildren }) => <span class={`pill pill--${kind}`}>{children}</span>;
 const mail = (address: string) => <a href={`mailto:${address}`}>{address}</a>;
 
 // ---------- Alpha notifications ----------
@@ -134,16 +129,16 @@ function Notifications() {
   return (
     <section class="sec-box">
       <Toolbar t={t} label="by email" states={{ confirmed: "Confirmed", pending: "Pending" }}>
-        <span class="num meta">{confirmed} confirmed · {everyone - confirmed} pending</span>
-        <a class="f-btn f-btn--secondary f-btn--sm" href="/admin/api/waitlist.csv" download>CSV of confirmed</a>
+        <span class="oc-tnum oc-meta">{confirmed} confirmed · {everyone - confirmed} pending</span>
+        <a class="oc-btn oc-btn--sm" href="/admin/api/waitlist.csv" download>CSV of confirmed</a>
       </Toolbar>
       <Table head={["Email", "Signed up", "Confirmed", ""]} empty={t.data?.rows.length === 0} error={t.error ?? error} loaded={!!t.data}>
         {t.data?.rows.map((w) => (
           <tr key={w.id}>
             <td>{w.email}</td>
-            <td class="num meta">{when(w.created_at)}</td>
-            <td>{w.confirmed_at ? <Pill kind="ok">{when(w.confirmed_at)}</Pill> : <Pill kind="later">pending</Pill>}</td>
-            <td class="tbl__act"><IconButton icon="delete" size="sm" label={`Remove ${w.email}`} onClick={() => void remove(w)} /></td>
+            <td class="oc-tnum oc-meta">{when(w.created_at)}</td>
+            <td>{w.confirmed_at ? <StateBadge kind="ok">{when(w.confirmed_at)}</StateBadge> : <StateBadge kind="later">pending</StateBadge>}</td>
+            <td class="tbl__act"><Button variant="quiet" icon="trash" size="sm" label={`Remove ${w.email}`} onClick={() => void remove(w)} /></td>
           </tr>
         ))}
       </Table>
@@ -181,10 +176,10 @@ function NewUser({ open, onClose, onMade }: { open: boolean; onClose: () => void
   return (
     <Modal open={open} onClose={onClose} title="New user">
       <form class="l-stack" onSubmit={create}>
-        <Field label="Email" required error={errors.email} help="The account mail goes here, with a link to set a password.">{(id, invalid) => <Input id={id} invalid={invalid} type="email" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}</Field>
-        <Field label="Name" required error={errors.name} help="Shown as the author of lists and articles.">{(id, invalid) => <Input id={id} invalid={invalid} required maxLength={80} value={name} onInput={(e) => setName(e.currentTarget.value)} />}</Field>
-        {errors.form && <Banner kind="danger" title="That did not work" role="alert">{errors.form}</Banner>}
-        <div class="l-actions"><span class="l-grow" /><Button kind="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={busy}>Make the account and send the mail</Button></div>
+        <Field label="Email" required error={errors.email} help="The account mail goes here, with a link to set a password.">{(id, invalid) => <TextInput id={id} invalid={invalid} type="email" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}</Field>
+        <Field label="Name" required error={errors.name} help="Shown as the author of lists and articles.">{(id, invalid) => <TextInput id={id} invalid={invalid} required maxLength={80} value={name} onInput={(e) => setName(e.currentTarget.value)} />}</Field>
+        {errors.form && <Banner tone="danger" title="That did not work" role="alert">{errors.form}</Banner>}
+        <div class="l-actions"><span class="l-grow" /><Button variant="quiet" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" loading={busy}>Make the account and send the mail</Button></div>
       </form>
     </Modal>
   );
@@ -251,33 +246,33 @@ function Accounts({ onChange }: { onChange: () => void }) {
   const rows = t.data?.rows ?? [];
   const open = rows.find((a) => keyOf(a) === openKey) ?? null;
   const menuOf = menu ? rows.find((a) => keyOf(a) === menu.key) ?? null : null;
-  const state = (a: Account) => <><Pill kind={ACCOUNT_PILL[a.state]}>{ACCOUNT_STATES[a.state].toLowerCase()}</Pill>{a.trusted && <>{" "}<Pill kind="accent">trusted</Pill></>}</>;
+  const state = (a: Account) => <><StateBadge kind={ACCOUNT_PILL[a.state]}>{ACCOUNT_STATES[a.state].toLowerCase()}</StateBadge>{a.trusted && <>{" "}<StateBadge kind="accent">trusted</StateBadge></>}</>;
   return (
     <section class="sec-box">
-      <Toolbar t={t} label="by name, email or text" states={ACCOUNT_STATES}><Button size="sm" onClick={() => setMaking(true)}>New user</Button></Toolbar>
-      <Toast text={note} onGone={() => setNote(null)} />
+      <Toolbar t={t} label="by name, email or text" states={ACCOUNT_STATES}><Button variant="primary" size="sm" onClick={() => setMaking(true)}>New user</Button></Toolbar>
+      <Done text={note} onGone={() => setNote(null)} />
       <Table head={["Username", "Email", "Relation", "Why", "From", "Date", "State", "Lists", "Articles", ""]} empty={rows.length === 0} error={t.error ?? error} loaded={!!t.data}>
         {rows.map((a) => (
           <tr key={keyOf(a)} class="tbl__row" onClick={() => setOpenKey(keyOf(a))}>
             <td><button type="button" class="tbl__open" onClick={() => setOpenKey(keyOf(a))}>{a.username}</button></td>
             <td>{a.email}</td>
-            <td>{relation(a) ?? <span class="meta">not asked</span>}</td>
-            <td><span class="tbl__clip">{a.motivation ?? <span class="meta">not asked</span>}</span></td>
+            <td>{relation(a) ?? <span class="oc-meta">not asked</span>}</td>
+            <td><span class="tbl__clip">{a.motivation ?? <span class="oc-meta">not asked</span>}</span></td>
             <td>{origin(a)}</td>
-            <td class="num meta tbl__date">{when(a.at)}</td>
+            <td class="oc-tnum oc-meta tbl__date">{when(a.at)}</td>
             <td class="tbl__state">{state(a)}</td>
-            <td class="num">{a.user_id ? a.lists : ""}</td>
-            <td class="num">{a.user_id ? a.articles : ""}</td>
+            <td class="oc-tnum">{a.user_id ? a.lists : ""}</td>
+            <td class="oc-tnum">{a.user_id ? a.articles : ""}</td>
             <td class="tbl__act" onClick={(e) => e.stopPropagation()}>
-              <button type="button" class="f-btn f-btn--ghost f-btn--sm f-btn--icon tbl__more" aria-label={`Actions for ${a.username}`} aria-haspopup="menu" aria-expanded={menu?.key === keyOf(a)}
-                onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setMenu(menu?.key === keyOf(a) ? null : { key: keyOf(a), x: Math.max(8, box.right - 280), y: Math.min(box.bottom + 4, innerHeight - 260) }); }}>⋯</button>
+              <Button variant="quiet" size="sm" icon="more" label={`Actions for ${a.username}`} aria-haspopup="menu" aria-expanded={menu?.key === keyOf(a)}
+                onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setMenu(menu?.key === keyOf(a) ? null : { key: keyOf(a), x: Math.max(8, box.right - 280), y: Math.min(box.bottom + 4, innerHeight - 260) }); }} />
             </td>
           </tr>
         ))}
       </Table>
       {menu && menuOf && (
-        <div ref={pop} class="amenu" role="menu" aria-label={`Actions for ${menuOf.username}`} style={{ left: `${menu.x}px`, top: `${menu.y}px` }}>
-          {actionsOf(menuOf).map((x) => <button type="button" role="menuitem" key={x.label} class={x.danger ? "amenu__item amenu__item--danger" : "amenu__item"} disabled={x.disabled} title={x.hint} onClick={() => { setMenu(null); x.run(); }}>{x.label}</button>)}
+        <div ref={pop} class="oc-menu amenu" role="menu" aria-label={`Actions for ${menuOf.username}`} style={{ left: `${menu.x}px`, top: `${menu.y}px` }}>
+          {actionsOf(menuOf).map((x) => <button type="button" role="menuitem" key={x.label} class={x.danger ? "oc-menu__item oc-menu__item--danger" : "oc-menu__item"} disabled={x.disabled} title={x.hint} onClick={() => { setMenu(null); x.run(); }}><span class="oc-menu__label">{x.label}</span></button>)}
         </div>
       )}
       <Modal open={!!open} onClose={() => setOpenKey(null)} title={open?.username ?? ""}>
@@ -286,13 +281,13 @@ function Accounts({ onChange }: { onChange: () => void }) {
             <dl class="acct__facts">
               <dt>Email</dt><dd>{mail(open.email)}</dd>
               <dt>State</dt><dd>{state(open)}</dd>
-              <dt>From</dt><dd>{origin(open) === "internal" ? "internal: you made this account" : "the sign-up page"} · <span class="num">{when(open.at)}</span></dd>
-              <dt>Relation to film</dt><dd>{relation(open) ?? <span class="meta">not asked</span>}</dd>
-              {open.user_id && <><dt>On the site</dt><dd class="num">{open.lists} {open.lists === 1 ? "list" : "lists"} · {open.articles} {open.articles === 1 ? "article" : "articles"}</dd></>}
+              <dt>From</dt><dd>{origin(open) === "internal" ? "internal: you made this account" : "the sign-up page"} · <span class="oc-tnum">{when(open.at)}</span></dd>
+              <dt>Relation to film</dt><dd>{relation(open) ?? <span class="oc-meta">not asked</span>}</dd>
+              {open.user_id && <><dt>On the site</dt><dd class="oc-tnum">{open.lists} {open.lists === 1 ? "list" : "lists"} · {open.articles} {open.articles === 1 ? "article" : "articles"}</dd></>}
             </dl>
             <h3>Why they want to join</h3>
-            <p class="acct__why">{open.motivation ?? <span class="meta">Not asked: you made this account.</span>}</p>
-            <div class="acct__actions">{actionsOf(open).map((x) => <Button key={x.label} size="sm" kind={x.label === "Approve" ? "primary" : x.danger ? "ghost" : "secondary"} disabled={x.disabled} title={x.hint} onClick={x.run}>{x.label}</Button>)}</div>
+            <p class="acct__why">{open.motivation ?? <span class="oc-meta">Not asked: you made this account.</span>}</p>
+            <div class="acct__actions">{actionsOf(open).map((x) => <Button key={x.label} size="sm" variant={x.label === "Approve" ? "primary" : x.danger ? "danger" : "secondary"} disabled={x.disabled} title={x.hint} onClick={x.run}>{x.label}</Button>)}</div>
           </div>
         )}
       </Modal>
@@ -333,12 +328,12 @@ function Articles({ onChange }: { onChange: () => void }) {
           <tr key={r.id}>
             <td><b>{r.title || "Untitled"}</b></td>
             <td>{r.author} · {mail(r.author_email)}</td>
-            <td>{r.films.join(", ") || <span class="meta">none</span>}</td>
-            <td>{r.unread && <><Pill kind="soon">new message</Pill>{" "}</>}<Pill kind={ARTICLE_PILL[r.state]}>{r.state === "review" ? (r.approved ? "to review: a change" : "to review: new") : ARTICLE_STATES[r.state].toLowerCase()}</Pill></td>
-            <td class="num meta">{r.state === "review" ? `submitted ${when(r.submitted_at)}` : when(r.updated_at)}</td>
+            <td>{r.films.join(", ") || <span class="oc-meta">none</span>}</td>
+            <td>{r.unread && <><StateBadge kind="soon">new message</StateBadge>{" "}</>}<StateBadge kind={ARTICLE_PILL[r.state]}>{r.state === "review" ? (r.approved ? "to review: a change" : "to review: new") : ARTICLE_STATES[r.state].toLowerCase()}</StateBadge></td>
+            <td class="oc-tnum oc-meta">{r.state === "review" ? `submitted ${when(r.submitted_at)}` : when(r.updated_at)}</td>
             <td class="tbl__act">
-              {(r.state === "review" || r.state === "returned" || r.approved) && <Button size="sm" kind={r.state === "review" || r.unread ? "primary" : "secondary"} onClick={() => void read(r)}>Read</Button>}
-              {r.state === "public" && <a class="f-btn f-btn--ghost f-btn--sm" href={`/article/${r.id}`} target="_blank" rel="noopener">Page</a>}
+              {(r.state === "review" || r.state === "returned" || r.approved) && <Button size="sm" variant={r.state === "review" || r.unread ? "primary" : "secondary"} onClick={() => void read(r)}>Read</Button>}
+              {r.state === "public" && <a class="oc-btn oc-btn--quiet oc-btn--sm" href={`/article/${r.id}`} target="_blank" rel="noopener">Page</a>}
             </td>
           </tr>
         ))}
@@ -347,15 +342,15 @@ function Articles({ onChange }: { onChange: () => void }) {
         {open && (
           <div class="rv-read">
             <h1>{open.title}</h1>
-            <p class="meta">{[open.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", "), open.spoilers ? "spoiler alert" : "", open.review ? (open.approved ? "waits for review: replaces the approved version" : "waits for review: first version") : open.returned ? "sent back: with its author, as they left it" : open.published ? "the approved version, public" : "the approved version, offline"].filter(Boolean).join(" · ")}</p>
+            <p class="oc-meta">{[open.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", "), open.spoilers ? "spoiler alert" : "", open.review ? (open.approved ? "waits for review: replaces the approved version" : "waits for review: first version") : open.returned ? "sent back: with its author, as they left it" : open.published ? "the approved version, public" : "the approved version, offline"].filter(Boolean).join(" · ")}</p>
             <DocView doc={open.body} stills={open.stills} src={(id, part) => `/admin/api/media/stills/${id}/${part}`} />
             <h2 class="rv-read__talk">Conversation with {open.author}</h2>
             <Thread key={open.id} path={`/admin/api/reviews/${open.id}/messages`} me="owner" names={{ owner: "The maintainer", author: open.author }} />
             <div class="l-actions">
               <a href={`mailto:${open.author_email}`}>Mail {open.author}</a><span class="l-grow" />
-              {open.review && <span class="meta">It stays in review while you talk.</span>}
-              {open.review && <Button kind="secondary" title="Back to the author, to change it and submit it again" onClick={() => void decide("return")}>Send back</Button>}
-              {open.review && <Button kind="approve" onClick={() => void decide("approve")}>Approve and publish</Button>}
+              {open.review && <span class="oc-meta">It stays in review while you talk.</span>}
+              {open.review && <Button title="Back to the author, to change it and submit it again" onClick={() => void decide("return")}>Send back</Button>}
+              {open.review && <Button variant="primary" icon="check" onClick={() => void decide("approve")}>Approve and publish</Button>}
             </div>
           </div>
         )}
@@ -379,11 +374,11 @@ function Lists() {
           <tr key={r.id}>
             <td><b>{r.title}</b></td>
             <td>{r.author} · {mail(r.author_email)}</td>
-            <td class="num">{r.films}</td>
-            <td class="num">{r.articles}</td>
-            <td><Pill kind={r.state === "public" ? "ok" : "later"}>{r.state}</Pill></td>
-            <td class="num meta">{when(r.updated_at)}</td>
-            <td class="tbl__act">{r.state === "public" && <a class="f-btn f-btn--ghost f-btn--sm" href={`/list/${r.id}`} target="_blank" rel="noopener">Page</a>}</td>
+            <td class="oc-tnum">{r.films}</td>
+            <td class="oc-tnum">{r.articles}</td>
+            <td><StateBadge kind={r.state === "public" ? "ok" : "later"}>{r.state}</StateBadge></td>
+            <td class="oc-tnum oc-meta">{when(r.updated_at)}</td>
+            <td class="tbl__act">{r.state === "public" && <a class="oc-btn oc-btn--quiet oc-btn--sm" href={`/list/${r.id}`} target="_blank" rel="noopener">Page</a>}</td>
           </tr>
         ))}
       </Table>
@@ -417,14 +412,14 @@ export function Admin() {
   return (
     <div class="admin">
       <header class="admin__head">
-        <span class="top__brand"><img src="/icons/favicon.svg" alt="" width="24" height="24" />home admin</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <span class="meta">{me && `${me} (Cloudflare Access) · `}<span class="num">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span></span>
-          <IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} />
+        <span class="brand"><img src="/icons/favicon.svg" alt="" width="24" height="24" />home admin</span>
+        <span class="admin__who">
+          <span class="oc-meta">{me && `${me} (Cloudflare Access) · `}<span class="oc-tnum">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span></span>
+          <Button variant="quiet" icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} />
         </span>
       </header>
-      <nav class="admin__tabs" aria-label="Tables">
-        {TABS.map((t) => <a key={t} href={`#${t}`} class={t === tab ? "is-here" : undefined} aria-current={t === tab ? "page" : undefined}>{TAB_LABEL[t]}{!!mark[t] && <span class="admin__mark num" title="Waiting for you">{mark[t]}</span>}</a>)}
+      <nav class="tabs" aria-label="Tables">
+        {TABS.map((t) => <a key={t} href={`#${t}`} aria-current={t === tab ? "page" : undefined}>{TAB_LABEL[t]}{!!mark[t] && <Badge count title="Waiting for you">{mark[t]}</Badge>}</a>)}
       </nav>
       {tab === "notifications" && <Notifications />}
       {tab === "accounts" && <Accounts onChange={count} />}

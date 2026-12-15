@@ -4,7 +4,7 @@
  * starts. Strings from teaser.ts.
  */
 import { LIMITS } from "@openclapper/home-vocab";
-import { Banner, Button, Field, IconButton, Input, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Banner, Button, Field, TextInput, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, post } from "./api.ts";
 import { t } from "./teaser.ts";
@@ -28,7 +28,7 @@ export function Controls() {
   const [theme, setTheme] = useTheme();
   return (
     <div class="ctl">
-      <IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} />
+      <Button variant="quiet" icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} />
     </div>
   );
 }
@@ -57,20 +57,20 @@ function Notify({ confirmed }: { confirmed: Confirmed }) {
       ts.reset();
     }
   };
-  if (done) return <Banner kind="ok" title={t.doneTitle} role="status">{t.done(done)}</Banner>;
+  if (done) return <Banner tone="success" title={t.doneTitle} role="status">{t.done(done)}</Banner>;
   return (
     <form class="notify" id="waitlist" onSubmit={submit} noValidate>
-      {confirmed === "yes" && <Banner kind="ok" title={t.confirmedTitle} role="status">{t.confirmed}</Banner>}
-      {confirmed === "already" && <Banner kind="ok" title={t.alreadyTitle} role="status">{t.already}</Banner>}
-      {confirmed === "no" && <Banner kind="warn" title={t.expiredTitle} role="alert">{t.expired}</Banner>}
+      {confirmed === "yes" && <Banner tone="success" title={t.confirmedTitle} role="status">{t.confirmed}</Banner>}
+      {confirmed === "already" && <Banner tone="success" title={t.alreadyTitle} role="status">{t.already}</Banner>}
+      {confirmed === "no" && <Banner tone="warning" title={t.expiredTitle} role="alert">{t.expired}</Banner>}
       <div class="notify__row">
         <Field label={t.email} required error={errors.email}>
-          {(id, invalid) => <Input id={id} invalid={invalid} type="email" autoComplete="email" required maxLength={LIMITS.email} value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}
+          {(id, invalid) => <TextInput id={id} invalid={invalid} type="email" autoComplete="email" required maxLength={LIMITS.email} value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}
         </Field>
-        <Button type="submit" loading={busy}>{t.submit}</Button>
+        <Button variant="primary" type="submit" loading={busy}>{t.submit}</Button>
       </div>
       <div class="turnstile" ref={ts.ref} />
-      {(errors.turnstile || errors.form || ts.failed) && <Banner kind="danger" title={errors.form ?? errors.turnstile ?? t.botFailed} role="alert">{ts.failed && !errors.form ? t.reload : undefined}</Banner>}
+      {(errors.turnstile || errors.form || ts.failed) && <Banner tone="danger" title={errors.form ?? errors.turnstile ?? t.botFailed} role="alert">{ts.failed && !errors.form ? t.reload : undefined}</Banner>}
       <p class="notify__fine">{t.fine} <a href="/privacy">{t.privacy}</a></p>
     </form>
   );
@@ -105,7 +105,7 @@ export function Teaser() {
         <span>{t.license}</span>
         <a href={CORE} rel="noopener">GitHub</a>
         <a href="/privacy">{t.privacy}</a>
-        <span class="num">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
+        <span class="oc-tnum">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
       </footer>
     </div>
   );

@@ -29,13 +29,13 @@ export async function sendConfirmation(mailer: Mailer, env: { MAIL_FROM: string;
     "",
     "openclapper.org",
   ].join("\n");
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#141415">
 <p>Thanks for your interest in OpenClapper.</p>
 <p>Please confirm your email address to join ${escapeHtml(what)}:</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">Confirm my email</a></p>
-<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
-<p style="color:#46464C;font-size:14px">The link works for 7 days. If you did not sign up, ignore this mail: nothing is kept without a confirmation.</p>
-<p style="color:#46464C;font-size:14px">openclapper.org</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0B45D9;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">Confirm my email</a></p>
+<p style="color:#52524F;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p style="color:#52524F;font-size:14px">The link works for 7 days. If you did not sign up, ignore this mail: nothing is kept without a confirmation.</p>
+<p style="color:#52524F;font-size:14px">openclapper.org</p>
 </body></html>`;
   await mailer.send({ to, from: env.MAIL_FROM, subject: `Confirm your email for ${pick.updates && !pick.tester ? "the OpenClapper alpha notification" : "the OpenClapper waiting list"}`, text, html });
 }
@@ -50,14 +50,14 @@ export async function sendSignupConfirmation(mailer: Mailer, env: { MAIL_FROM: s
     "The link works for 7 days. If you did not ask for an account, ignore this mail: nothing is kept without a confirmation.",
   ];
   const text = [lines[0], "", lines[1], link, "", lines[2], "", lines[3], "", "openclapper.org"].join("\n");
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#141415">
 <p>${escapeHtml(lines[0])}</p>
 <p>${escapeHtml(lines[1])}</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">Confirm my email</a></p>
-<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0B45D9;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">Confirm my email</a></p>
+<p style="color:#52524F;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
 <p>${escapeHtml(lines[2])}</p>
-<p style="color:#46464C;font-size:14px">${escapeHtml(lines[3])}</p>
-<p style="color:#46464C;font-size:14px">openclapper.org</p>
+<p style="color:#52524F;font-size:14px">${escapeHtml(lines[3])}</p>
+<p style="color:#52524F;font-size:14px">openclapper.org</p>
 </body></html>`;
   await mailer.send({ to, from: env.MAIL_FROM, subject: "Confirm your email to ask for an OpenClapper community account", text, html });
 }
@@ -75,14 +75,14 @@ export async function sendAccountMail(mailer: Mailer, env: { MAIL_FROM: string; 
   }[kind];
   const fine = "The link works once, for 7 days. If you did not expect this mail, ignore it.";
   const text = [say.lines[0], "", say.lines[1], link, "", say.lines[2], "", fine, "", "openclapper.org"].join("\n");
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#141415">
 <p>${escapeHtml(say.lines[0])}</p>
 <p>${escapeHtml(say.lines[1])}</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
-<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0B45D9;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
+<p style="color:#52524F;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
 <p>${escapeHtml(say.lines[2])}</p>
-<p style="color:#46464C;font-size:14px">${escapeHtml(fine)}</p>
-<p style="color:#46464C;font-size:14px">openclapper.org</p>
+<p style="color:#52524F;font-size:14px">${escapeHtml(fine)}</p>
+<p style="color:#52524F;font-size:14px">openclapper.org</p>
 </body></html>`;
   await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
 }
@@ -98,11 +98,11 @@ export async function sendReviewMail(mailer: Mailer, env: { MAIL_FROM: string },
     approved: { subject: `Your article "${title}" is public`, line: `Your article "${title}" is approved and public, ${name}.`, button: "See it" },
   }[kind];
   const text = [say.line, "", link, "", "openclapper.org"].join("\n");
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#141415">
 <p>${escapeHtml(say.line)}</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
-<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
-<p style="color:#46464C;font-size:14px">openclapper.org</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0B45D9;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
+<p style="color:#52524F;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p style="color:#52524F;font-size:14px">openclapper.org</p>
 </body></html>`;
   await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
 }
@@ -118,14 +118,14 @@ export async function sendDeletionMail(mailer: Mailer, env: { MAIL_FROM: string 
   }[kind];
   const fine = `The link works for 24 hours. ${say.fine}`;
   const text = [say.lines[0], "", say.lines[1], link, "", say.lines[2], "", fine, "", "openclapper.org"].join("\n");
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#0B0B0C">
+  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#141415">
 <p>${escapeHtml(say.lines[0])}</p>
 <p>${escapeHtml(say.lines[1])}</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0040D8;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
-<p style="color:#46464C;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0B45D9;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
+<p style="color:#52524F;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
 <p>${escapeHtml(say.lines[2])}</p>
-<p style="color:#46464C;font-size:14px">${escapeHtml(fine)}</p>
-<p style="color:#46464C;font-size:14px">openclapper.org</p>
+<p style="color:#52524F;font-size:14px">${escapeHtml(fine)}</p>
+<p style="color:#52524F;font-size:14px">openclapper.org</p>
 </body></html>`;
   await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
 }

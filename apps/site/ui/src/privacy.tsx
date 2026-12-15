@@ -1,5 +1,5 @@
 import { LIMITS } from "@openclapper/home-vocab";
-import { Banner, Button, Field, Input } from "@openclapper/home-ui";
+import { Banner, Button, Field, TextInput } from "@openclapper/home-ui";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type ApiError, post } from "./api.ts";
@@ -25,19 +25,19 @@ function AskRemoval() {
     setErrors({});
     try { await post("/api/remove", { email, turnstile: ts.token }); setSent(true); } catch (err) { const a = err as ApiError; setErrors({ [a.field ?? "form"]: a.message }); } finally { setBusy(false); ts.reset(); }
   };
-  if (sent) return <Banner kind="ok" title={p.removeSentTitle} role="status">{p.removeSent}</Banner>;
+  if (sent) return <Banner tone="success" title={p.removeSentTitle} role="status">{p.removeSent}</Banner>;
   return (
     <>
       <p>{p.removeP}</p>
       <form class="notify" onSubmit={submit} noValidate>
         <div class="notify__row">
           <Field label={t.email} required error={errors.email}>
-            {(id, invalid) => <Input id={id} invalid={invalid} type="email" autoComplete="email" required maxLength={LIMITS.email} value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}
+            {(id, invalid) => <TextInput id={id} invalid={invalid} type="email" autoComplete="email" required maxLength={LIMITS.email} value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}
           </Field>
-          <Button type="submit" loading={busy}>{p.removeGo}</Button>
+          <Button variant="primary" type="submit" loading={busy}>{p.removeGo}</Button>
         </div>
         <div class="turnstile" ref={ts.ref} />
-        {(errors.form || ts.failed) && <Banner kind="danger" title={errors.form ?? t.botFailed} role="alert">{ts.failed && !errors.form ? t.reload : undefined}</Banner>}
+        {(errors.form || ts.failed) && <Banner tone="danger" title={errors.form ?? t.botFailed} role="alert">{ts.failed && !errors.form ? t.reload : undefined}</Banner>}
       </form>
     </>
   );
@@ -53,12 +53,12 @@ function ConfirmRemoval({ token }: { token: string }) {
     setBusy(true);
     try { await post(`/api/remove/${encodeURIComponent(token)}`, {}); setDone(true); setError(null); history.replaceState(null, "", location.pathname); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
-  if (done) return <Banner kind="ok" title={p.removedTitle} role="status">{p.removed}</Banner>;
+  if (done) return <Banner tone="success" title={p.removedTitle} role="status">{p.removed}</Banner>;
   return (
     <>
       <p>{p.removeAsk}</p>
-      {error && <Banner kind="danger" title={error} role="alert" />}
-      <div><Button kind="danger" loading={busy} onClick={() => void remove()}>{p.removeYes}</Button></div>
+      {error && <Banner tone="danger" title={error} role="alert" />}
+      <div><Button variant="danger" loading={busy} onClick={() => void remove()}>{p.removeYes}</Button></div>
     </>
   );
 }
@@ -79,7 +79,7 @@ function Privacy() {
     <>
       <main class="pp">
         <div class="pp__top">
-          <a class="pp__brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
+          <a class="brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
           <Controls />
         </div>
         <article class="prose">
@@ -89,7 +89,7 @@ function Privacy() {
           <h2>{p.rightsH}</h2>
           <p>{p.rights1} <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. {p.rights2}</p>
           <Remove />
-          <p class="meta">{p.responsible}</p>
+          <p class="oc-meta">{p.responsible}</p>
         </article>
       </main>
       <footer class="foot"><span>{t.license}</span><a href={CORE} rel="noopener">GitHub</a><a href="/">{p.home}</a></footer>

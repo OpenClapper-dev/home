@@ -1,10 +1,25 @@
 # @openclapper/home-ui
 
-The design system of openclapper.org: a copy of the tokens and component CSS of `packages/ui` in
-[OpenClapper core](https://github.com/OpenClapper-dev/core) (`src/design/*.css`: colors, typography, spacing, actions, forms, feedback, navigation, overlays; copied 2026-10-28 from
-core v0.14.3, unchanged), plus the few Preact components this site needs. The components are this
-package's own: the core ones depend on the app vocabulary and the icon font, neither of which belongs
-on a public page.
+The design system of openclapper.org.
 
-When the tokens change in core, copy the CSS files again and note the version here. Once a second
-consumer appears (the forum), the plan is to publish core's `@openclapper/ui` and depend on it instead.
+`src/design/` is a **copy** of `packages/design` in
+[OpenClapper core](https://github.com/OpenClapper-dev/core) ("Graphite": tokens, fonts, base styles
+and the component groups core, actions, forms, feedback, layout, navigation, data, overlays, motion;
+`os` only because a file of `data` imports from it). `src/design/VERSION` names the core version it
+was taken from. Nothing in it is edited here:
+
+```sh
+node scripts/sync-design.mjs           # copy again from ../core (or CORE=<path>)
+node scripts/sync-design.mjs --check   # fail when the copy differs from core's
+```
+
+The site's own layer sits beside it: `src/site.css` (the page's box model, the site scale, the
+dialog and what else a page needs), `src/components.tsx` (`LinkButton`, `Field`, `Modal`,
+`StateBadge`, `GitHubMark`) and `src/theme.ts` (Auto, Light, Dark). `src/index.ts` loads the CSS in core's order
+and names the components the site uses. See `docs/design.md`.
+
+Fonts (Atkinson Hyperlegible Next and Mono, SIL OFL 1.1) and icons (Tabler, MIT:
+`src/design/LICENSE-tabler.txt`) come with the copy.
+
+Once a second consumer appears (the forum), the plan is to publish core's `@openclapper/design` and
+depend on it instead.

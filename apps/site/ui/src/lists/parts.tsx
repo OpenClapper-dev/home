@@ -1,6 +1,6 @@
 /** What the public pages and the author's pages share: the bar, a poster, a film's credit line, and a document rendered. */
 import { type Block, type Doc, type Film, formatTimecode, isTextBlock, posterUrl, RATING_MAX, type Span } from "@openclapper/home-vocab";
-import { cx, IconButton, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Button, cx, StateBadge, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { stillUrl, type StillInfo } from "./api.ts";
@@ -31,7 +31,7 @@ function AccountLinks() {
       })
       .catch(() => { /* offline: the note stands */ });
   }, []);
-  if (!name) return <><a href="/me/lists">Sign in</a><a class="f-btn f-btn--secondary f-btn--sm" href="/join">Sign up</a></>;
+  if (!name) return <><a href="/me/lists">Sign in</a><a class="oc-btn oc-btn--sm" href="/join">Sign up</a></>;
   return (
     <a class="l-account" href="/me/lists" title="Your lists, articles and stills">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c.8-3.400 3.600-5 7-5s6.200 1.600 7 5" /></svg>
@@ -45,8 +45,8 @@ export function Bar({ children, site }: { children?: ComponentChildren; site?: "
   const [theme, setTheme] = useTheme();
   return (
     <header class="l-top">
-      <a class="top__brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
-      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}{site && <AccountLinks />}<IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
+      <a class="brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
+      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}{site && <AccountLinks />}<Button variant="quiet" icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
     </header>
   );
 }
@@ -70,12 +70,12 @@ export function ReviewNote() {
 
 /** An article's state as a pill, the same in the list of articles and in the editor. */
 export function ArticleState({ a, dirty = false }: { a: { approved: boolean; published: boolean; review: boolean; changed: boolean; returned: boolean; unread: boolean }; dirty?: boolean }) {
-  const message = a.unread && <span class="pill pill--soon">New message</span>;
-  if (a.review) return <>{message}<span class="pill pill--soon">In review</span></>;
-  if (a.returned) return <>{message}<span class="pill pill--soon">{a.published ? "Public · changes sent back" : "Sent back to you"}</span></>;
-  if (a.published) return <>{message}<span class="pill pill--ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</span></>;
-  if (a.approved) return <>{message}<span class="pill pill--later">Offline</span></>;
-  return <>{message}<span class="pill pill--later">Draft</span></>;
+  const message = a.unread && <StateBadge kind="soon">New message</StateBadge>;
+  if (a.review) return <>{message}<StateBadge kind="soon">In review</StateBadge></>;
+  if (a.returned) return <>{message}<StateBadge kind="soon">{a.published ? "Public · changes sent back" : "Sent back to you"}</StateBadge></>;
+  if (a.published) return <>{message}<StateBadge kind="ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</StateBadge></>;
+  if (a.approved) return <>{message}<StateBadge kind="later">Offline</StateBadge></>;
+  return <>{message}<StateBadge kind="later">Draft</StateBadge></>;
 }
 
 /** TMDB's terms ask for its logo and this notice wherever its data shows; the logo is theirs, unchanged, and smaller than our own mark. */
@@ -164,7 +164,7 @@ export function StillFigure({ still, caption, onOpen, src = stillUrl }: { still:
   return (
     <figure class="l-fig">
       {onOpen ? <button type="button" class="l-fig__open" onClick={() => onOpen(still.id)} aria-label="Open the still large">{img}</button> : img}
-      <figcaption><b>{still.film_title}</b>{still.timecode !== null && <> · <span class="num" title="Time in the film">{formatTimecode(still.timecode)}</span></>}{caption && ` · ${caption}`}</figcaption>
+      <figcaption><b>{still.film_title}</b>{still.timecode !== null && <> · <span class="oc-tnum" title="Time in the film">{formatTimecode(still.timecode)}</span></>}{caption && ` · ${caption}`}</figcaption>
     </figure>
   );
 }

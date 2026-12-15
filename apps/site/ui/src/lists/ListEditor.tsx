@@ -4,7 +4,7 @@
  * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
  * Saved by the button and by itself once a minute.
  */
-import { Banner, Button, cx, Field, Input, Spinner, Textarea } from "@openclapper/home-ui";
+import { Banner, Button, Chip, cx, Field, Icon, Spinner, StateBadge, TextArea, TextInput } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
@@ -24,7 +24,7 @@ function Tags({ tags, onChange, label }: { tags: string[]; onChange: (t: string[
   };
   return (
     <div class="l-tags l-tags--edit">
-      {tags.map((t) => <span class="l-tag" key={t}>{t}<button type="button" aria-label={`Remove the tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>×</button></span>)}
+      {tags.map((t) => <Chip key={t} title={`The tag ${t}`} onRemove={() => onChange(tags.filter((x) => x !== t))}>{t}</Chip>)}
       <input class="l-tags__in" aria-label={label} placeholder="Add a tag" maxLength={LIST_LIMITS.tag} value={text} onInput={(e) => setText(e.currentTarget.value)} onBlur={add}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1)); }} />
     </div>
@@ -52,15 +52,15 @@ function Cover({ id, cover, onChange }: { id: string; cover: string | null; onCh
   };
   const remove = async () => { try { await api("DELETE", `/api/me/lists/${id}/cover`); onChange(null); } catch (e) { setError((e as Error).message); } };
   return (
-    <div class="f-field">
-      <span class="f-field__label">Thumbnail <span class="meta">· optional</span></span>
+    <div class="oc-field">
+      <span class="oc-field__label">Thumbnail<span class="oc-field__req">optional</span></span>
       {cover && <img class="l-cover" src={coverUrl(cover)} alt="" />}
       <div class="l-actions">
-        <Button kind="secondary" size="sm" loading={busy} onClick={() => input.current?.click()}>{cover ? "Replace" : "Choose a picture"}</Button>
-        {cover && <Button kind="ghost" size="sm" onClick={() => void remove()}>Remove</Button>}
-        <span class="meta">A wide picture works best: it is shown in a wide frame above the title, and when the list is shared.</span>
+        <Button size="sm" loading={busy} onClick={() => input.current?.click()}>{cover ? "Replace" : "Choose a picture"}</Button>
+        {cover && <Button variant="quiet" size="sm" onClick={() => void remove()}>Remove</Button>}
+        <span class="oc-meta">A wide picture works best: it is shown in a wide frame above the title, and when the list is shared.</span>
       </div>
-      {error && <div class="f-field__error" role="alert">{error}</div>}
+      {error && <div class="oc-field__error" role="alert"><Icon name="warning" size={12} />{error}</div>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { void take(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
     </div>
   );
@@ -89,7 +89,7 @@ export function ListEditor({ id }: { id: string }) {
     return () => removeEventListener("beforeunload", warn);
   }, [dirty]);
   useEffect(() => { api<EditableList>("GET", `/api/me/lists/${id}`).then(setData).catch((e: Error) => setError(e.message)); }, [id]);
-  if (!data) return error ? <Banner kind="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
+  if (!data) return error ? <Banner tone="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size={24} /></div>;
 
   const { list, items } = data;
   const change = (next: Partial<EditableList["list"]>, nextItems: Item[] = items) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
@@ -134,41 +134,41 @@ export function ListEditor({ id }: { id: string }) {
     <main class="l-wide">
       <div class="l-actions">
         <a href={`${ME}lists`}>My lists</a><span class="l-grow" />
-        <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
-        <span class={`pill ${list.published ? "pill--ok" : "pill--soon"}`}>{list.published ? "Public" : "Draft"}</span>
-        <a class="f-btn f-btn--ghost" href={`/list/${id}`} target="_blank" rel="noopener">View</a>
-        <Button kind="secondary" disabled={busy} onClick={() => void save(!list.published)}>{list.published ? "Unpublish" : "Publish"}</Button>
-        <Button loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
+        <span class="oc-meta oc-tnum" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
+        <StateBadge kind={list.published ? "ok" : "soon"}>{list.published ? "Public" : "Draft"}</StateBadge>
+        <a class="oc-btn oc-btn--quiet" href={`/list/${id}`} target="_blank" rel="noopener">View</a>
+        <Button disabled={busy} onClick={() => void save(!list.published)}>{list.published ? "Unpublish" : "Publish"}</Button>
+        <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
       </div>
-      {error && <Banner kind="danger" title="Not saved" role="alert">{error}</Banner>}
+      {error && <Banner tone="danger" title="Not saved" role="alert">{error}</Banner>}
       <div class="l-two">
         <div class="l-stack">
-          <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>
+          <Field label="Title" required>{(fid) => <TextInput id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>
           <Cover id={id} cover={list.cover} onChange={(cover) => setData((d) => d && { ...d, list: { ...d.list, cover } })} />
-          <Field label="Introduction">{(fid) => <Textarea id={fid} class="l-short" maxLength={LIST_LIMITS.intro} value={list.intro ?? ""} onInput={(e) => change({ intro: e.currentTarget.value })} />}</Field>
+          <Field label="Introduction">{(fid) => <TextArea id={fid} className="l-short" maxLength={LIST_LIMITS.intro} value={list.intro ?? ""} onInput={(e) => change({ intro: e.currentTarget.value })} />}</Field>
           <div class="l-rows">
-            {items.length === 0 && <p class="meta l-results__none">No films yet. Search on the right and add the first one.</p>}
+            {items.length === 0 && <p class="oc-meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.map((it, i) => (
               <div class={cx("l-row l-row--top", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} key={it.film.id} onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
                 <span class="l-grip" draggable title="Drag to move" aria-hidden="true"
                   onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); const rowEl = e.currentTarget.parentElement!; e.dataTransfer!.setDragImage(rowEl, 16, 16); setDrag({ from: i, gap: i }); }}
-                  onDragEnd={() => setDrag(null)}>⠿</span>
-                <div class="l-order"><Button kind="ghost" size="sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${it.film.title} up`}>↑</Button><span class="num meta">{i + 1}</span><Button kind="ghost" size="sm" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${it.film.title} down`}>↓</Button></div>
+                  onDragEnd={() => setDrag(null)}><Icon name="grip" /></span>
+                <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0} onClick={() => move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={i === items.length - 1} onClick={() => move(i, 1)} /></div>
                 <Poster film={it.film} size="sm" />
                 <div class="l-row__grow l-stack l-stack--tight">
-                  <div class="l-row__t1">{it.film.title} <span class="meta num">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span></div>
+                  <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span></div>
                   <div class="l-rate">
                     <StarInput value={it.rating} onChange={(rating) => item(i, { rating })} label={`My rating of ${it.film.title}`} />
                     <Tags tags={it.tags} onChange={(tags) => item(i, { tags })} label={`Tags for ${it.film.title}`} />
                   </div>
-                  <Textarea class="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note for this list (optional)" maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => item(i, { note: e.currentTarget.value })} />
+                  <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note for this list (optional)" maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => item(i, { note: e.currentTarget.value })} />
                 </div>
-                <Button kind="ghost" size="sm" onClick={() => change({}, items.filter((_, k) => k !== i))}>Remove</Button>
+                <Button variant="quiet" size="sm" onClick={() => change({}, items.filter((_, k) => k !== i))}>Remove</Button>
               </div>
             ))}
           </div>
           <EnglishNote />
-          <p class="meta">An article shows under a film here once it is related to both this list and that film; that is set in the article. <button type="button" class="f-linkbtn" onClick={() => void remove()}>Delete this list</button></p>
+          <p class="oc-meta">An article shows under a film here once it is related to both this list and that film; that is set in the article. <button type="button" class="oc-link" onClick={() => void remove()}>Delete this list</button></p>
         </div>
         <aside class="l-panel">
           <h3>Add a film</h3>

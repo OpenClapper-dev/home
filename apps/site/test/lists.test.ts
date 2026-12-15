@@ -13,7 +13,7 @@ import type { Mailer } from "../src/mail.ts";
 import { COVER_BYTES } from "../src/lists.ts";
 import { PART_BYTES } from "../src/stills.ts";
 
-const SHELL = '<!doctype html><html><head><title>OpenClapper</title><meta property="og:title" content="OpenClapper" /><meta property="og:image" content="https://openclapper.example/icons/og-1024.png" /><meta property="og:url" content="" /></head><body></body></html>';
+const SHELL = '<!doctype html><html><head><title>OpenClapper</title><meta property="og:title" content="OpenClapper" /><meta property="og:image" content="https://openclapper.example/icons/social-preview-1200x630.png" /><meta property="og:url" content="" /></head><body></body></html>';
 const assets = { fetch: async () => new Response(SHELL, { headers: { "content-type": "text/html; charset=utf-8" } }) } as unknown as Fetcher;
 const sent: { to: string; subject: string; text: string }[] = [];
 const mailer: Mailer = { async send(m) { sent.push({ to: m.to, subject: m.subject, text: m.text }); return { id: "m" }; } };
@@ -360,7 +360,7 @@ describe("a list's cover", () => {
     await json(call("DELETE", `/api/me/lists/${id}/cover`, { cookie: me.cookie }), 200);
     await json(call("GET", `/media/covers/${second.cover}`), 404);
     expect((await json(call("GET", `/api/lists/${id}`), 200)).list.cover).toBeNull();
-    expect(await (await call("GET", `/list/${id}`)).text()).toContain("/icons/og-1024.png");
+    expect(await (await call("GET", `/list/${id}`)).text()).toContain("/icons/social-preview-1200x630.png");
     const third = await json(call("PUT", `/api/me/lists/${id}/cover`, { cookie: me.cookie, raw: PNG }), 201);
     await (await call("GET", `/media/covers/${third.cover}`)).arrayBuffer();
     // Taken offline, the list's cover is its author's alone again.

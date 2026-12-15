@@ -1,0 +1,84 @@
+/*
+ * The site's own layer on the copied design system (docs/design.md). The copy is made for windows of
+ * a desktop application; a public page needs a page: the box model, a larger scale for reading and
+ * for fingers, and the few things core's components leave to the application around them.
+ */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+html { background: var(--surface); text-size-adjust: 100%; scrollbar-gutter: stable; }
+h1, h2, h3, h4, p, ul, ol, figure { margin: 0; }
+a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+textarea, select, button, input { font: inherit; }
+/* The design system's focus ring, for what is not one of its components (a plain link, a summary). Zero specificity: a component's own ring wins. */
+:where(a, button, summary, [tabindex]):focus-visible { outline: 0; box-shadow: 0 0 0 1px var(--focus), 0 0 0 4px var(--focus-ring); }
+:where(a):focus-visible { border-radius: var(--radius-xs); }
+
+/*
+ * The site scale: the public pages are read, not worked in, and often on a phone. The scope sets
+ * the design system's own sizing tokens one step up, so every component follows without a fork:
+ * body text 16 px, controls 36 px. The admin view and the author's pages leave the class off and
+ * keep the application's density.
+ */
+.site { --font-size-2xs: 13px; --font-size-sm: 14px; --font-size-md: 16px; --font-size-lg: 18px; --font-size-xl: 20px;
+  --control-h-sm: 28px; --control-h: 36px; --control-h-lg: 44px; --row-h: 36px; --row-h-lg: 40px;
+  font-size: var(--font-size-md); line-height: var(--leading-body); }
+/* A finger needs 48 px wherever it is: the design system's touch size, on every page of the site. */
+@media (pointer: coarse) {
+  :root, .site { --font-size-sm: var(--font-size-m-sm); --font-size-md: var(--font-size-m-md); --control-h-sm: 36px; --control-h: var(--touch); --control-h-lg: var(--touch); --row-h: var(--touch); --row-h-lg: var(--touch); }
+}
+
+/* A link as a button (LinkButton): the page's link colours stay off it. */
+a.oc-btn { text-decoration: none; }
+a.oc-btn, a.oc-btn:hover { color: var(--text); }
+a.oc-btn--primary, a.oc-btn--primary:hover { color: var(--text-on-accent); }
+a.oc-btn--danger, a.oc-btn--danger:hover { color: var(--danger); }
+/* A button as a link: an action inside a sentence. */
+button.oc-link { padding: 0; border: 0; background: none; }
+/* A button as wide as its column. */
+.oc-btn.is-block { width: 100%; }
+/* Chips in a row that wraps. */
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+/* A choice with a line of explanation under it: the box stays on the first line. */
+.oc-check.is-long { align-items: flex-start; line-height: var(--leading-ui); padding: var(--space-2) 0; }
+.oc-check.is-long .oc-check__box { margin-top: 2px; }
+.oc-check.is-long input { top: calc(var(--space-2) + 2px); }
+/* Text in a field of the site is never smaller than 16 px: a phone zooms into anything smaller. */
+.site .oc-input--sm { font-size: var(--font-size-md); }
+.oc-textarea.is-short { min-height: 84px; }
+/* A banner on a narrow page: its action goes under its text. */
+@media (max-width: 560px) { .oc-banner { flex-wrap: wrap; } .oc-banner__actions { margin: 0 0 0 calc(16px + var(--space-5)); } }
+
+/*
+ * The native <dialog> wearing the design system's (Modal). Core's .oc-dialog sits in a scrim inside
+ * a window; this one is in the top layer, centred on the page, its scrim the backdrop. The page
+ * behind does not scroll. It fades in and out with the duration tokens, which reduced motion zeroes.
+ */
+dialog.oc-dialog { position: fixed; inset: 0; margin: auto; padding: 0; width: min(560px, calc(100vw - 2 * var(--space-6))); max-height: calc(100dvh - 2 * var(--space-6)); opacity: 0; scale: 0.98; transition: opacity var(--dur-slow) var(--ease), scale var(--dur-slow) var(--ease), overlay var(--dur-slow) allow-discrete, display var(--dur-slow) allow-discrete; }
+dialog.oc-dialog--wide { width: min(900px, calc(100vw - 2 * var(--space-6))); }
+dialog.oc-dialog[open] { opacity: 1; scale: 1; }
+dialog.oc-dialog:not([open]) { display: none; }
+@starting-style { dialog.oc-dialog[open] { opacity: 0; scale: 0.98; } }
+dialog.oc-dialog::backdrop { background: var(--scrim); opacity: 0; transition: opacity var(--dur) var(--ease), overlay var(--dur) allow-discrete, display var(--dur) allow-discrete; }
+dialog.oc-dialog[open]::backdrop { opacity: 1; }
+@starting-style { dialog.oc-dialog[open]::backdrop { opacity: 0; } }
+html:has(dialog.oc-dialog[open]) { overflow: hidden; }
+h2.oc-dialog__title { font: inherit; }
+/* What a dialog of the site holds is content to read and fields to fill, not one muted sentence. */
+dialog.oc-dialog > .oc-dialog__body { display: flex; flex-direction: column; gap: var(--space-5); color: var(--text); }
+dialog.oc-dialog > .oc-dialog__body h3 { margin-top: var(--space-4); font-size: var(--font-size-lg); font-weight: var(--weight-bold); line-height: var(--leading-ui); }
+
+/* Toasts: core's stack belongs to a window; on a page it is fixed to the window's corner. */
+.oc-toast-stack { position: fixed; }
+
+/*
+ * Tabs that are links (each tab has its own address): the design system's segmented look, a muted
+ * track with the page one is on raised, bold and marked for assistive tech (aria-current).
+ */
+.tabs { display: inline-flex; flex-wrap: wrap; align-self: flex-start; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: var(--surface-bar); }
+.tabs a { display: inline-flex; align-items: center; gap: var(--space-3); min-height: calc(var(--control-h) - 4px); padding: 0 var(--space-5); border: var(--border-w) solid transparent; border-radius: var(--radius-sm); color: var(--text-secondary); font: var(--weight-semibold) var(--font-size-sm)/1 var(--font-sans); text-decoration: none; white-space: nowrap; }
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-current] { border-color: var(--border-control); background: var(--surface); box-shadow: var(--shadow-xs); color: var(--text); font-weight: var(--weight-bold); }
+/* The site's name with its mark, in a page's bar. */
+.brand { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--text); font: var(--weight-bold) var(--font-size-lg)/1 var(--font-sans); text-decoration: none; white-space: nowrap; }
+.brand img { border-radius: 22%; }

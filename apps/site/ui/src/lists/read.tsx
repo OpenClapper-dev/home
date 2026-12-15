@@ -3,7 +3,7 @@
  * reads its data from the API (apps/site/src/pages.ts serves it under both paths).
  */
 import "@openclapper/home-ui";
-import { Banner, Button, Input, Modal } from "@openclapper/home-ui";
+import { Banner, Button, Chip, Modal, Select, StateBadge, TextInput } from "@openclapper/home-ui";
 import { stillIds } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -58,22 +58,20 @@ function ListPage({ data }: { data: PublicList }) {
   const toggle = (t: string) => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
   return (
     <main class="l-col">
-      {!list.published && <p class="pill pill--soon">Draft: only you can see this page</p>}
+      {!list.published && <p><StateBadge kind="soon">Draft: only you can see this page</StateBadge></p>}
       {list.cover && <img class="l-cover" src={coverUrl(list.cover)} alt="" />}
       <h1>{list.title}</h1>
-      <p class="l-by">A list by <b>{list.author}</b> · <span class="num">{items.length} {items.length === 1 ? "film" : "films"}</span> · updated <span class="num">{day(list.updated_at)}</span></p>
+      <p class="l-by">A list by <b>{list.author}</b> · <span class="oc-tnum">{items.length} {items.length === 1 ? "film" : "films"}</span> · updated <span class="oc-tnum">{day(list.updated_at)}</span></p>
       {list.intro && <p class="l-intro">{list.intro}</p>}
       {items.length > 1 && (
         <form class="l-filter" role="search" onSubmit={(e) => e.preventDefault()}>
           <div class="l-filter__row">
-            <Input type="search" aria-label="Search this list" placeholder="Search this list" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
-            <span class="l-filter__years">Years <Input aria-label="From year" placeholder="1960" inputMode="numeric" maxLength={4} value={from} onInput={(e) => setFrom(e.currentTarget.value)} /> to <Input aria-label="To year" placeholder="1969" inputMode="numeric" maxLength={4} value={to} onInput={(e) => setTo(e.currentTarget.value)} /></span>
-            <select class="l-select" aria-label="Order" value={order} onChange={(e) => setOrder(e.currentTarget.value as Order)}>
-              {(Object.keys(ORDERS) as Order[]).map((o) => <option key={o} value={o}>{ORDERS[o]}</option>)}
-            </select>
+            <TextInput type="search" aria-label="Search this list" placeholder="Search this list" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+            <span class="l-filter__years">Years <TextInput aria-label="From year" placeholder="1960" inputMode="numeric" maxLength={4} value={from} onInput={(e) => setFrom(e.currentTarget.value)} /> to <TextInput aria-label="To year" placeholder="1969" inputMode="numeric" maxLength={4} value={to} onInput={(e) => setTo(e.currentTarget.value)} /></span>
+            <Select className="l-filter__order" aria-label="Order" options={(Object.keys(ORDERS) as Order[]).map((o) => ({ value: o, label: ORDERS[o] }))} value={order} onChange={(o) => setOrder(o as Order)} />
           </div>
-          {allTags.length > 0 && <div class="l-filter__row" role="group" aria-label="Tags">{allTags.map((t) => <button type="button" class="l-tag" key={t} aria-pressed={tags.includes(t)} onClick={() => toggle(t)}>{tags.includes(t) && "✓ "}{t}</button>)}</div>}
-          {filtered && <div class="l-filter__row l-filter__count" role="status"><span class="num">{shown.length} of {items.length} films</span><button type="button" class="f-linkbtn" onClick={clear}>Clear</button></div>}
+          {allTags.length > 0 && <div class="l-filter__row" role="group" aria-label="Tags">{allTags.map((t) => <Chip key={t} selected={tags.includes(t)} onToggle={() => toggle(t)}>{t}</Chip>)}</div>}
+          {filtered && <div class="l-filter__row l-filter__count" role="status"><span class="oc-tnum">{shown.length} of {items.length} films</span><button type="button" class="oc-link" onClick={clear}>Clear</button></div>}
         </form>
       )}
       <ol class="l-films">
@@ -82,17 +80,17 @@ function ListPage({ data }: { data: PublicList }) {
             <span class="l-film__n" aria-hidden="true">{n}</span>
             <Poster film={film} size="lg" />
             <div class="l-film__body">
-              <h2>{film.title} {film.year && <span class="l-film__year num">{film.year}</span>}</h2>
+              <h2>{film.title} {film.year && <span class="l-film__year oc-tnum">{film.year}</span>}</h2>
               <p class="l-film__credit">{credit(film)}</p>
               {rating !== null && <Stars value={rating} />}
-              {own.length > 0 && <p class="l-tags">{own.map((t) => <button type="button" class="l-tag" key={t} aria-pressed={tags.includes(t)} title={`Only films tagged ${t}`} onClick={() => toggle(t)}>{t}</button>)}</p>}
+              {own.length > 0 && <p class="l-tags">{own.map((t) => <Chip key={t} selected={tags.includes(t)} title={`Only films tagged ${t}`} onToggle={() => toggle(t)}>{t}</Chip>)}</p>}
               {note && <p class="l-film__note">{note}</p>}
               {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}{a.spoilers && <span class="l-spoil"> · spoilers</span>}</a>)}
             </div>
           </li>
         ))}
       </ol>
-      {shown.length === 0 && items.length > 0 && <p class="l-by">No film on this list matches. <button type="button" class="f-linkbtn" onClick={clear}>Clear the filters</button></p>}
+      {shown.length === 0 && items.length > 0 && <p class="l-by">No film on this list matches. <button type="button" class="oc-link" onClick={clear}>Clear the filters</button></p>}
       {articles.length > 0 && (
         <section class="l-more">
           <h2>More on this list</h2>
@@ -112,10 +110,10 @@ function ArticlePage({ data }: { data: PublicArticle }) {
   const shown = open ? stills[open] : null;
   return (
     <main class="l-col">
-      {!article.published && <p class="pill pill--soon">Draft: only you can see this page</p>}
+      {!article.published && <p><StateBadge kind="soon">Draft: only you can see this page</StateBadge></p>}
       <h1>{article.title || "Untitled"}</h1>
-      <p class="l-by">By <b>{article.author}</b>{article.published_at && <> · <span class="num">{day(article.published_at)}</span></>}</p>
-      {!aware && <Banner kind="warn" title="Spoiler alert" role="alert" action={<Button onClick={() => setAware(true)}>Show the article</Button>}>This article gives away what happens in {films.length ? films.map((f) => f.title).join(", ") : "the films it talks about"}.</Banner>}
+      <p class="l-by">By <b>{article.author}</b>{article.published_at && <> · <span class="oc-tnum">{day(article.published_at)}</span></>}</p>
+      {!aware && <Banner tone="warning" title="Spoiler alert" role="alert" action={<Button variant="primary" onClick={() => setAware(true)}>Show the article</Button>}>This article gives away what happens in {films.length ? films.map((f) => f.title).join(", ") : "the films it talks about"}.</Banner>}
       {aware && <DocView doc={article.body} stills={stills} onOpen={setOpen} />}
       {aware && embedded.length > 1 && (
         <section class="l-more">
@@ -125,7 +123,7 @@ function ArticlePage({ data }: { data: PublicArticle }) {
       )}
       {(films.length > 0 || lists.length > 0) && (
         <footer class="l-foot">
-          {films.length > 0 && <div class="l-foot__part"><h2>{films.length === 1 ? "The film" : "The films"}</h2><div class="l-foot__films">{films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="md" /><span><b>{f.title}</b> <span class="num">{f.year}</span>{f.directors.length > 0 && <small>{f.directors.join(", ")}</small>}</span></div>)}</div></div>}
+          {films.length > 0 && <div class="l-foot__part"><h2>{films.length === 1 ? "The film" : "The films"}</h2><div class="l-foot__films">{films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="md" /><span><b>{f.title}</b> <span class="oc-tnum">{f.year}</span>{f.directors.length > 0 && <small>{f.directors.join(", ")}</small>}</span></div>)}</div></div>}
           {lists.length > 0 && <div class="l-foot__part"><h2>{lists.length === 1 ? "On the list" : "On the lists"}</h2><ul>{lists.map((l) => <li key={l.id}><a href={`/list/${l.id}`}>{l.title}</a></li>)}</ul></div>}
         </footer>
       )}

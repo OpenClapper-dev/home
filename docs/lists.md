@@ -251,8 +251,9 @@ in it cannot be deleted.
 
 `openclapper.org` is two doors (`ui/index.html`, `src/doors.tsx`): "The application"
 leads to `/app`, the page that was the front page before (unchanged; the sign-up's confirmation link
-lands there now), "The community" to `/community`. The doors' pictures are the app tiles and the
-community's tile (people in the slate), all written by `scripts/icons.mjs`.
+lands there now), "The community" to `/community`. The doors' pictures are core's application marks and the
+community's tile (the people glyph in the board), copied and made by `scripts/sync-design.mjs`
+(`docs/design.md`).
 
 `/community` (`ui/community.html`, `src/lists/community.tsx`) shows what is published, newest first:
 the newest list large, three more lists as cards (the cover, or without one the first posters), six

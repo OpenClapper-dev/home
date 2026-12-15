@@ -3,7 +3,7 @@
  * project is, where it stands, the alpha notification), the other into the community (/community:
  * film lists and articles). Strings from teaser.ts.
  */
-import "@openclapper/home-ui";
+import { Icon } from "@openclapper/home-ui";
 import { render } from "preact";
 import "./teaser.css";
 import { Controls, CORE } from "./Teaser.tsx";
@@ -23,13 +23,13 @@ function Doors() {
             <span class="door__art door__art--apps" aria-hidden="true"><img src="/icons/admin.svg" alt="" /><img src="/icons/phone.svg" alt="" /><img src="/icons/studio.svg" alt="" /></span>
             <h2>{t.doorApp}</h2>
             <p>{t.doorAppText}</p>
-            <span class="door__go">{t.doorAppGo} →</span>
+            <span class="door__go">{t.doorAppGo}<Icon name="arrow-right" /></span>
           </a>
           <a class="door" href="/community">
             <span class="door__art" aria-hidden="true"><img src="/icons/community.svg" alt="" /></span>
             <h2>{t.doorCommunity}</h2>
             <p>{t.doorCommunityText}</p>
-            <span class="door__go">{t.doorCommunityGo} →</span>
+            <span class="door__go">{t.doorCommunityGo}<Icon name="arrow-right" /></span>
           </a>
         </div>
       </main>
@@ -37,7 +37,7 @@ function Doors() {
         <span>{t.license}</span>
         <a href={CORE} rel="noopener">GitHub</a>
         <a href="/privacy">{t.privacy}</a>
-        <span class="num">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
+        <span class="oc-tnum">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
       </footer>
     </div>
   );

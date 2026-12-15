@@ -50,7 +50,7 @@ function Drop({ film, onDone }: { film: { id: number; title: string }; onDone: (
   };
   return (
     <div class={`l-drop${over ? " is-over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void take(e.dataTransfer?.files); }}>
-      {busy ? <><Spinner /><span>{busy}</span></> : <span>Drop stills of {film.title} here or <button type="button" class="f-linkbtn" onClick={() => input.current?.click()}>choose files</button></span>}
+      {busy ? <><Spinner /><span>{busy}</span></> : <span>Drop stills of {film.title} here or <button type="button" class="oc-link" onClick={() => input.current?.click()}>choose files</button></span>}
       {error && <span class="l-drop__error" role="alert">{error}</span>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { void take(e.currentTarget.files); e.currentTarget.value = ""; }} />
     </div>
@@ -63,7 +63,7 @@ export function Stills() {
   const [error, setError] = useState<string | null>(null);
   const load = () => api<{ stills: Still[] }>("GET", "/api/me/stills").then((r) => { setStills(r.stills); setError(null); }).catch((e: Error) => setError(e.message));
   useEffect(() => { void load(); }, []);
-  if (!stills) return error ? <Banner kind="danger" title="Could not load the stills" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
+  if (!stills) return error ? <Banner tone="danger" title="Could not load the stills" role="alert">{error}</Banner> : <div class="status"><Spinner size={24} /></div>;
 
   // One group per film: the films that have stills, then the ones just picked for a first upload.
   const groups = new Map<number, { title: string; year: number | null; stills: Still[] }>();
@@ -91,20 +91,20 @@ export function Stills() {
 
   return (
     <main class="l-wide">
-      <div class="l-actions"><h1 class="l-h">Stills</h1><span class="meta num">{stills.length} {stills.length === 1 ? "still" : "stills"} · {groups.size} {groups.size === 1 ? "film" : "films"} · {(bytes / 1048576).toFixed(1)} MB</span></div>
-      {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
+      <div class="l-actions"><h1 class="l-h">Stills</h1><span class="oc-meta oc-tnum">{stills.length} {stills.length === 1 ? "still" : "stills"} · {groups.size} {groups.size === 1 ? "film" : "films"} · {(bytes / 1048576).toFixed(1)} MB</span></div>
+      {error && <Banner tone="danger" title="That did not work" role="alert">{error}</Banner>}
       {[...groups].map(([id, g]) => (
         <section class="l-group" key={id}>
-          <div class="l-group__head"><h2>{g.title}</h2><span class="meta num">{[g.year, `${g.stills.length} ${g.stills.length === 1 ? "still" : "stills"}`].filter(Boolean).join(" · ")}</span></div>
+          <div class="l-group__head"><h2>{g.title}</h2><span class="oc-meta oc-tnum">{[g.year, `${g.stills.length} ${g.stills.length === 1 ? "still" : "stills"}`].filter(Boolean).join(" · ")}</span></div>
           <div class="l-grid">
             {g.stills.map((s) => (
               <figure class="l-tile" key={s.id}>
                 <a href={stillUrl(s.id, "full")} target="_blank" rel="noopener"><img src={stillUrl(s.id, "thumb")} alt={s.caption ?? `Still from ${g.title}`} loading="lazy" style={{ aspectRatio: `${s.width} / ${s.height}` }} /></a>
                 <figcaption>
                   <input class="ed__caption" defaultValue={s.caption ?? ""} placeholder="Caption (optional)" maxLength={LIST_LIMITS.caption} aria-label="Caption" onBlur={(e) => void caption(s, e.currentTarget.value)} />
-                  <input class="ed__caption l-timecode num" defaultValue={s.timecode === null ? "" : formatTimecode(s.timecode)} placeholder="1:23:45" maxLength={8} inputMode="numeric" aria-label="Time in the film" title="Time in the film (optional)" onBlur={(e) => void timecode(s, e.currentTarget)} />
-                  <span class="meta num l-tile__use">{s.used ? `used in ${s.used} ${s.used === 1 ? "article" : "articles"}` : "unused"}</span>
-                  <Button kind="ghost" size="sm" disabled={s.used > 0} title={s.used > 0 ? "An article embeds this still" : undefined} onClick={() => void remove(s)}>Delete</Button>
+                  <input class="ed__caption l-timecode oc-tnum" defaultValue={s.timecode === null ? "" : formatTimecode(s.timecode)} placeholder="1:23:45" maxLength={8} inputMode="numeric" aria-label="Time in the film" title="Time in the film (optional)" onBlur={(e) => void timecode(s, e.currentTarget)} />
+                  <span class="oc-meta oc-tnum l-tile__use">{s.used ? `used in ${s.used} ${s.used === 1 ? "article" : "articles"}` : "unused"}</span>
+                  <Button variant="quiet" size="sm" disabled={s.used > 0} title={s.used > 0 ? "An article embeds this still" : undefined} onClick={() => void remove(s)}>Delete</Button>
                 </figcaption>
               </figure>
             ))}
@@ -116,7 +116,7 @@ export function Stills() {
         <h3>Add stills for another film</h3>
         <FilmSearch label="Search a film" taken={[...groups.keys()]} onPick={(film) => setExtra([...extra, film])} />
       </section>
-      <p class="meta">Every still belongs to one film; an article can embed stills of any film. JPEG, PNG or WebP, resized in the browser to {FULL_SIDE} px before the upload. A still an article embeds cannot be deleted.</p>
+      <p class="oc-meta">Every still belongs to one film; an article can embed stills of any film. JPEG, PNG or WebP, resized in the browser to {FULL_SIDE} px before the upload. A still an article embeds cannot be deleted.</p>
     </main>
   );
 }
