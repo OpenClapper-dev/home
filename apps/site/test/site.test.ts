@@ -274,6 +274,8 @@ describe("routes", () => {
       "GET /list/:id", "GET /article/:id", "GET /api/community/lists", "GET /api/community/articles",
       // Asking for an account: exercised in signup.test.ts.
       "POST /api/signup", "GET /api/signup/confirm/:token", "GET /admin/api/signups", "POST /admin/api/signups/:id/approve", "PATCH /admin/api/signups/:id", "DELETE /admin/api/signups/:id",
+      // Deleting an account or an address: exercised in deletion.test.ts.
+      "POST /api/me/delete", "GET /api/auth/delete-link/:token", "POST /api/auth/delete-link/:token", "POST /api/remove", "POST /api/remove/:token",
     ]);
     for (const r of router.list()) expect(tested.has(`${r.method} ${r.pattern}`), `${r.method} ${r.pattern}`).toBe(true);
   });

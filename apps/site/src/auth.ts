@@ -19,7 +19,7 @@ const RENEW_AFTER_MS = DAY_MS;
 
 export interface User { id: string; email: string; name: string }
 
-const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export async function sha256Hex(s: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
@@ -71,7 +71,7 @@ export const LOGIN_WINDOW_MS = 15 * 60_000;
 export const LOGIN_LIMITS = { email: 10, ip: 30 };
 
 /** The keys a sign-in is counted under. Hashed: the table holds no email and no IP address. */
-async function loginKeys(email: string, ip: string | null): Promise<{ key: string; limit: number }[]> {
+export async function loginKeys(email: string, ip: string | null): Promise<{ key: string; limit: number }[]> {
   const keys = [{ key: `e:${await sha256Hex(email.trim().toLowerCase())}`, limit: LOGIN_LIMITS.email }];
   if (ip) keys.push({ key: `i:${await sha256Hex(ip)}`, limit: LOGIN_LIMITS.ip });
   return keys;
@@ -108,7 +108,7 @@ export function sessionToken(request: Request): string | null {
 
 /** The cookie outlives the session on purpose (400 days, the browser maximum): the server decides expiry. */
 const sessionCookie = (token: string) => `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${400 * 86_400}`;
-const CLEAR_COOKIE = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+export const CLEAR_COOKIE = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
 async function createSession(env: Env, userId: string): Promise<string> {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));

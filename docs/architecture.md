@@ -17,7 +17,7 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 
 **Storage**: D1 (`openclapper-home`), three tables (`apps/site/migrations`): `waitlist`, `requests`, `request_entries`. Until the contribution phase only `waitlist` fills, with email-only rows from the short page.
 
-**Film lists** (docs/lists.md): the site's own users (email and password, created by the owner in `/admin`, separate from the Studio's), film snapshots from TMDB (`films`), lists, articles and the stills library. Their tables are in `0002_lists.sql`, the count of failed sign-ins in `0003_login_failures.sql`; the stills' images are in R2 (`MEDIA`), private, served by the Worker. TMDB is called only by the Worker, only for a signed-in author; a weekly cron refreshes snapshots before TMDB's 6-month limit.
+**Film lists** (docs/lists.md): the site's own users (email and password, created by the owner in `/admin`, separate from the Studio's), film snapshots from TMDB (`films`), lists, articles and the stills library. Their tables are in `0002_lists.sql`, the count of failed sign-ins in `0003_login_failures.sql`, the links that confirm a deletion in `0004_deletion_links.sql`; the stills' images are in R2 (`MEDIA`), private, served by the Worker. TMDB is called only by the Worker, only for a signed-in author; a weekly cron refreshes snapshots before TMDB's 6-month limit.
 
 **Mail**: Resend's REST API (`mail.ts`, the `RESEND_API_KEY` secret); the only mail is the waiting list's confirmation link. The sender domain is verified at Resend once (docs/deploying.md). Locally without a key the Worker logs the mail.
 

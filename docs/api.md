@@ -1,7 +1,7 @@
 # API
 
 All JSON. Errors: `{ "error": "…" }`, with `"field"` on a 400 from validation. Every route is covered
-by `apps/site/test/site.test.ts` and `lists.test.ts`; the former fails when a route is added without a test.
+by the tests in `apps/site/test`; `site.test.ts` fails when a route is added without a test.
 
 ## Public
 
@@ -10,6 +10,8 @@ by `apps/site/test/site.test.ts` and `lists.test.ts`; the former fails when a ro
 | `POST /api/waitlist` | `{ email, tester?: boolean (default true), updates?: boolean, platforms?: ("web" \| "android" \| "ios")[] (required when tester), systems: string[], positions: string[], other_position? (required with "other"), years: "lt1" \| "1-3" \| "3-6" \| "6-9" \| "9-12" \| "12+", languages: string[], other_language? (required with "other"), turnstile }` | `200 { ok: true }` always (see forms.md); `400` field error; `403` bot check failed; `502` mail failed |
 | `POST /api/notify` | `{ email, turnstile }` | `200 { ok: true }` always; `400`; `403`; `502` (the short page's form: an updates-only waiting-list row, same double opt-in) |
 | `GET /api/waitlist/confirm/:token` | | `303` to `/app?confirmed=yes#waitlist`, `/app?confirmed=already#waitlist` (a used link) or `/app?confirmed=no#waitlist` |
+| `POST /api/remove` | `{ email, turnstile }` | `200 { ok: true }` whatever the address: one on the notification list, or in a request for an account that did not become one, gets a mail with a link, at most one in ten minutes; `400`; `403` |
+| `POST /api/remove/:token` | | `200`: the address is deleted from the list and the requests; `404` once used or after 24 hours |
 | `POST /api/requests` | `{ entries: [{ title?, text, prototype? }], email? (required when an entry has prototype; no mail is sent to it), systems, positions, other_position?, years, languages, other_language?, turnstile }` | `201 { ok: true, id }`; `400`; `403` |
 
 Bodies over 256 KB answer `413`; a content type other than `application/json` answers `415`.
@@ -44,6 +46,9 @@ Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure,
 | `POST /api/auth/password` | `{ current, next }` (10 to 200 characters) | `200`; the other sessions end; `400` with `field` |
 | `GET /api/me` | | `{ user: { id, email, name } }` or `401` |
 | `POST /api/auth/forgot` | `{ email, turnstile }` | `200 { ok: true }` whatever the address: an active account gets a mail with a link to set a new password, at most one in ten minutes; `403` bot check failed |
+| `POST /api/me/delete` | `{ password }` | `200`: a mail with a link to delete the account went out, nothing is deleted yet; `400` with `field`; `401`; `502` mail failed |
+| `GET /api/auth/delete-link/:token` | | `{ name, email }`: whose account the link deletes; `404` once used, replaced or after 24 hours |
+| `POST /api/auth/delete-link/:token` | | `200`, the cookie cleared: the account and everything in it is deleted; `404` |
 | `GET /api/auth/password-link/:token` | | `{ name, email }`: whom the link in an account mail is for; `404` once used or after 7 days |
 | `POST /api/auth/password-link/:token` | `{ password }` (10 to 200 characters) | `200 { user }` and the cookie: the password is set, the link used up, other sessions ended; `400` with `field`; `403` blocked; `404` |
 

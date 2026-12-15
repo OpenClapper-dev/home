@@ -15,7 +15,7 @@ import { checked, FieldError } from "./validate.ts";
 
 /** The page sends a cover at most 1920 px wide; the limit leaves room above that. */
 export const COVER_BYTES = 2 * 1024 * 1024;
-const coverKey = (id: string) => `covers/${id}`;
+export const coverKey = (id: string) => `covers/${id}`;
 
 interface ListRow { id: string; user_id: string; title: string; intro: string | null; cover: string | null; published_at: string | null; created_at: string; updated_at: string }
 interface ItemRow extends FilmRow { note: string | null; rating: number | null; tags: string }

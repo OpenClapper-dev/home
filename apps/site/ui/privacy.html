@@ -17,6 +17,8 @@
         document.documentElement.setAttribute("data-theme", o === "sun" || o === "set" ? o : mq && mq.matches ? "set" : "sun");
       })();
     </script>
+    <!-- Turnstile, for the form that removes an address. -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
   </head>
   <body>
     <div id="app"></div>

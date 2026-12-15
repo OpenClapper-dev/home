@@ -18,7 +18,7 @@ export const PART_BYTES: Record<Part, number> = { full: 5 * 1024 * 1024, thumb: 
 const MAX_SIDE = 8000;
 
 interface StillRow { id: string; user_id: string; film_id: number; type: string | null; thumb_type: string | null; width: number; height: number; bytes: number; caption: string | null; timecode: number | null; created_at: string }
-const key = (id: string, part: Part) => `stills/${id}/${part}`;
+export const stillKey = (id: string, part: Part) => `stills/${id}/${part}`;
 
 async function ownStill(ctx: Ctx, id: string): Promise<StillRow> {
   const user = await requireUser(ctx);
@@ -76,7 +76,7 @@ export function registerStills(router: Router<Ctx>) {
     if (bytes.byteLength > PART_BYTES[which]) throw new HttpError(413, `the image is larger than ${Math.floor(PART_BYTES[which] / 1024)} KB`);
     const type = sniffImageType(bytes.subarray(0, 16));
     if (!type) throw new HttpError(415, "the image must be a JPEG, PNG or WebP");
-    await ctx.env.MEDIA.put(key(id, which), bytes, { httpMetadata: { contentType: type }, customMetadata: { user_id: row.user_id, film_id: String(row.film_id) } });
+    await ctx.env.MEDIA.put(stillKey(id, which), bytes, { httpMetadata: { contentType: type }, customMetadata: { user_id: row.user_id, film_id: String(row.film_id) } });
     if (which === "full") await ctx.env.DB.prepare("UPDATE stills SET type = ?2, bytes = ?3 WHERE id = ?1").bind(id, type, bytes.byteLength).run();
     else await ctx.env.DB.prepare("UPDATE stills SET thumb_type = ?2 WHERE id = ?1").bind(id, type).run();
     return json({ ok: true }, 201);
@@ -99,7 +99,7 @@ export function registerStills(router: Router<Ctx>) {
     await ownStill(ctx, id);
     const used = await ctx.env.DB.prepare("SELECT count(*) AS n FROM article_stills WHERE still_id = ?1").bind(id).first<{ n: number }>();
     if (used!.n > 0) throw new HttpError(409, "an article embeds this still; remove it there first");
-    await ctx.env.MEDIA.delete(PARTS.map((p) => key(id, p)));
+    await ctx.env.MEDIA.delete(PARTS.map((p) => stillKey(id, p)));
     await ctx.env.DB.prepare("DELETE FROM stills WHERE id = ?1").bind(id).run();
     return json({ ok: true });
   });
@@ -116,15 +116,15 @@ export function registerStills(router: Router<Ctx>) {
       `SELECT s.user_id, EXISTS (SELECT 1 FROM articles a, json_each(a.live_body, '$.blocks') b WHERE a.user_id = s.user_id AND a.published_at IS NOT NULL AND a.live_body IS NOT NULL AND json_extract(b.value, '$.type') = 'still' AND json_extract(b.value, '$.id') = s.id) AS public FROM stills s WHERE s.id = ?1`,
     ).bind(id).first<{ user_id: string; public: number }>();
     if (!row) throw new HttpError(404, "not found");
-    if (row.public) return serveMedia(ctx, key(id, part as Part), "public");
+    if (row.public) return serveMedia(ctx, stillKey(id, part as Part), "public");
     if ((await currentUser(ctx))?.id !== row.user_id) throw new HttpError(404, "not found");
-    return serveMedia(ctx, key(id, part as Part), "private");
+    return serveMedia(ctx, stillKey(id, part as Part), "private");
   });
 
   /** Any still, for the owner's review in /admin (behind Access): an article in review is not public yet. */
   router.on("GET", "/admin/api/media/stills/:id/:part", async (ctx, { id, part }) => {
     if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
-    return serveMedia(ctx, key(id, part as Part), "private");
+    return serveMedia(ctx, stillKey(id, part as Part), "private");
   });
 }
 

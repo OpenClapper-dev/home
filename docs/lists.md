@@ -34,6 +34,14 @@ A user changes the password under their name at `/me/account`, and one who forgo
 on the sign-in page ("Forgot your password?", `POST /api/auth/forgot`): behind Turnstile, at most one
 mail in ten minutes, and the same answer whether the address has an account or not.
 
+**Deleting an account** (`src/deletion.ts`, issue #22): under `/me/account` a user asks with the
+password, and a mail carries a link to `/me/delete/<token>` (24 hours, one at a time, stored only as its
+SHA-256 in `deletion_links`). The link opens a page that names the account; the button there deletes.
+Opening it deletes nothing, because mail scanners open links on their own. Everything goes: lists with
+their covers, articles with their review conversation, stills, sessions, and the request the account came
+from; the images in R2 first, so a failure leaves a link that can be tried again. The username is free
+afterwards. The alpha notification is a sign-up of its own and stays (docs/forms.md).
+
 **Trusted accounts**: the owner can mark a user as trusted (`users.trusted`, in the row's menu). That
 author's articles need no review: "Publish" approves their working copy at once. Everything else is
 as for anyone: saving publishes nothing, and a change to a published article is public only when
