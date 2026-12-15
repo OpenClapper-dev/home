@@ -123,6 +123,14 @@ the title in a 2.39:1 frame, cut to fit, and a shared link carries it as `og:ima
 In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
 it, a touch screen has not) or with the two arrows next to it.
 
+**What is the author's alone.** A list is also its author's own record, with films still to watch
+beside the ones to show. Three things on an entry are theirs and never public (`list_items`:
+`active`, `watched`, `private_note`; migration 0007): whether it is **on the public list** (a hidden
+entry stays in the editor and is left out of the list's page, also in the author's own "View", and
+of the count and the posters on the community page), whether they have **watched** it, and a
+**private note** beside the note readers see. `GET /api/lists/:id` answers through `publicItems`
+(`src/lists.ts`), which drops hidden entries and these fields; only `/api/me/lists` carries them.
+
 On the public page a film's title leads to its page on TMDB (`filmUrl`: the id is TMDB's). Under it
 are four credits (director, cinematography, writer, music) and, set off by a line, two buttons that
 open its cast and its whole crew (which also says which roles TMDB names nobody for). A reader can

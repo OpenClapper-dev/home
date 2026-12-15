@@ -177,6 +177,12 @@ export interface ListItemInput {
   note: string | null;
   rating: number | null;
   tags: string[];
+  /** On the public list. A hidden entry stays on the list for its author and is left out of everything public. */
+  active: boolean;
+  /** The author's own tracking; never public. */
+  watched: boolean;
+  /** A note for the author alone, beside `note`, which readers see. */
+  private_note: string | null;
 }
 export interface ListInput {
   title: string;
@@ -233,7 +239,7 @@ export function parseList(v: unknown): ListInput {
       if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number of half stars, 1 to ${RATING_MAX}`);
       rating = it.rating;
     }
-    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`) };
+    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
   return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items };
 }

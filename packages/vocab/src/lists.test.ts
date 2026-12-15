@@ -5,10 +5,10 @@ import type { SubmissionError } from "./submissions.ts";
 
 const field = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as SubmissionError).field; } return null; };
 
-test("list: a title is required; note, rating and tags are optional per film; a film is on a list once", () => {
-  assert.deepEqual(parseList({ title: " Westerns ", items: [{ film_id: 3114 }, { film_id: 335, note: " twice ", rating: 9, tags: ["#Leone", "leone", " wide  screen "] }] }), {
+test("list: a title is required; note, rating, tags and what is the author's alone are optional per film; a film is on a list once", () => {
+  assert.deepEqual(parseList({ title: " Westerns ", items: [{ film_id: 3114 }, { film_id: 335, note: " twice ", rating: 9, tags: ["#Leone", "leone", " wide  screen "], active: false, watched: true, private_note: " lend it " }] }), {
     title: "Westerns", intro: null, published: false,
-    items: [{ film_id: 3114, note: null, rating: null, tags: [] }, { film_id: 335, note: "twice", rating: 9, tags: ["Leone", "wide screen"] }],
+    items: [{ film_id: 3114, note: null, rating: null, tags: [], active: true, watched: false, private_note: null }, { film_id: 335, note: "twice", rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, private_note: "lend it" }],
   });
   assert.equal(field(() => parseList({ title: " " })), "title");
   assert.equal(field(() => parseList({ title: "x", items: [{ film_id: 1 }, { film_id: 1 }] })), "items.1");

@@ -4,11 +4,11 @@
  * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
  * Saved by the button and by itself once a minute.
  */
-import { Banner, Button, Chip, cx, Field, Icon, Spinner, StateBadge, TextArea, TextInput } from "@openclapper/home-ui";
+import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
-import { api, AUTOSAVE_MS, coverUrl, type EditableList, type Item } from "./api.ts";
+import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { EnglishNote, Poster, StarInput } from "./parts.tsx";
 import { ME, navigate } from "./route.ts";
@@ -92,8 +92,8 @@ export function ListEditor({ id }: { id: string }) {
   if (!data) return error ? <Banner tone="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size={24} /></div>;
 
   const { list, items } = data;
-  const change = (next: Partial<EditableList["list"]>, nextItems: Item[] = items) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
-  const item = (i: number, next: Partial<Item>) => change({}, items.map((it, k) => (k === i ? { ...it, ...next } : it)));
+  const change = (next: Partial<EditableList["list"]>, nextItems: OwnItem[] = items) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
+  const item = (i: number, next: Partial<OwnItem>) => change({}, items.map((it, k) => (k === i ? { ...it, ...next } : it)));
   const move = (i: number, step: -1 | 1) => { const next = [...items]; [next[i], next[i + step]] = [next[i + step], next[i]]; change({}, next); };
   /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
   const drop = () => {
@@ -116,7 +116,7 @@ export function ListEditor({ id }: { id: string }) {
     setBusy(true);
     const sent = version.current;
     try {
-      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, rating: it.rating, tags: it.tags })) });
+      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, rating: it.rating, tags: it.tags, active: it.active, watched: it.watched, private_note: it.private_note })) });
       // What was typed while the save ran stays; only what the save decided comes back.
       setData((d) => d && { ...d, list: { ...d.list, published: saved.list.published, updated_at: saved.list.updated_at } });
       setDirty(version.current !== sent);
@@ -146,22 +146,30 @@ export function ListEditor({ id }: { id: string }) {
           <Field label="Title" required>{(fid) => <TextInput id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>
           <Cover id={id} cover={list.cover} onChange={(cover) => setData((d) => d && { ...d, list: { ...d.list, cover } })} />
           <Field label="Introduction">{(fid) => <TextArea id={fid} className="l-short" maxLength={LIST_LIMITS.intro} value={list.intro ?? ""} onInput={(e) => change({ intro: e.currentTarget.value })} />}</Field>
+          {items.length > 0 && <p class="oc-meta oc-tnum" role="status">{items.length} {items.length === 1 ? "film" : "films"} · {items.filter((it) => it.active).length} on the public list · {items.filter((it) => it.watched).length} watched</p>}
           <div class="l-rows">
             {items.length === 0 && <p class="oc-meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.map((it, i) => (
-              <div class={cx("l-row l-row--top", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} key={it.film.id} onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
+              <div class={cx("l-row l-row--top", !it.active && "is-hidden", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} key={it.film.id} onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
                 <span class="l-grip" draggable title="Drag to move" aria-hidden="true"
                   onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); const rowEl = e.currentTarget.parentElement!; e.dataTransfer!.setDragImage(rowEl, 16, 16); setDrag({ from: i, gap: i }); }}
                   onDragEnd={() => setDrag(null)}><Icon name="grip" /></span>
                 <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0} onClick={() => move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={i === items.length - 1} onClick={() => move(i, 1)} /></div>
                 <Poster film={it.film} size="sm" />
                 <div class="l-row__grow l-stack l-stack--tight">
-                  <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span></div>
+                  <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
+                  <div class="l-own">
+                    <Switch checked={it.active} onChange={(active) => item(i, { active })}>On the public list</Switch>
+                    <Checkbox checked={it.watched} onChange={(watched) => item(i, { watched })}>Watched</Checkbox>
+                  </div>
                   <div class="l-rate">
                     <StarInput value={it.rating} onChange={(rating) => item(i, { rating })} label={`My rating of ${it.film.title}`} />
                     <Tags tags={it.tags} onChange={(tags) => item(i, { tags })} label={`Tags for ${it.film.title}`} />
                   </div>
-                  <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note for this list (optional)" maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => item(i, { note: e.currentTarget.value })} />
+                  <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note readers see (optional)" rows={2} maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => item(i, { note: e.currentTarget.value })} />
+                  <label class="l-private"><span class="l-private__label"><Icon name="lock" size={12} />Private note: only you see it</span>
+                    <TextArea className="l-note" rows={2} maxLength={LIST_LIMITS.note} value={it.private_note ?? ""} onInput={(e) => item(i, { private_note: e.currentTarget.value || null })} />
+                  </label>
                 </div>
                 <Button variant="quiet" size="sm" onClick={() => change({}, items.filter((_, k) => k !== i))}>Remove</Button>
               </div>
@@ -172,7 +180,7 @@ export function ListEditor({ id }: { id: string }) {
         </div>
         <aside class="l-panel">
           <h3>Add a film</h3>
-          <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => change({}, [...items, { film, note: null, rating: null, tags: [] }])} />
+          <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => change({}, [...items, { film, note: null, rating: null, tags: [], active: true, watched: false, private_note: null }])} />
         </aside>
       </div>
     </main>

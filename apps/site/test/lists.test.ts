@@ -322,6 +322,20 @@ describe("lists", () => {
     expect(pub.items.map((i: any) => [i.film.title, i.rating, i.articles])).toEqual([["Once Upon a Time in the West", 10, []], ["The Searchers", null, []]]);
     expect(tmdbCalls.filter((c) => c.startsWith("/3/movie"))).toHaveLength(2); // the public read asked TMDB nothing
 
+    // What is the author's alone: a hidden entry stays on the list for them and is in nothing public; watched and the private note never leave their pages.
+    const own = [{ film_id: 335, note: "Twice a year", watched: true, private_note: "lend the disc to M." }, { film_id: 3114, active: false, private_note: "still to watch" }];
+    const kept = await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", items: own, published: true } }), 200);
+    expect(kept.items.map((i: any) => [i.film.id, i.active, i.watched, i.private_note])).toEqual([[335, true, true, "lend the disc to M."], [3114, false, false, "still to watch"]]);
+    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toMatchObject([{ id, films: 2, shown: 1 }]);
+    for (const cookie of [undefined, me.cookie]) {
+      const seen = await json(call("GET", `/api/lists/${id}`, { cookie }), 200);
+      expect(seen.items.map((i: any) => i.film.id)).toEqual([335]);
+      expect(Object.keys(seen.items[0]).sort()).toEqual(["articles", "film", "note", "rating", "tags"]);
+      expect(JSON.stringify(seen)).not.toMatch(/lend the disc|still to watch/);
+    }
+    const hub = (await json(call("GET", "/api/community/lists"), 200)).lists.find((l: any) => l.id === id);
+    expect([hub.films, hub.posters]).toEqual([1, ["/west.jpg"]]);
+
     await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/api/lists/${id}`), 404);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM list_items").first<{ n: number }>())!.n).toBe(0);

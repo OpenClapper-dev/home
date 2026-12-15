@@ -13,8 +13,10 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 export interface User { id: string; email: string; name: string }
 export interface SearchHit { id: number; title: string; original_title: string | null; year: number | null; poster_path: string | null }
 export interface Item { film: Film; note: string | null; rating: number | null; tags: string[] }
-export interface ListSummary { id: string; title: string; cover: string | null; published: boolean; updated_at: string; films: number; articles: number }
-export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string }; items: Item[] }
+/** An entry as its author has it: with what is theirs alone (on the public list or hidden, watched, a private note). */
+export interface OwnItem extends Item { active: boolean; watched: boolean; private_note: string | null }
+export interface ListSummary { id: string; title: string; cover: string | null; published: boolean; updated_at: string; films: number; shown: number; articles: number }
+export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string }; items: OwnItem[] }
 /**
  * Where an article stands (apps/site/src/articles.ts): an approved copy exists, it is public, the
  * working copy waits for the owner, the working copy differs from the approved one, the owner sent it

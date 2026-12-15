@@ -29,6 +29,7 @@ export { PasswordInput } from "./design/forms/PasswordInput";
 export { SearchInput } from "./design/forms/SearchInput";
 export { Checkbox } from "./design/forms/Checkbox";
 export { Chip } from "./design/forms/Chip";
+export { Switch } from "./design/forms/Switch";
 export { Segmented } from "./design/forms/Segmented";
 export { Select } from "./design/forms/Select";
 export { Spinner } from "./design/feedback/Spinner";

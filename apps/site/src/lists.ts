@@ -18,7 +18,7 @@ export const COVER_BYTES = 2 * 1024 * 1024;
 export const coverKey = (id: string) => `covers/${id}`;
 
 interface ListRow { id: string; user_id: string; title: string; intro: string | null; cover: string | null; published_at: string | null; created_at: string; updated_at: string }
-interface ItemRow extends FilmRow { note: string | null; rating: number | null; tags: string }
+interface ItemRow extends FilmRow { note: string | null; rating: number | null; tags: string; active: number; watched: number; private_note: string | null }
 
 const listRow = (env: Env, id: string) => (SHORT_ID.test(id) ? env.DB.prepare("SELECT id, user_id, title, intro, cover, published_at, created_at, updated_at FROM lists WHERE id = ?1").bind(id).first<ListRow>() : null);
 
@@ -29,10 +29,13 @@ async function ownList(ctx: Ctx, id: string): Promise<ListRow> {
   return row;
 }
 
+/** Every entry of a list, as its author has it. */
 async function itemsOf(env: Env, id: string) {
-  const { results } = await env.DB.prepare(`SELECT ${FILM_COLUMNS}, i.note, i.rating, i.tags FROM list_items i JOIN films f ON f.id = i.film_id WHERE i.list_id = ?1 ORDER BY i.position`).bind(id).all<ItemRow>();
-  return results.map((r) => ({ film: filmOut(r), note: r.note, rating: r.rating, tags: JSON.parse(r.tags) as string[] }));
+  const { results } = await env.DB.prepare(`SELECT ${FILM_COLUMNS}, i.note, i.rating, i.tags, i.active, i.watched, i.private_note FROM list_items i JOIN films f ON f.id = i.film_id WHERE i.list_id = ?1 ORDER BY i.position`).bind(id).all<ItemRow>();
+  return results.map((r) => ({ film: filmOut(r), note: r.note, rating: r.rating, tags: JSON.parse(r.tags) as string[], active: r.active === 1, watched: r.watched === 1, private_note: r.private_note }));
 }
+/** The entries readers get: the ones on the public list, without what the author keeps for themselves. Also what the author's own "View" of a draft shows. */
+const publicItems = async (env: Env, id: string) => (await itemsOf(env, id)).filter((i) => i.active).map(({ film, note, rating, tags }) => ({ film, note, rating, tags }));
 
 const editable = async (env: Env, row: ListRow) => ({ list: { id: row.id, title: row.title, intro: row.intro, cover: row.cover, published: row.published_at !== null, updated_at: row.updated_at }, items: await itemsOf(env, row.id) });
 
@@ -40,9 +43,9 @@ export function registerLists(router: Router<Ctx>) {
   router.on("GET", "/api/me/lists", async (ctx) => {
     const user = await requireUser(ctx);
     const { results } = await ctx.env.DB.prepare(
-      "SELECT l.id, l.title, l.cover, l.published_at, l.updated_at, (SELECT count(*) FROM list_items i WHERE i.list_id = l.id) AS films, (SELECT count(*) FROM article_lists a WHERE a.list_id = l.id) AS articles FROM lists l WHERE l.user_id = ?1 ORDER BY l.updated_at DESC",
-    ).bind(user.id).all<{ id: string; title: string; cover: string | null; published_at: string | null; updated_at: string; films: number; articles: number }>();
-    return json({ lists: results.map((r) => ({ id: r.id, title: r.title, cover: r.cover, published: r.published_at !== null, updated_at: r.updated_at, films: r.films, articles: r.articles })) });
+      "SELECT l.id, l.title, l.cover, l.published_at, l.updated_at, (SELECT count(*) FROM list_items i WHERE i.list_id = l.id) AS films, (SELECT count(*) FROM list_items i WHERE i.list_id = l.id AND i.active = 1) AS shown, (SELECT count(*) FROM article_lists a WHERE a.list_id = l.id) AS articles FROM lists l WHERE l.user_id = ?1 ORDER BY l.updated_at DESC",
+    ).bind(user.id).all<{ id: string; title: string; cover: string | null; published_at: string | null; updated_at: string; films: number; shown: number; articles: number }>();
+    return json({ lists: results.map((r) => ({ id: r.id, title: r.title, cover: r.cover, published: r.published_at !== null, updated_at: r.updated_at, films: r.films, shown: r.shown, articles: r.articles })) });
   });
 
   /** A new draft: JSON { title }. */
@@ -70,7 +73,7 @@ export function registerLists(router: Router<Ctx>) {
     await ctx.env.DB.batch([
       ctx.env.DB.prepare("UPDATE lists SET title = ?2, intro = ?3, published_at = ?4, updated_at = ?5 WHERE id = ?1").bind(id, l.title, l.intro, l.published ? row.published_at ?? now : null, now),
       ctx.env.DB.prepare("DELETE FROM list_items WHERE list_id = ?1").bind(id),
-      ...l.items.map((it, i) => ctx.env.DB.prepare("INSERT INTO list_items (list_id, film_id, position, note, rating, tags) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(id, it.film_id, i, it.note, it.rating, JSON.stringify(it.tags))),
+      ...l.items.map((it, i) => ctx.env.DB.prepare("INSERT INTO list_items (list_id, film_id, position, note, rating, tags, active, watched, private_note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)").bind(id, it.film_id, i, it.note, it.rating, JSON.stringify(it.tags), it.active ? 1 : 0, it.watched ? 1 : 0, it.private_note)),
     ]);
     return json(await editable(ctx.env, (await listRow(ctx.env, id))!));
   });
@@ -124,7 +127,8 @@ export function registerLists(router: Router<Ctx>) {
   });
 
   /**
-   * A published list, for everyone; a draft only for its author (the editor's "View"). Under each
+   * A published list, for everyone; a draft only for its author (the editor's "View"). Only the
+   * entries on the public list, and nothing the author keeps for themselves. Under each
    * film: the author's published articles related to both this list and that film. Articles related
    * to the list but to none of its films are listed once, for the list.
    */
@@ -133,7 +137,7 @@ export function registerLists(router: Router<Ctx>) {
     const user = row && row.published_at === null ? await currentUser(ctx) : null;
     if (!row || (row.published_at === null && user?.id !== row.user_id)) throw new HttpError(404, "list not found");
     const [items, author, related] = await Promise.all([
-      itemsOf(ctx.env, id),
+      publicItems(ctx.env, id),
       ctx.env.DB.prepare("SELECT name FROM users WHERE id = ?1").bind(row.user_id).first<{ name: string }>(),
       ctx.env.DB.prepare(
         "SELECT a.id, a.live_title AS title, a.live_spoilers AS spoilers, (SELECT json_group_array(film_id) FROM article_films af WHERE af.article_id = a.id) AS films FROM articles a JOIN article_lists al ON al.article_id = a.id WHERE al.list_id = ?1 AND a.published_at IS NOT NULL AND a.live_body IS NOT NULL ORDER BY a.published_at",
