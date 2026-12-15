@@ -5,7 +5,7 @@
  * keeping data for at most 6 months: the cron refreshes snapshots before that. A 429 is passed on
  * as "try again", never retried in a loop. Docs: https://developer.themoviedb.org/docs
  */
-import type { Film } from "@openclapper/home-vocab";
+import { type CastMember, type Crew, CREW_ROLES, type CrewRole, type Film } from "@openclapper/home-vocab";
 import { requireUser } from "./auth.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx, Env } from "./index.ts";
@@ -23,10 +23,10 @@ interface Snapshot extends Film { imdb_id: string | null }
  * (they start at 9 000 000) and they have no poster; put a token in .dev.vars for the real search.
  */
 const FIXTURE: Snapshot[] = [
-  ["The Searchers", 1956, ["John Ford"], 119], ["Once Upon a Time in the West", 1968, ["Sergio Leone"], 166], ["McCabe & Mrs. Miller", 1971, ["Robert Altman"], 121],
-  ["The Man Who Shot Liberty Valance", 1962, ["John Ford"], 123], ["Rio Bravo", 1959, ["Howard Hawks"], 141], ["The Great Silence", 1968, ["Sergio Corbucci"], 105],
-  ["Johnny Guitar", 1954, ["Nicholas Ray"], 110], ["Unforgiven", 1992, ["Clint Eastwood"], 130],
-].map(([title, year, directors, runtime], i) => ({ id: 9_000_001 + i, title: title as string, original_title: null, year: year as number, directors: directors as string[], runtime: runtime as number, poster_path: null, imdb_id: null }));
+  ["The Searchers", 1956, "John Ford", "Winton C. Hoch", 119], ["Once Upon a Time in the West", 1968, "Sergio Leone", "Tonino Delli Colli", 166], ["McCabe & Mrs. Miller", 1971, "Robert Altman", "Vilmos Zsigmond", 121],
+  ["The Man Who Shot Liberty Valance", 1962, "John Ford", "William H. Clothier", 123], ["Rio Bravo", 1959, "Howard Hawks", "Russell Harlan", 141], ["The Great Silence", 1968, "Sergio Corbucci", "Silvano Ippoliti", 105],
+  ["Johnny Guitar", 1954, "Nicholas Ray", "Harry Stradling", 110], ["Unforgiven", 1992, "Clint Eastwood", "Jack N. Green", 130],
+].map(([title, year, director, dp, runtime], i) => ({ id: 9_000_001 + i, title: title as string, original_title: null, year: year as number, directors: [director as string], crew: { director: [director as string], cinematography: [dp as string] }, cast: [], runtime: runtime as number, poster_path: null, imdb_id: null }));
 
 const yearOf = (date: unknown) => (typeof date === "string" && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null);
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
@@ -59,25 +59,55 @@ function useFixture(ctx: Pick<Ctx, "env" | "local">): boolean {
   throw new HttpError(503, "film search is not configured");
 }
 
+/**
+ * What TMDB calls each role the site keeps. TMDB's jobs are fixed names (GET /configuration/jobs),
+ * and one role often has several: a film has a "Gaffer" or a "Chief Lighting Technician", a
+ * "Costume Design" or a "Costume Designer".
+ */
+const TMDB_JOBS: Record<CrewRole, string[]> = {
+  director: ["Director"], cinematography: ["Director of Photography"], writer: ["Screenplay", "Writer"], music: ["Original Music Composer"], editing: ["Editor"],
+  production_design: ["Production Design", "Production Designer"], art_direction: ["Art Direction"], set_decoration: ["Set Decoration"], costume: ["Costume Design", "Costume Designer"],
+  makeup_hair: ["Makeup Department Head", "Key Makeup Artist", "Hair Department Head", "Key Hair Stylist"], gaffer: ["Gaffer", "Chief Lighting Technician"], key_grip: ["Key Grip"],
+  sound: ["Production Sound Mixer", "Sound Mixer"], sound_design: ["Sound Designer", "Supervising Sound Editor"], producer: ["Producer"], casting: ["Casting", "Casting Director"],
+  first_ad: ["First Assistant Director"], vfx: ["Visual Effects Supervisor"], stunts: ["Stunt Coordinator"],
+};
+/** The cast is kept as far as the leads and the supporting parts: TMDB lists every extra of a big film. */
+const CAST_KEPT = 12;
+/** At most this many names a role: a big film names a dozen makeup heads across its units. */
+const NAMES_PER_ROLE = 6;
+
+/** The crew TMDB names, role by role: each person once, in TMDB's order. A role nobody is named for is left out. */
+function crewOf(crew: { job?: string; name?: string }[]): Crew {
+  const out: Crew = {};
+  for (const role of CREW_ROLES) {
+    const names = [...new Set(crew.filter((c) => c.job && c.name && TMDB_JOBS[role].includes(c.job)).map((c) => c.name!))].slice(0, NAMES_PER_ROLE);
+    if (names.length) out[role] = names;
+  }
+  return out;
+}
+
 async function fetchFilm(env: Env, id: number): Promise<Snapshot> {
   const m = await tmdb(env, `/movie/${id}?append_to_response=credits`);
-  const crew = ((m.credits as { crew?: { job?: string; name?: string }[] } | undefined)?.crew ?? []);
+  const credits = m.credits as { crew?: { job?: string; name?: string }[]; cast?: { name?: string; character?: string; order?: number }[] } | undefined;
+  const crew = credits?.crew ?? [];
+  const cast: CastMember[] = (credits?.cast ?? []).filter((c) => c.name).sort((a, b) => (a.order ?? 999) - (b.order ?? 999)).slice(0, CAST_KEPT).map((c) => ({ name: c.name!, character: str(c.character) }));
   const title = str(m.title) ?? str(m.original_title) ?? "Untitled";
   const original = str(m.original_title);
+  const named = crewOf(crew);
   return {
     id, title, original_title: original && original !== title ? original : null, year: yearOf(m.release_date),
-    directors: crew.filter((c) => c.job === "Director" && c.name).map((c) => c.name!), runtime: typeof m.runtime === "number" && m.runtime > 0 ? m.runtime : null,
+    directors: crew.filter((c) => c.job === "Director" && c.name).map((c) => c.name!), crew: named, cast, runtime: typeof m.runtime === "number" && m.runtime > 0 ? m.runtime : null,
     poster_path: str(m.poster_path), imdb_id: str(m.imdb_id),
   };
 }
 
 const store = (env: Env, f: Snapshot) => env.DB.prepare(
-  "INSERT INTO films (id, title, original_title, year, directors, runtime, poster_path, imdb_id, fetched_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(id) DO UPDATE SET title = ?2, original_title = ?3, year = ?4, directors = ?5, runtime = ?6, poster_path = ?7, imdb_id = ?8, fetched_at = ?9",
-).bind(f.id, f.title, f.original_title, f.year, JSON.stringify(f.directors), f.runtime, f.poster_path, f.imdb_id, new Date().toISOString());
+  "INSERT INTO films (id, title, original_title, year, directors, runtime, poster_path, imdb_id, fetched_at, crew, cast) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) ON CONFLICT(id) DO UPDATE SET title = ?2, original_title = ?3, year = ?4, directors = ?5, runtime = ?6, poster_path = ?7, imdb_id = ?8, fetched_at = ?9, crew = ?10, cast = ?11",
+).bind(f.id, f.title, f.original_title, f.year, JSON.stringify(f.directors), f.runtime, f.poster_path, f.imdb_id, new Date().toISOString(), JSON.stringify(f.crew), JSON.stringify(f.cast));
 
-export interface FilmRow { id: number; title: string; original_title: string | null; year: number | null; directors: string; runtime: number | null; poster_path: string | null }
-export const FILM_COLUMNS = "f.id, f.title, f.original_title, f.year, f.directors, f.runtime, f.poster_path";
-export const filmOut = (r: FilmRow): Film => ({ id: r.id, title: r.title, original_title: r.original_title, year: r.year, directors: JSON.parse(r.directors) as string[], runtime: r.runtime, poster_path: r.poster_path });
+export interface FilmRow { id: number; title: string; original_title: string | null; year: number | null; directors: string; crew: string; cast: string; runtime: number | null; poster_path: string | null }
+export const FILM_COLUMNS = "f.id, f.title, f.original_title, f.year, f.directors, f.crew, f.cast, f.runtime, f.poster_path";
+export const filmOut = (r: FilmRow): Film => ({ id: r.id, title: r.title, original_title: r.original_title, year: r.year, directors: JSON.parse(r.directors) as string[], crew: JSON.parse(r.crew) as Crew, cast: JSON.parse(r.cast) as CastMember[], runtime: r.runtime, poster_path: r.poster_path });
 
 /** The films among `ids` that have a snapshot, by id. */
 export async function filmsById(env: Env, ids: number[]): Promise<Map<number, Film>> {

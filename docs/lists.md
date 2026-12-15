@@ -12,7 +12,9 @@ a password. There is no open registration, to keep bots out: **every account is 
 A person asks for an account at `/join` (`src/signup.ts`, table `signups`, apart from the waiting list):
 email, a username (3 to 30 letters, digits, dots, hyphens, underscores), whether they work or have
 worked in filmmaking or come to it as someone who loves films, and up to 1000 characters on why they
-want to join. The form is behind Turnstile and double opt-in like the waiting list: a mail through
+want to join. The page walks through three notes first, one step at a time (how an account is
+approved, that a new account's articles are reviewed until it is marked trusted, that the platform
+is in English), and shows the form as the fourth step. The form is behind Turnstile and double opt-in like the waiting list: a mail through
 Resend carries a link (7 days), and only a confirmed request counts. Like the waiting list it never
 tells whether an address is known. A username is taken by a user's name and by every request that
 was not rejected, whatever its case; that is said, a username being public anyway.
@@ -84,8 +86,15 @@ Film data comes from TMDB (themoviedb.org), free for non-commercial use with att
   `GET /api/me/films/search` while typing (the page waits 300 ms and starts at two characters), and
   one details request when a film is first added (`POST /api/me/films`).
 - A film is stored once as a **snapshot** in `films` (title, original title, year, directors,
-  runtime, poster path, IMDb id), shared by every list, article and still. A film that is stored
+  crew, cast, runtime, poster path, IMDb id), shared by every list, article and still. A film that is stored
   costs no request. **Public pages read only our database.**
+- **Crew and cast are best effort.** The crew is kept by role: 19 roles (`CREW_ROLES` in
+  `packages/vocab`: the heads of department and a few more, from director to stunts), each a list of
+  names. TMDB's jobs are fixed names and one role often has several ("Gaffer" or "Chief Lighting
+  Technician"); `TMDB_JOBS` in `src/films.ts` maps them. TMDB fills them unevenly: director,
+  cinematography, writer, editing, music and producer are nearly always there, a gaffer or a key grip
+  on few films, older ones least. A role nobody is named for is absent, never guessed. The cast is the
+  first 12 actors TMDB bills, each with the character.
 - TMDB's terms forbid keeping data longer than 6 months. The cron (Mondays 04:00 UTC,
   `refreshFilms`) fetches snapshots older than 150 days again, 20 per run, and deletes films nothing
   refers to.
@@ -114,7 +123,13 @@ the title in a 2.39:1 frame, cut to fit, and a shared link carries it as `og:ima
 In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
 it, a touch screen has not) or with the two arrows next to it.
 
-On the public page a reader can search the list (title, original title, director, year, note, tags),
+On the public page a film's title leads to its page on TMDB (`filmUrl`: the id is TMDB's). Under it
+are four credits (director, cinematography, writer, music) and, set off by a line, two buttons that
+open its cast and its whole crew (which also says which roles TMDB names nobody for). A reader can
+search the list (title, original title, everyone in crew and cast, year, note, tags), narrow it to
+people (`People.tsx`: a picker with the roles this list has, each saying on how many of its films
+someone is named, and the people of a role with their films; any name in a film's credits or cast
+does the same; choices add up),
 keep only the films between two years ("60" to "69" is read as 1960 to 1969), keep only the films
 with the chosen tags, and put it in another order: the author's (the default), release year either
 way, rating, title. All of that happens in the page; the number in front of a film stays its place
@@ -251,8 +266,9 @@ in it cannot be deleted.
 
 `openclapper.org` is two doors (`ui/index.html`, `src/doors.tsx`): "The application"
 leads to `/app`, the page that was the front page before (unchanged; the sign-up's confirmation link
-lands there now), "The community" to `/community`. The doors' pictures are the app tiles and the
-community's tile (people in the slate), all written by `scripts/icons.mjs`.
+lands there now), "The community" to `/community`. The doors' pictures are core's application marks and the
+community's tile (the people glyph in the board), copied and made by `scripts/sync-design.mjs`
+(`docs/design.md`).
 
 `/community` (`ui/community.html`, `src/lists/community.tsx`) shows what is published, newest first:
 the newest list large, three more lists as cards (the cover, or without one the first posters), six

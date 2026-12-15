@@ -8,7 +8,7 @@
  * (Thread.tsx), which stays with it. An author the owner trusts publishes without that review: the
  * same button says "Publish".
  */
-import { Banner, Button, Check, Chip, Field, Input, Modal, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Checkbox, Chip, Field, Modal, Spinner, StateBadge, TextInput } from "@openclapper/home-ui";
 import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
@@ -72,7 +72,7 @@ export function ArticleEditor({ id }: { id: string }) {
       api<{ stills: Still[] }>("GET", "/api/me/stills").then((r) => setLibrary(r.stills)),
     ]).catch((e: Error) => setError(e.message));
   }, [id]);
-  if (!data) return error ? <Banner kind="danger" title="Could not load the article" role="alert">{error}</Banner> : <div class="status"><Spinner size="lg" /></div>;
+  if (!data) return error ? <Banner tone="danger" title="Could not load the article" role="alert">{error}</Banner> : <div class="status"><Spinner size={24} /></div>;
 
   const { article, films } = data;
   const change = (next: Partial<EditableArticle>) => { version.current++; setData({ ...data, ...next }); setDirty(true); };
@@ -113,47 +113,47 @@ export function ArticleEditor({ id }: { id: string }) {
     <main class={`l-wide ${preview ? "l-wide--xl" : "l-wide--one"}`}>
       <div class="l-actions">
         <a href={`${ME}articles`}>My articles</a><span class="l-grow" />
-        <span class="meta num" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
-        <Button kind="ghost" aria-pressed={preview} onClick={togglePreview}>{preview ? "Hide preview" : "Show preview"}</Button>
+        <span class="oc-meta oc-tnum" role="status">{dirty ? "Unsaved changes" : savedAt ? `Saved ${savedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Saved"}</span>
+        <Button variant="quiet" aria-pressed={preview} onClick={togglePreview}>{preview ? "Hide preview" : "Show preview"}</Button>
         <ArticleState a={article} dirty={dirty} />
-        <a class="f-btn f-btn--ghost" href={`/article/${id}`} target="_blank" rel="noopener">View</a>
-        {article.approved && !locked && <Button kind="ghost" disabled={busy} onClick={() => void save(!article.published)}>{article.published ? "Take offline" : "Put back online"}</Button>}
+        <a class="oc-btn oc-btn--quiet" href={`/article/${id}`} target="_blank" rel="noopener">View</a>
+        {article.approved && !locked && <Button variant="quiet" disabled={busy} onClick={() => void save(!article.published)}>{article.published ? "Take offline" : "Put back online"}</Button>}
         {locked
-          ? <Button kind="secondary" onClick={() => void withdraw()}>Withdraw from review</Button>
-          : <Button kind="secondary" disabled={busy || !(dirty || article.changed)} title={dirty || article.changed ? undefined : article.trusted ? "This version is public already" : "This version is approved already"} onClick={() => (article.trusted ? void submit() : setAsking(true))}>{article.trusted ? (article.approved ? "Publish the changes" : "Publish") : "Submit for review"}</Button>}
-        <Button loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
+          ? <Button onClick={() => void withdraw()}>Withdraw from review</Button>
+          : <Button disabled={busy || !(dirty || article.changed)} title={dirty || article.changed ? undefined : article.trusted ? "This version is public already" : "This version is approved already"} onClick={() => (article.trusted ? void submit() : setAsking(true))}>{article.trusted ? (article.approved ? "Publish the changes" : "Publish") : "Submit for review"}</Button>}
+        <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>Save</Button>
       </div>
-      {error && <Banner kind="danger" title="That did not work" role="alert">{error}</Banner>}
-      {locked && <Banner kind="info" title="Waiting for review" role="status">{article.published ? "The version that is public stays public until this one is approved. " : "The article is not public yet. "}It cannot be changed while it waits; withdraw it to keep writing. You can talk with the maintainer below in the meantime.</Banner>}
-      {!locked && article.returned && <Banner kind="warn" title="Back from review" role="status">The maintainer sent the article back to you: see the conversation below, change what you want, and submit it again.</Banner>}
-      {article.trusted && !article.approved && <Banner kind="info" title="Your account is trusted" role="status">Your articles are public as soon as you publish them: the maintainer does not read them first.</Banner>}
-      {article.approved_at && !locked && <p class="meta l-approved">{article.thread ? "Approved" : "Published"} on <span class="num">{day(article.approved_at)}</span>{article.published ? "" : " · offline now"}{article.changed || dirty ? ` · the changes since then are not ${article.trusted ? "published" : "reviewed"} yet` : ""}</p>}
+      {error && <Banner tone="danger" title="That did not work" role="alert">{error}</Banner>}
+      {locked && <Banner tone="info" title="Waiting for review" role="status">{article.published ? "The version that is public stays public until this one is approved. " : "The article is not public yet. "}It cannot be changed while it waits; withdraw it to keep writing. You can talk with the maintainer below in the meantime.</Banner>}
+      {!locked && article.returned && <Banner tone="warning" title="Back from review" role="status">The maintainer sent the article back to you: see the conversation below, change what you want, and submit it again.</Banner>}
+      {article.trusted && !article.approved && <Banner tone="info" title="Your account is trusted" role="status">Your articles are public as soon as you publish them: the maintainer does not read them first.</Banner>}
+      {article.approved_at && !locked && <p class="oc-meta l-approved">{article.thread ? "Approved" : "Published"} on <span class="oc-tnum">{day(article.approved_at)}</span>{article.published ? "" : " · offline now"}{article.changed || dirty ? ` · the changes since then are not ${article.trusted ? "published" : "reviewed"} yet` : ""}</p>}
       {article.thread && (
         <details class="th-box" open={locked || article.returned || article.unread}>
-          <summary>Conversation with the maintainer{article.unread && <span class="pill pill--soon">New message</span>}<span class="l-grow" />{article.approved_at && !locked && !article.returned && <span class="meta">approved on <span class="num">{day(article.approved_at)}</span></span>}</summary>
+          <summary>Conversation with the maintainer{article.unread && <StateBadge kind="soon">New message</StateBadge>}<span class="l-grow" />{article.approved_at && !locked && !article.returned && <span class="oc-meta">approved on <span class="oc-tnum">{day(article.approved_at)}</span></span>}</summary>
           <Thread key={id} path={`/api/me/articles/${id}/messages`} me="author" names={{ owner: "The maintainer", author: "You" }} />
         </details>
       )}
-      {!locked && article.published && (dirty || article.changed) && <Banner kind="info" title={article.trusted ? "Readers still see the published version" : "Readers still see the approved version"} role="status">{article.trusted ? "Your changes are saved here and go public when you publish them." : "Your changes are saved here and go public once you submit them and they are approved."}</Banner>}
+      {!locked && article.published && (dirty || article.changed) && <Banner tone="info" title={article.trusted ? "Readers still see the published version" : "Readers still see the approved version"} role="status">{article.trusted ? "Your changes are saved here and go public when you publish them." : "Your changes are saved here and go public once you submit them and they are approved."}</Banner>}
       <Modal open={asking} onClose={() => setAsking(false)} title="Submit for review">
         <ReviewNote />
         <EnglishNote />
-        <p class="meta">While the article waits you cannot change it, but you can withdraw it at any time.{article.published && " What is public now stays public until the new version is approved."}</p>
-        <div class="l-actions"><span class="l-grow" /><Button kind="ghost" onClick={() => setAsking(false)}>Not yet</Button><Button onClick={() => void submit()}>Submit for review</Button></div>
+        <p class="oc-meta">While the article waits you cannot change it, but you can withdraw it at any time.{article.published && " What is public now stays public until the new version is approved."}</p>
+        <div class="l-actions"><span class="l-grow" /><Button variant="quiet" onClick={() => setAsking(false)}>Not yet</Button><Button variant="primary" onClick={() => void submit()}>Submit for review</Button></div>
       </Modal>
-      <Field label="Title" required>{(fid) => <Input id={fid} size="lg" maxLength={LIST_LIMITS.title} disabled={locked} value={article.title} onInput={(e) => change({ article: { ...article, title: e.currentTarget.value } })} />}</Field>
-      <Check checked={article.spoilers} disabled={locked} onChange={(spoilers) => change({ article: { ...article, spoilers } })}>Spoiler alert: readers see a warning first and the article only after they confirm</Check>
+      <Field label="Title" required>{(fid) => <TextInput id={fid} size="lg" maxLength={LIST_LIMITS.title} disabled={locked} value={article.title} onInput={(e) => change({ article: { ...article, title: e.currentTarget.value } })} />}</Field>
+      <Checkbox checked={article.spoilers} disabled={locked} onChange={(spoilers) => change({ article: { ...article, spoilers } })}>Spoiler alert: readers see a warning first and the article only after they confirm</Checkbox>
       <div class="l-relate">
         <section class="l-panel">
-          <h3>Related films <span class="meta">· optional, any number</span></h3>
-          {films.map((f: Film) => <div class="l-row" key={f.id}><Poster film={f} size="sm" /><div class="l-row__grow"><div class="l-row__t1">{f.title}</div><div class="l-row__t2 num">{[f.year, f.directors.join(", ")].filter(Boolean).join(" · ")}</div></div><Button kind="ghost" size="sm" onClick={() => change({ films: films.filter((x) => x.id !== f.id) })}>Remove</Button></div>)}
+          <h3>Related films <span class="oc-meta">· optional, any number</span></h3>
+          {films.map((f: Film) => <div class="l-row" key={f.id}><Poster film={f} size="sm" /><div class="l-row__grow"><div class="l-row__t1">{f.title}</div><div class="l-row__t2 oc-tnum">{[f.year, f.directors.join(", ")].filter(Boolean).join(" · ")}</div></div><Button variant="quiet" size="sm" onClick={() => change({ films: films.filter((x) => x.id !== f.id) })}>Remove</Button></div>)}
           <FilmSearch label="Relate a film" taken={films.map((f) => f.id)} onPick={(film) => change({ films: [...films, film] })} />
         </section>
         <section class="l-panel">
-          <h3>Related lists <span class="meta">· optional, any number</span></h3>
-          {lists.length === 0 && <p class="meta">You have no lists yet.</p>}
-          <div class="f-chips">{lists.map((l) => <Chip key={l.id} selected={data.lists.includes(l.id)} onClick={() => change({ lists: data.lists.includes(l.id) ? data.lists.filter((x) => x !== l.id) : [...data.lists, l.id] })}>{l.title}</Chip>)}</div>
-          <p class="meta">A list shows this article under each of its films that the article is related to. Related to a list but to none of its films, it is linked once for the whole list.</p>
+          <h3>Related lists <span class="oc-meta">· optional, any number</span></h3>
+          {lists.length === 0 && <p class="oc-meta">You have no lists yet.</p>}
+          <div class="chips">{lists.map((l) => <Chip key={l.id} selected={data.lists.includes(l.id)} onToggle={() => change({ lists: data.lists.includes(l.id) ? data.lists.filter((x) => x !== l.id) : [...data.lists, l.id] })}>{l.title}</Chip>)}</div>
+          <p class="oc-meta">A list shows this article under each of its films that the article is related to. Related to a list but to none of its films, it is linked once for the whole list.</p>
         </section>
       </div>
       <div class={preview ? "l-edit" : "l-edit l-edit--one"}>
@@ -167,7 +167,7 @@ export function ArticleEditor({ id }: { id: string }) {
         )}
       </div>
       <EnglishNote />
-      <p class="meta"><button type="button" class="f-linkbtn" onClick={() => void remove()}>Delete this article</button></p>
+      <p class="oc-meta"><button type="button" class="oc-link" onClick={() => void remove()}>Delete this article</button></p>
     </main>
   );
 }

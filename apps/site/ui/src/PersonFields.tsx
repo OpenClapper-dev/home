@@ -4,7 +4,7 @@
  * (many, "other" named). The position list opens on demand; the picked ones always show.
  */
 import { DEPARTMENT_LABEL, DEPARTMENTS, LANGUAGE_LABEL, LANGUAGES, LIMITS, PLATFORM_LABEL, PLATFORMS, positionById, searchPositions, SYSTEM_LABEL, SYSTEMS, YEARS, YEARS_LABEL, type FilmSystem, type Language, type Platform, type YearsBand } from "@openclapper/home-vocab";
-import { Button, Chip, Field, Icon, Input } from "@openclapper/home-ui";
+import { Button, Chip, Field, Icon, Segmented, TextInput } from "@openclapper/home-ui";
 import { useState } from "preact/hooks";
 import { t } from "./copy.ts";
 
@@ -32,7 +32,7 @@ export function Platforms({ value, onChange, error }: { value: Platform[]; onCha
   const f = t.form;
   return (
     <Field label={f.platforms} help={f.platformsHelp} required error={error}>
-      {(id) => <div class="f-chips" id={id} role="group" aria-label={f.platformsAria}>{PLATFORMS.map((p) => <Chip key={p} selected={value.includes(p)} onClick={() => onChange(toggled(value, p))}>{PLATFORM_LABEL[p]}</Chip>)}</div>}
+      {(id) => <div class="chips" id={id} role="group" aria-label={f.platformsAria}>{PLATFORMS.map((p) => <Chip key={p} selected={value.includes(p)} onToggle={() => onChange(toggled(value, p))}>{PLATFORM_LABEL[p]}</Chip>)}</div>}
     </Field>
   );
 }
@@ -48,24 +48,24 @@ export function PersonFields({ value, onChange, errors }: { value: PersonState; 
   return (
     <>
       <Field label={f.systems} help={f.systemsHelp} error={errors.systems} required>
-        {(id) => <div class="f-chips" id={id} role="group" aria-label={f.systemsAria}>{SYSTEMS.map((s) => <Chip key={s} selected={value.systems.includes(s)} onClick={() => onChange({ ...value, systems: toggled(value.systems, s) })}>{SYSTEM_LABEL[s]}</Chip>)}</div>}
+        {(id) => <div class="chips" id={id} role="group" aria-label={f.systemsAria}>{SYSTEMS.map((s) => <Chip key={s} selected={value.systems.includes(s)} onToggle={() => onChange({ ...value, systems: toggled(value.systems, s) })}>{SYSTEM_LABEL[s]}</Chip>)}</div>}
       </Field>
       <Field label={f.positions} help={f.positionsHelp} error={errors.positions} required>
         {(id, invalid) => (
           <div class="positions">
             <div class="positions__picked">
-              {value.positions.map((p) => <Chip key={p} selected onClick={() => togglePosition(p)} aria-label={f.remove(positionById(p)?.label ?? p)}>{positionById(p)?.label ?? p}<Icon name="close" /></Chip>)}
-              <Button kind="secondary" size="sm" icon={showList ? "minus" : "plus"} aria-expanded={showList} onClick={() => { setListOpen(!showList); setQ(""); }}>{showList ? f.closeList : value.positions.length ? f.add : f.pick}</Button>
+              {value.positions.map((p) => <Chip key={p} selected onToggle={() => togglePosition(p)} aria-label={f.remove(positionById(p)?.label ?? p)}>{positionById(p)?.label ?? p}<Icon name="close" /></Chip>)}
+              <Button size="sm" icon={showList ? "minus" : "plus"} aria-expanded={showList} onClick={() => { setListOpen(!showList); setQ(""); }}>{showList ? f.closeList : value.positions.length ? f.add : f.pick}</Button>
             </div>
             {showList && (
               <>
-                <Input id={id} invalid={invalid} type="search" placeholder={f.filter} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={f.filterAria} />
+                <TextInput id={id} invalid={invalid} type="search" placeholder={f.filter} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label={f.filterAria} />
                 <div class="positions__list" role="group" aria-label={f.byDept}>
-                  {grouped.length === 0 && <span class="meta">{f.noMatch(q)}</span>}
+                  {grouped.length === 0 && <span class="oc-meta">{f.noMatch(q)}</span>}
                   {grouped.map(({ d, items }) => (
                     <div class="positions__group" key={d}>
                       <span class="positions__dept">{DEPARTMENT_LABEL[d]}</span>
-                      <div class="f-chips">{items.map((p) => <Chip key={p.id} selected={value.positions.includes(p.id)} onClick={() => togglePosition(p.id)} disabled={!value.positions.includes(p.id) && value.positions.length >= LIMITS.positions}>{p.label}</Chip>)}</div>
+                      <div class="chips">{items.map((p) => <Chip key={p.id} selected={value.positions.includes(p.id)} onToggle={() => togglePosition(p.id)} disabled={!value.positions.includes(p.id) && value.positions.length >= LIMITS.positions}>{p.label}</Chip>)}</div>
                     </div>
                   ))}
                 </div>
@@ -76,22 +76,20 @@ export function PersonFields({ value, onChange, errors }: { value: PersonState; 
       </Field>
       {value.positions.includes("other") && (
         <Field label={f.other} error={errors.other_position} required>
-          {(id, invalid) => <Input id={id} invalid={invalid} maxLength={LIMITS.otherPosition} value={value.other_position} onInput={(e) => onChange({ ...value, other_position: e.currentTarget.value })} placeholder={f.otherPh} />}
+          {(id, invalid) => <TextInput id={id} invalid={invalid} maxLength={LIMITS.otherPosition} value={value.other_position} onInput={(e) => onChange({ ...value, other_position: e.currentTarget.value })} placeholder={f.otherPh} />}
         </Field>
       )}
       <Field label={f.years} help={f.yearsHelp} error={errors.years} required>
         {(id) => (
-          <div class="f-seg" role="radiogroup" id={id} aria-label={f.yearsAria}>
-            {YEARS.map((y) => <button type="button" class="f-seg__opt" role="radio" aria-checked={value.years === y} key={y} onClick={() => onChange({ ...value, years: y })}>{YEARS_LABEL[y]}</button>)}
-          </div>
+          <Segmented id={id} label={f.yearsAria} options={YEARS.map((y) => ({ value: y, label: YEARS_LABEL[y] }))} value={value.years} onChange={(y) => onChange({ ...value, years: y as YearsBand })} />
         )}
       </Field>
       <Field label={f.languages} help={f.languagesHelp} error={errors.languages} required>
-        {(id) => <div class="f-chips" id={id} role="group" aria-label={f.languagesAria}>{LANGUAGES.map((l) => <Chip key={l} selected={value.languages.includes(l)} onClick={() => onChange({ ...value, languages: toggled(value.languages, l) })}>{LANGUAGE_LABEL[l]}</Chip>)}</div>}
+        {(id) => <div class="chips" id={id} role="group" aria-label={f.languagesAria}>{LANGUAGES.map((l) => <Chip key={l} selected={value.languages.includes(l)} onToggle={() => onChange({ ...value, languages: toggled(value.languages, l) })}>{LANGUAGE_LABEL[l]}</Chip>)}</div>}
       </Field>
       {value.languages.includes("other") && (
         <Field label={f.otherLanguage} error={errors.other_language} required>
-          {(id, invalid) => <Input id={id} invalid={invalid} maxLength={LIMITS.otherLanguage} value={value.other_language} onInput={(e) => onChange({ ...value, other_language: e.currentTarget.value })} placeholder={f.otherLanguagePh} />}
+          {(id, invalid) => <TextInput id={id} invalid={invalid} maxLength={LIMITS.otherLanguage} value={value.other_language} onInput={(e) => onChange({ ...value, other_language: e.currentTarget.value })} placeholder={f.otherLanguagePh} />}
         </Field>
       )}
     </>

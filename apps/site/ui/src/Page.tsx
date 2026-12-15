@@ -4,7 +4,7 @@
  * the headline, then the chapters as alternating full-width bands with a numbered centred title and a
  * 660px reading column (design chosen in issue #2). The sections in the owner's voice are cards.
  */
-import { IconButton, LinkButton, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Button, GitHubMark, LinkButton, StateBadge, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import { useEffect, useState } from "preact/hooks";
 import { t } from "./copy.ts";
 import { Requests } from "./Requests.tsx";
@@ -25,14 +25,14 @@ function useConfirmed(): "yes" | "no" | null {
 /** The theme button, which every page's bar carries. */
 export function Controls() {
   const [theme, setTheme] = useTheme();
-  return <IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} />;
+  return <Button variant="quiet" icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} />;
 }
 
 /** The sticky bar: brand, the page's anchors (hidden on phones) and the controls. */
 export function Top({ children }: { children?: preact.ComponentChildren }) {
   return (
     <header class="top">
-      <a class="top__brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
+      <a class="brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
       {children}
       <div class="top__ctl"><Controls /></div>
     </header>
@@ -47,7 +47,7 @@ function Band({ id, n, h, sub, children }: { id: string; n: number; h: string; s
     <section class="band" id={id}>
       <div class="col">
         <div class="band__head">
-          <span class="band__n num" aria-hidden="true">{nn(n)}</span>
+          <span class="band__n oc-tnum" aria-hidden="true">{nn(n)}</span>
           <h2>{h}</h2>
           <p class="band__sub">{sub}</p>
         </div>
@@ -80,9 +80,9 @@ export function Page() {
           <h1>{t.hero.title}</h1>
           <p class="lede">{t.hero.lede}</p>
           <div class="hero__cta">
-            <LinkButton href="#ideas" size="lg" icon="arrow-down">{t.hero.idea}</LinkButton>
-            <LinkButton href="#waitlist" size="lg" kind="secondary">{t.hero.join}</LinkButton>
-            <LinkButton href={CORE} size="lg" kind="ghost" icon="github" rel="noopener">{t.hero.source}</LinkButton>
+            <LinkButton variant="primary" href="#ideas" size="lg" icon="arrow-down">{t.hero.idea}</LinkButton>
+            <LinkButton href="#waitlist" size="lg">{t.hero.join}</LinkButton>
+            <LinkButton href={CORE} size="lg" variant="quiet" rel="noopener"><GitHubMark />{t.hero.source}</LinkButton>
           </div>
         </section>
 
@@ -100,9 +100,9 @@ export function Page() {
           <ol class="steps">
             {t.plan.steps.map((s, i) => (
               <li class={i === 0 ? "step step--now" : "step"} key={s.h}>
-                <span class="step__n num" aria-hidden="true">{i + 1}</span>
+                <span class="step__n oc-tnum" aria-hidden="true">{i + 1}</span>
                 <div class="step__text">
-                  <h3>{s.h}{i === 0 && <span class="pill pill--ok step__now">{t.plan.now}</span>}</h3>
+                  <h3>{s.h}{i === 0 && <StateBadge kind="ok">{t.plan.now}</StateBadge>}</h3>
                   <p>{s.p}</p>
                 </div>
               </li>
@@ -110,7 +110,7 @@ export function Page() {
           </ol>
           <aside class="ticker">
             <div class="ticker__text"><h3>{t.plan.ticker}</h3><p>{t.plan.tickerP}</p></div>
-            <LinkButton href="#waitlist" kind="secondary" icon="arrow-down">{t.plan.tickerLink}</LinkButton>
+            <LinkButton href="#waitlist" icon="arrow-down">{t.plan.tickerLink}</LinkButton>
           </aside>
         </Band>
 
@@ -129,7 +129,7 @@ export function Page() {
         <span>{t.foot.license}</span>
         <a href={CORE} rel="noopener">GitHub</a>
         <a href="/privacy">{t.foot.privacy}</a>
-        <span class="num">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
+        <span class="oc-tnum">v{__HOME_VERSION__} ({__HOME_COMMIT__})</span>
       </footer>
     </>
   );

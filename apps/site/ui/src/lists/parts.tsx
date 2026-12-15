@@ -1,6 +1,6 @@
 /** What the public pages and the author's pages share: the bar, a poster, a film's credit line, and a document rendered. */
 import { type Block, type Doc, type Film, formatTimecode, isTextBlock, posterUrl, RATING_MAX, type Span } from "@openclapper/home-vocab";
-import { cx, IconButton, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Button, cx, StateBadge, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { stillUrl, type StillInfo } from "./api.ts";
@@ -31,7 +31,7 @@ function AccountLinks() {
       })
       .catch(() => { /* offline: the note stands */ });
   }, []);
-  if (!name) return <><a href="/me/lists">Sign in</a><a class="f-btn f-btn--secondary f-btn--sm" href="/join">Sign up</a></>;
+  if (!name) return <><a href="/me/lists">Sign in</a><a class="oc-btn oc-btn--sm" href="/join">Sign up</a></>;
   return (
     <a class="l-account" href="/me/lists" title="Your lists, articles and stills">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c.8-3.400 3.600-5 7-5s6.200 1.600 7 5" /></svg>
@@ -45,37 +45,45 @@ export function Bar({ children, site }: { children?: ComponentChildren; site?: "
   const [theme, setTheme] = useTheme();
   return (
     <header class="l-top">
-      <a class="top__brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
-      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}{site && <AccountLinks />}<IconButton icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
+      <a class="brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
+      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}{site && <AccountLinks />}<Button variant="quiet" icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
     </header>
   );
 }
 
 /** Why everything here is in English, in the owner's words: said where people write. */
+/** Why everything here is in English: bare, for a place that frames it itself. */
+export function EnglishText() {
+  return <p><b>This is an English-language platform.</b> Please write lists and articles in English. I am not a native speaker myself (I am German); English is simply the language most of us share, so everyone here can read everything.</p>;
+}
 export function EnglishNote() {
-  return <p class="l-say"><b>This is an English-language platform.</b> Please write lists and articles in English. I am not a native speaker myself (I am German); English is simply the language most of us share, so everyone here can read everything.</p>;
+  return <div class="l-say"><EnglishText /></div>;
 }
 
-/** What the review of an article is and is not, in the owner's words: said before an article is submitted, and where people ask for an account. */
-export function ReviewNote() {
+/** What the review of an article is and is not, in the owner's words: bare, for a place that frames it itself. */
+export function ReviewText() {
   return (
-    <div class="l-say">
-      <p><b>I read every article before it is public.</b> There is one reason: to keep AI slop off this platform.</p>
+    <>
+      <p><b>New accounts start as untrusted: I read their articles before they are public.</b> There is one reason: to keep AI slop off this platform. Lists are not reviewed.</p>
       <p>I will not change your text, and I do not judge your opinions. This is not censorship.</p>
       <p>I do my best not to turn anything down outright. If I am not sure about something, I write to you and we talk it through.</p>
-      <p>This is not forever. I cannot say after how many articles, but once I see that you are someone to trust, I mark your account as trusted, and from then on you publish without me looking first.</p>
-    </div>
+      <p>This is not forever. I cannot say after how many articles, but once I see that you are not publishing slop, I mark your account as trusted, and from then on you publish without me looking first.</p>
+    </>
   );
+}
+/** The same, as a note: said before an article is submitted. */
+export function ReviewNote() {
+  return <div class="l-say"><ReviewText /></div>;
 }
 
 /** An article's state as a pill, the same in the list of articles and in the editor. */
 export function ArticleState({ a, dirty = false }: { a: { approved: boolean; published: boolean; review: boolean; changed: boolean; returned: boolean; unread: boolean }; dirty?: boolean }) {
-  const message = a.unread && <span class="pill pill--soon">New message</span>;
-  if (a.review) return <>{message}<span class="pill pill--soon">In review</span></>;
-  if (a.returned) return <>{message}<span class="pill pill--soon">{a.published ? "Public · changes sent back" : "Sent back to you"}</span></>;
-  if (a.published) return <>{message}<span class="pill pill--ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</span></>;
-  if (a.approved) return <>{message}<span class="pill pill--later">Offline</span></>;
-  return <>{message}<span class="pill pill--later">Draft</span></>;
+  const message = a.unread && <StateBadge kind="soon">New message</StateBadge>;
+  if (a.review) return <>{message}<StateBadge kind="soon">In review</StateBadge></>;
+  if (a.returned) return <>{message}<StateBadge kind="soon">{a.published ? "Public · changes sent back" : "Sent back to you"}</StateBadge></>;
+  if (a.published) return <>{message}<StateBadge kind="ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</StateBadge></>;
+  if (a.approved) return <>{message}<StateBadge kind="later">Offline</StateBadge></>;
+  return <>{message}<StateBadge kind="later">Draft</StateBadge></>;
 }
 
 /** TMDB's terms ask for its logo and this notice wherever its data shows; the logo is theirs, unchanged, and smaller than our own mark. */
@@ -91,11 +99,11 @@ export function Foot() {
 
 const initials = (title: string) => title.replace(/^(the|a|an)\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
-/** The poster from TMDB's image server, in four sizes; a film without one shows its initials. */
-export function Poster({ film, size }: { film: Pick<Film, "title" | "poster_path">; size?: "sm" | "md" | "lg" }) {
+/** The poster from TMDB's image server, in five sizes; a film without one shows its initials. */
+export function Poster({ film, size }: { film: Pick<Film, "title" | "poster_path">; size?: "sm" | "md" | "lg" | "xl" }) {
   return (
     <span class={cx("l-poster", size && `l-poster--${size}`)} aria-hidden="true">
-      {film.poster_path ? <img src={posterUrl(film.poster_path, size === "sm" ? "w92" : size === "lg" ? "w342" : "w185")} alt="" loading="lazy" /> : initials(film.title)}
+      {film.poster_path ? <img src={posterUrl(film.poster_path, size === "sm" ? "w92" : size === "xl" ? "w500" : size === "lg" ? "w342" : "w185")} alt="" loading="lazy" /> : initials(film.title)}
     </span>
   );
 }
@@ -145,8 +153,6 @@ export function StarInput({ value, onChange, label }: { value: number | null; on
   );
 }
 
-export const credit = (f: Film) => [f.directors.join(", "), f.runtime ? `${f.runtime} min` : "", f.original_title ?? ""].filter(Boolean).join(" · ");
-
 function SpanView({ s }: { s: Span }) {
   let node: ComponentChildren = s.text;
   if (s.i) node = <i>{node}</i>;
@@ -164,7 +170,7 @@ export function StillFigure({ still, caption, onOpen, src = stillUrl }: { still:
   return (
     <figure class="l-fig">
       {onOpen ? <button type="button" class="l-fig__open" onClick={() => onOpen(still.id)} aria-label="Open the still large">{img}</button> : img}
-      <figcaption><b>{still.film_title}</b>{still.timecode !== null && <> · <span class="num" title="Time in the film">{formatTimecode(still.timecode)}</span></>}{caption && ` · ${caption}`}</figcaption>
+      <figcaption><b>{still.film_title}</b>{still.timecode !== null && <> · <span class="oc-tnum" title="Time in the film">{formatTimecode(still.timecode)}</span></>}{caption && ` · ${caption}`}</figcaption>
     </figure>
   );
 }

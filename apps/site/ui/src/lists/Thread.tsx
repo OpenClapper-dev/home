@@ -3,7 +3,7 @@
  * (apps/site/src/thread.ts). While it is open it asks for new messages every few seconds; when the
  * tab is in the background it waits.
  */
-import { Button, Textarea } from "@openclapper/home-ui";
+import { Button, TextArea } from "@openclapper/home-ui";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 interface Message { id: string; from: "owner" | "author" | "system"; text: string; created_at: string }
@@ -41,16 +41,16 @@ export function Thread({ path, me, names }: { path: string; me: "owner" | "autho
   return (
     <section class="th" aria-label="Conversation about the review">
       <div class="th__list" role="log">
-        {messages === null && !error && <p class="meta">Loading…</p>}
+        {messages === null && !error && <p class="oc-meta">Loading…</p>}
         {messages?.map((m) => m.from === "system"
-          ? <p class="th__step" key={m.id}>{m.text} <span class="num">{at(m.created_at)}</span></p>
-          : <div class={`th__msg ${m.from === me ? "th__msg--mine" : ""}`} key={m.id}><div class="th__who"><b>{m.from === me ? "You" : names[m.from]}</b> <span class="num">{at(m.created_at)}</span></div><p>{m.text}</p></div>)}
+          ? <p class="th__step" key={m.id}>{m.text} <span class="oc-tnum">{at(m.created_at)}</span></p>
+          : <div class={`th__msg ${m.from === me ? "th__msg--mine" : ""}`} key={m.id}><div class="th__who"><b>{m.from === me ? "You" : names[m.from]}</b> <span class="oc-tnum">{at(m.created_at)}</span></div><p>{m.text}</p></div>)}
         <div ref={end} />
       </div>
       {error && <p class="th__error" role="alert">{error}</p>}
       <form class="th__form" onSubmit={send}>
-        <Textarea aria-label="Your message" placeholder={`Write to ${(me === "owner" ? names.author : names.owner).replace(/^The /, "the ")}`} maxLength={2000} value={text} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void send(e); }} />
-        <Button type="submit" loading={busy} disabled={!text.trim()}>Send</Button>
+        <TextArea aria-label="Your message" placeholder={`Write to ${(me === "owner" ? names.author : names.owner).replace(/^The /, "the ")}`} maxLength={2000} value={text} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void send(e); }} />
+        <Button variant="primary" type="submit" loading={busy} disabled={!text.trim()}>Send</Button>
       </form>
     </section>
   );

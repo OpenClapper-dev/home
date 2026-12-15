@@ -1,15 +1,15 @@
 import { useEffect, useState } from "preact/hooks";
-import type { IconName } from "./components.tsx";
+import type { IconName } from "./design/core/glyphs";
 
-/** "auto" follows the OS; "sun" (light) and "set" (dark) are manual overrides kept in localStorage, as in the Studio. */
-export type ThemeChoice = "auto" | "sun" | "set";
+/** "auto" follows the OS; "light" and "dark" are manual overrides kept in localStorage, as in the Studio and the admin board. */
+export type ThemeChoice = "auto" | "light" | "dark";
 
 const mq = () => window.matchMedia?.("(prefers-color-scheme: dark)");
 function stored(): ThemeChoice {
-  try { const v = localStorage.getItem("theme"); return v === "sun" || v === "set" ? v : "auto"; } catch { return "auto"; }
+  try { const v = localStorage.getItem("theme"); return v === "light" || v === "dark" ? v : "auto"; } catch { return "auto"; }
 }
 function apply(choice: ThemeChoice) {
-  const t = choice === "auto" ? (mq()?.matches ? "set" : "sun") : choice;
+  const t = choice === "auto" ? (mq()?.matches ? "dark" : "light") : choice;
   document.documentElement.setAttribute("data-theme", t);
   const surface = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim();
   if (surface) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", surface);
@@ -36,7 +36,7 @@ export function useTheme(): [ThemeChoice, (c: ThemeChoice) => void] {
   return [choice, setTheme];
 }
 
-/** The theme button's cycle: Auto → Sun → Set → Auto. */
-export const THEME_CYCLE: Record<ThemeChoice, ThemeChoice> = { auto: "sun", sun: "set", set: "auto" };
-export const THEME_LABEL: Record<ThemeChoice, string> = { auto: "Theme: Auto (follows the system)", sun: "Theme: Sun", set: "Theme: Set" };
-export const THEME_ICON: Record<ThemeChoice, IconName> = { auto: "theme-auto", sun: "sun", set: "moon" };
+/** The theme button's cycle: Auto → Light → Dark → Auto. */
+export const THEME_CYCLE: Record<ThemeChoice, ThemeChoice> = { auto: "light", light: "dark", dark: "auto" };
+export const THEME_LABEL: Record<ThemeChoice, string> = { auto: "Theme: Auto (follows the system)", light: "Theme: Light", dark: "Theme: Dark" };
+export const THEME_ICON: Record<ThemeChoice, IconName> = { auto: "contrast", light: "sun", dark: "moon" };

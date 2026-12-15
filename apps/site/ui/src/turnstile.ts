@@ -27,7 +27,7 @@ export function useTurnstile(action: "waitlist" | "request" | "notify" | "signup
     let gone = false;
     void ready().then((ts) => {
       if (gone || !ref.current) return;
-      const theme = document.documentElement.getAttribute("data-theme") === "set" ? "dark" : "light";
+      const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
       id.current = ts.render(ref.current, {
         sitekey: __TURNSTILE_SITEKEY__, action, theme, "refresh-expired": "auto",
         callback: (t) => { setToken(t); setFailed(false); },

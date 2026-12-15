@@ -3,7 +3,7 @@
  * 300 ms and from two characters on, an older answer never overwriting a newer one. Picking stores
  * the film's snapshot (POST /api/me/films) and hands the film over.
  */
-import { Banner, Button, Input, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Spinner, TextInput } from "@openclapper/home-ui";
 import type { Film } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, type SearchHit } from "./api.ts";
@@ -34,22 +34,22 @@ export function FilmSearch({ onPick, taken = [], label = "Search films" }: { onP
   };
   return (
     <div class="l-search">
-      <Input type="search" aria-label={label} placeholder={label} value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+      <TextInput type="search" aria-label={label} placeholder={label} value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       {busy === "search" && !hits && <div class="status"><Spinner /></div>}
-      {error && <Banner kind="danger" title="Search failed" role="alert">{error}</Banner>}
+      {error && <Banner tone="danger" title="Search failed" role="alert">{error}</Banner>}
       {hits && (
         <div class="l-results">
-          {hits.length === 0 && <p class="meta l-results__none">No film found.</p>}
+          {hits.length === 0 && <p class="oc-meta l-results__none">No film found.</p>}
           {hits.map((h) => (
             <div class="l-row" key={h.id}>
               <Poster film={h} size="sm" />
-              <div class="l-row__grow"><div class="l-row__t1">{h.title}</div><div class="l-row__t2 num">{[h.year, h.original_title].filter(Boolean).join(" · ")}</div></div>
-              {taken.includes(h.id) ? <span class="meta">added</span> : <Button size="sm" kind="secondary" loading={busy === h.id} onClick={() => void pick(h)}>Add</Button>}
+              <div class="l-row__grow"><div class="l-row__t1">{h.title}</div><div class="l-row__t2 oc-tnum">{[h.year, h.original_title].filter(Boolean).join(" · ")}</div></div>
+              {taken.includes(h.id) ? <span class="oc-meta">added</span> : <Button size="sm" loading={busy === h.id} onClick={() => void pick(h)}>Add</Button>}
             </div>
           ))}
         </div>
       )}
-      {fixture && <p class="meta">Sample films: no TMDB token is set in .dev.vars.</p>}
+      {fixture && <p class="oc-meta">Sample films: no TMDB token is set in .dev.vars.</p>}
     </div>
   );
 }

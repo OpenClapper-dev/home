@@ -52,7 +52,7 @@ Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure,
 | `GET /api/auth/password-link/:token` | | `{ name, email }`: whom the link in an account mail is for; `404` once used or after 7 days |
 | `POST /api/auth/password-link/:token` | `{ password }` (10 to 200 characters) | `200 { user }` and the cookie: the password is set, the link used up, other sessions ended; `400` with `field`; `403` blocked; `404` |
 
-Signed in (`401` without a session; someone else's list, article or still answers `404`). A film is `{ id (TMDB's), title, original_title, year, directors, runtime, poster_path }`.
+Signed in (`401` without a session; someone else's list, article or still answers `404`). A film is `{ id (TMDB's), title, original_title, year, directors, crew, cast, runtime, poster_path }`: `crew` is `{ role: [names] }` for the roles TMDB names someone for (`CREW_ROLES`), `cast` the first billed actors as `[{ name, character }]`; both best effort.
 
 | Route | Body | Answer |
 | --- | --- | --- |

@@ -4,7 +4,7 @@
  * what is published from /api/community/*.
  */
 import "@openclapper/home-ui";
-import { Banner } from "@openclapper/home-ui";
+import { Banner, Icon } from "@openclapper/home-ui";
 import { posterUrl } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -30,7 +30,7 @@ function Card({ list }: { list: ListCard }) {
     <a class="c-card" href={`/list/${list.id}`}>
       <Picture list={list} />
       <h3>{list.title}</h3>
-      <p>by {list.author} · <span class="num">{films(list.films)}</span></p>
+      <p>by {list.author} · <span class="oc-tnum">{films(list.films)}</span></p>
     </a>
   );
 }
@@ -39,7 +39,7 @@ function Row({ article }: { article: ArticleRow }) {
   return (
     <a class="c-art" href={`/article/${article.id}`}>
       <h3>{article.title}</h3>
-      <p>{article.author} · <span class="num">{day(article.published_at)}</span>{article.films.length > 0 && ` · ${article.films.join(", ")}`}{article.spoilers && <span class="l-spoil"> · spoilers</span>}</p>
+      <p>{article.author} · <span class="oc-tnum">{day(article.published_at)}</span>{article.films.length > 0 && ` · ${article.films.join(", ")}`}{article.spoilers && <span class="l-spoil"> · spoilers</span>}</p>
     </a>
   );
 }
@@ -55,7 +55,7 @@ function Community() {
       api<{ articles: ArticleRow[] }>("GET", "/api/community/articles").then((r) => setArticles(r.articles)),
     ]).catch((e: Error) => setError(e.message));
   }, []);
-  const here = (t: string) => (tab === t ? "is-here" : undefined);
+  const here = (t: string) => (tab === t ? "page" as const : undefined);
   const [lead, ...rest] = lists ?? [];
   return (
     <div class="l-page">
@@ -65,19 +65,19 @@ function Community() {
           <h1><img src="/icons/community.svg" alt="" width="52" height="52" />Community</h1>
           <p>Film lists and articles by the people who make and watch films.</p>
         </header>
-        <nav class="c-tabs" aria-label="Community"><a class={here("")} href="/community">Latest</a><a class={here("lists")} href="/community/lists">Lists</a><a class={here("articles")} href="/community/articles">Articles</a></nav>
-        {error && <Banner kind="danger" title="Could not load" role="alert">{error}</Banner>}
+        <nav class="tabs" aria-label="Community"><a aria-current={here("")} href="/community">Latest</a><a aria-current={here("lists")} href="/community/lists">Lists</a><a aria-current={here("articles")} href="/community/articles">Articles</a></nav>
+        {error && <Banner tone="danger" title="Could not load" role="alert">{error}</Banner>}
         {!error && (!lists || !articles) && <CommunitySkeleton tab={tab} />}
         {lists && articles && tab === "" && (
           <>
             {lead && (
               <a class="c-lead" href={`/list/${lead.id}`}>
                 <Picture list={lead} />
-                <div><span class="c-kicker">List · <span class="num">{films(lead.films)}</span></span><h2>{lead.title}</h2>{lead.intro && <p>{lead.intro}</p>}<p class="l-by">by <b>{lead.author}</b> · updated <span class="num">{day(lead.updated_at)}</span></p></div>
+                <div><span class="c-kicker">List · <span class="oc-tnum">{films(lead.films)}</span></span><h2>{lead.title}</h2>{lead.intro && <p>{lead.intro}</p>}<p class="l-by">by <b>{lead.author}</b> · updated <span class="oc-tnum">{day(lead.updated_at)}</span></p></div>
               </a>
             )}
-            {rest.length > 0 && <section class="c-sec"><div class="c-sec__head"><h2>Lists</h2><a href="/community/lists">All lists →</a></div><div class="c-cards">{rest.slice(0, 3).map((l) => <Card key={l.id} list={l} />)}</div></section>}
-            {articles.length > 0 && <section class="c-sec"><div class="c-sec__head"><h2>Articles</h2><a href="/community/articles">All articles →</a></div><div class="c-arts">{articles.slice(0, 6).map((a) => <Row key={a.id} article={a} />)}</div></section>}
+            {rest.length > 0 && <section class="c-sec"><div class="c-sec__head"><h2>Lists</h2><a href="/community/lists">All lists<Icon name="arrow-right" /></a></div><div class="c-cards">{rest.slice(0, 3).map((l) => <Card key={l.id} list={l} />)}</div></section>}
+            {articles.length > 0 && <section class="c-sec"><div class="c-sec__head"><h2>Articles</h2><a href="/community/articles">All articles<Icon name="arrow-right" /></a></div><div class="c-arts">{articles.slice(0, 6).map((a) => <Row key={a.id} article={a} />)}</div></section>}
             {lists.length === 0 && articles.length === 0 && <p class="l-intro">Nothing is published yet.</p>}
           </>
         )}

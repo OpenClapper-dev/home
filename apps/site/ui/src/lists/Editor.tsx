@@ -7,7 +7,7 @@
  * injected markup cannot get into a document. Known limits: a selection cannot span two blocks, and
  * there is no undo across a split or a join.
  */
-import { Button, cx, IconButton, Input } from "@openclapper/home-ui";
+import { Button, cx, TextInput } from "@openclapper/home-ui";
 import { type Block, type Doc, formatTimecode, isSafeHref, isTextBlock, joinSpans, type SpaceSize, SPACES, type Span, type TextBlock, type TextKind } from "@openclapper/home-vocab";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -171,16 +171,16 @@ function StillPicker({ library, onPick, onClose }: { library: Still[]; onPick: (
     groups.get(s.film_id)!.stills.push(s);
   }
   return (
-    <div class="ed__overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
-      <div class="f-modal ed__stills" role="dialog" aria-modal="true" aria-label="Insert a still">
-        <div class="f-modal__head"><h2 class="f-modal__title">Insert a still</h2><IconButton icon="close" label="Close" onClick={onClose} /></div>
-        <div class="f-modal__body">
-          <span ref={input}><Input type="search" aria-label="Search stills" placeholder="Search by film or caption" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></span>
-          {library.length === 0 && <p class="meta">No stills yet. Upload some under <a href="/me/stills">Stills</a>.</p>}
-          {library.length > 0 && groups.size === 0 && <p class="meta">No still matches.</p>}
+    <div class="oc-scrim oc-scrim--fixed ed__overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <div class="oc-dialog ed__stills" role="dialog" aria-modal="true" aria-label="Insert a still">
+        <div class="oc-dialog__head"><h2 class="oc-dialog__title">Insert a still</h2><Button variant="quiet" size="sm" icon="close" label="Close" onClick={onClose} /></div>
+        <div class="oc-dialog__body">
+          <span ref={input}><TextInput type="search" aria-label="Search stills" placeholder="Search by film or caption" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></span>
+          {library.length === 0 && <p class="oc-meta">No stills yet. Upload some under <a href="/me/stills">Stills</a>.</p>}
+          {library.length > 0 && groups.size === 0 && <p class="oc-meta">No still matches.</p>}
           {[...groups].map(([id, g]) => (
             <section class="ed__group" key={id}>
-              <h3>{g.title} <span class="meta num">{g.year}</span></h3>
+              <h3>{g.title} <span class="oc-meta oc-tnum">{g.year}</span></h3>
               <div class="ed__thumbs">{g.stills.map((s) => <button type="button" key={s.id} onClick={() => onPick(s)}><img src={stillUrl(s.id, "thumb")} alt={s.caption ?? `Still from ${s.film_title}`} loading="lazy" style={{ aspectRatio: `${s.width} / ${s.height}` }} /><span>{s.caption ?? "No caption"}</span></button>)}</div>
             </section>
           ))}
@@ -402,20 +402,20 @@ export function Editor({ initial, onChange, library, onActive }: { initial: Doc;
               <span class="ed__space-name">{ICON.space}Space</span>
               {SPACES.map((s) => <button type="button" key={s} class={cx("ed__tool", r.block.type === "space" && r.block.size === s && "is-on")} aria-pressed={r.block.type === "space" && r.block.size === s} aria-label={`Size ${s.toUpperCase()}`} onClick={() => size(r.key, s)}>{letters(s.toUpperCase())}</button>)}
               <span class="l-grow" />
-              <Button kind="ghost" size="sm" onClick={() => move(r.key, -1)} aria-label="Move the space up">↑</Button>
-              <Button kind="ghost" size="sm" onClick={() => move(r.key, 1)} aria-label="Move the space down">↓</Button>
-              <Button kind="ghost" size="sm" onClick={() => remove(r.key)}>Remove</Button>
+              <Button variant="quiet" size="sm" icon="arrow-up" label="Move the space up" onClick={() => move(r.key, -1)} />
+              <Button variant="quiet" size="sm" icon="arrow-down" label="Move the space down" onClick={() => move(r.key, 1)} />
+              <Button variant="quiet" size="sm" onClick={() => remove(r.key)}>Remove</Button>
             </div>
           ) : r.block.type === "still" && (
             <figure class="ed__still" key={r.key}>
               {byId.has(r.block.id) ? <img src={stillUrl(r.block.id, "full")} alt="" /> : <div class="ed__gone">This still is no longer in the library.</div>}
               <figcaption>
                 <b>{byId.get(r.block.id)?.film_title}</b>
-                {typeof byId.get(r.block.id)?.timecode === "number" && <span class="meta num">{formatTimecode(byId.get(r.block.id)!.timecode!)}</span>}
+                {typeof byId.get(r.block.id)?.timecode === "number" && <span class="oc-meta oc-tnum">{formatTimecode(byId.get(r.block.id)!.timecode!)}</span>}
                 <input class="ed__caption" value={r.block.caption} placeholder="Caption (optional)" maxLength={300} aria-label="Caption" onInput={(e) => caption(r.key, e.currentTarget.value)} />
-                <Button kind="ghost" size="sm" onClick={() => move(r.key, -1)} aria-label="Move the still up">↑</Button>
-                <Button kind="ghost" size="sm" onClick={() => move(r.key, 1)} aria-label="Move the still down">↓</Button>
-                <Button kind="ghost" size="sm" onClick={() => remove(r.key)}>Remove</Button>
+                <Button variant="quiet" size="sm" icon="arrow-up" label="Move the still up" onClick={() => move(r.key, -1)} />
+                <Button variant="quiet" size="sm" icon="arrow-down" label="Move the still down" onClick={() => move(r.key, 1)} />
+                <Button variant="quiet" size="sm" onClick={() => remove(r.key)}>Remove</Button>
               </figcaption>
             </figure>
           ))}
@@ -435,9 +435,9 @@ export function Editor({ initial, onChange, library, onActive }: { initial: Doc;
       {open?.type === "link" && (
         <div ref={pop} class="ed__link" role="dialog" aria-label="Link" style={{ left: `${open.x}px`, top: `${open.y}px` }}>
           <form onSubmit={(e) => { e.preventDefault(); applyLink(linkText); }}>
-            <Input aria-label="Link address" placeholder="https://" invalid={linkError} value={linkText} onInput={(e) => { setLinkText(e.currentTarget.value); setLinkError(false); }} />
-            <Button type="submit" size="sm">{open.linked ? "Change" : "Link"}</Button>
-            {open.linked && <Button size="sm" kind="ghost" onClick={() => applyLink("")}>Remove</Button>}
+            <TextInput aria-label="Link address" placeholder="https://" invalid={linkError} value={linkText} onInput={(e) => { setLinkText(e.currentTarget.value); setLinkError(false); }} />
+            <Button variant="primary" type="submit" size="sm">{open.linked ? "Change" : "Link"}</Button>
+            {open.linked && <Button size="sm" variant="quiet" onClick={() => applyLink("")}>Remove</Button>}
           </form>
           {linkError && <p class="ed__link-error" role="alert">An address starts with https://, http:// or mailto:</p>}
         </div>
