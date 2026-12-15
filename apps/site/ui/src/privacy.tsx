@@ -2,13 +2,12 @@ import { render } from "preact";
 import "@openclapper/home-ui";
 import "./teaser.css";
 import { Controls, CORE } from "./Teaser.tsx";
-import { useT } from "./teaser.ts";
+import { t } from "./teaser.ts";
 
 const CONTACT = "hello@openclapper.org";
 
-/** The short page's privacy page, in the chosen language: one form, one address stored. */
+/** The site's privacy page. */
 function Privacy() {
-  const [t] = useT();
   const p = t.pp;
   document.title = `${p.title} · OpenClapper`;
   return (

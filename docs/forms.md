@@ -54,7 +54,7 @@ means no draft.
 ## The short page's form (until the alpha)
 
 Until the alpha starts, the application's page (`openclapper.org/app`; the front page is the two doors, docs/lists.md) is a short page
-(`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`, English and German) with one form: an **email**
+(`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`) with one form: an **email**
 to get one mail when the alpha starts.
 `POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
 row with an empty about-you block, and runs the same double opt-in as the sign-up, through Resend
@@ -71,6 +71,7 @@ visible test site key and `.dev.vars` the matching test secret, which always pas
 
 ## Language
 
-Everything is English (`apps/site/ui/src/copy.ts` holds every string of the page, the forms and the
-privacy page); there is no localisation. The request form says that requests may be written in German.
+The site is English only; there is no localisation (a German version existed until issue #21).
+`apps/site/ui/src/teaser.ts` holds the strings of the front page, the application's page and the privacy
+page, `copy.ts` those of the parked full page and its forms.
 Position and department labels are English; the filter also hits the German titles.

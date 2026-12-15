@@ -241,7 +241,7 @@ in it cannot be deleted.
 
 ## The way in
 
-`openclapper.org` is two doors (`ui/index.html`, `src/doors.tsx`, English and German): "The application"
+`openclapper.org` is two doors (`ui/index.html`, `src/doors.tsx`): "The application"
 leads to `/app`, the page that was the front page before (unchanged; the sign-up's confirmation link
 lands there now), "The community" to `/community`. The doors' pictures are the app tiles and the
 community's tile (people in the slate), all written by `scripts/icons.mjs`.

@@ -1,16 +1,15 @@
 /**
  * The front page: two doors and nothing else. One leads to the application's page (/app: what the
  * project is, where it stands, the alpha notification), the other into the community (/community:
- * film lists and articles). Strings from teaser.ts, English and German.
+ * film lists and articles). Strings from teaser.ts.
  */
 import "@openclapper/home-ui";
 import { render } from "preact";
 import "./teaser.css";
 import { Controls, CORE } from "./Teaser.tsx";
-import { useT } from "./teaser.ts";
+import { t } from "./teaser.ts";
 
 function Doors() {
-  const [t] = useT();
   return (
     <div class="t">
       <Controls />
