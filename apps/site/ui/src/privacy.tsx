@@ -85,11 +85,7 @@ function Privacy() {
         <article class="prose">
           <h1>{p.title}</h1>
           <p class="lede">{p.lede}</p>
-          <h2>{p.hostingH}</h2><p>{p.hosting}</p>
-          <h2>{p.botH}</h2><p>{p.bot}</p>
-          <h2>{p.listH}</h2><p>{p.list1}</p><p>{p.list2}</p>
-          <h2>{p.filmsH}</h2><p>{p.films1}</p><p>{p.films3}</p><p>{p.films2}</p>
-          <h2>{p.storageH}</h2><p>{p.storage}</p>
+          {p.sections.map((s) => <section class="prose" key={s.h}><h2>{s.h}</h2>{s.p.map((x) => <p key={x}>{x}</p>)}</section>)}
           <h2>{p.rightsH}</h2>
           <p>{p.rights1} <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. {p.rights2}</p>
           <Remove />
