@@ -123,6 +123,15 @@ the title in a 2.39:1 frame, cut to fit, and a shared link carries it as `og:ima
 In the editor a film is moved by dragging its handle (the browser's own drag and drop: a mouse has
 it, a touch screen has not) or with the two arrows next to it.
 
+**Long lists.** A list comes whole in one answer (108 films with crew and cast: about 36 kB
+compressed), because search, filters, the people picker, the sort and the order all work on the whole
+list in the browser; posters load lazily. What a long list costs is rendering, and two things keep
+that down. An entry of the editor (`Entry` in `ListEditor.tsx`) is rendered again only when its own
+data, place or marks change, so a keystroke in one note does not render a hundred entries; what it
+can do reaches it through `act`, one object for the life of the editor. And on both pages a film
+far from the viewport is not laid out or painted (`content-visibility: auto` on `.l-film` and the
+editor's rows, with a size the browser keeps for it), so nothing waits and no spinner is needed.
+
 **Importing films** (`Import.tsx`; the format and the matching are `parseImport` and `matchImport` in
 `packages/vocab`). In the list editor an author brings films in from JSON, for a list they have
 elsewhere: a list of films, or one under `films`, each `{ title, year }` (`name` is read as the title)

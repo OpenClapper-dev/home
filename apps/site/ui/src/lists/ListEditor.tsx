@@ -6,6 +6,7 @@
  */
 import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Segmented, Select, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
+import { Component } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem } from "./api.ts";
@@ -68,6 +69,57 @@ function Cover({ id, cover, onChange }: { id: string; cover: string | null; onCh
   );
 }
 
+/** What an entry asks of the editor, by the entry's place in the list. */
+interface Actions {
+  item(i: number, next: Partial<OwnItem>): void;
+  move(i: number, step: -1 | 1): void;
+  remove(i: number): void;
+  over(e: DragEvent, i: number): void;
+  drop(): void;
+  grab(i: number): void;
+  release(): void;
+}
+interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mark: string; act: Actions }
+
+/**
+ * One entry of the list in the editor. A list has a hundred of them and a keystroke in one changes
+ * only that one, so an entry is rendered again only when something of its own is different: its
+ * data, its place, whether it can be moved, how a drag marks it.
+ */
+class Entry extends Component<EntryProps> {
+  shouldComponentUpdate(next: EntryProps) {
+    const now = this.props;
+    return next.it !== now.it || next.i !== now.i || next.last !== now.last || next.free !== now.free || next.mark !== now.mark;
+  }
+  render({ it, i, last, free, mark, act }: EntryProps) {
+    return (
+      <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.watched ? "is-watched" : "is-towatch", mark)} onDragOver={(e) => act.over(e, i)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
+        <span class={cx("l-grip", !free && "is-off")} draggable={free} title={free ? "Drag to move" : undefined} aria-hidden="true"
+          onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); e.dataTransfer!.setDragImage(e.currentTarget.parentElement!, 16, 16); act.grab(i); }}
+          onDragEnd={() => act.release()}><Icon name="grip" /></span>
+        <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0 || !free} onClick={() => act.move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={last || !free} onClick={() => act.move(i, 1)} /></div>
+        <Poster film={it.film} size="lg" />
+        <div class="l-row__grow l-stack l-stack--tight">
+          <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{" "}{it.watched ? <Badge tone="success" icon="check">Watched</Badge> : <Badge tone="warning" icon="clock">To watch</Badge>}{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
+          <div class="l-own">
+            <Switch checked={it.active} onChange={(active) => act.item(i, { active })}>On the public list</Switch>
+            <Checkbox checked={it.watched} onChange={(watched) => act.item(i, { watched })}>Watched</Checkbox>
+          </div>
+          <div class="l-rate">
+            <StarInput value={it.rating} onChange={(rating) => act.item(i, { rating })} label={`My rating of ${it.film.title}`} />
+            <Tags tags={it.tags} onChange={(tags) => act.item(i, { tags })} label={`Tags for ${it.film.title}`} />
+          </div>
+          <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note readers see (optional)" rows={2} maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => act.item(i, { note: e.currentTarget.value })} />
+          <label class="l-private"><span class="l-private__label"><Icon name="lock" size={12} />Private note: only you see it</span>
+            <TextArea className="l-note" rows={2} maxLength={LIST_LIMITS.note} value={it.private_note ?? ""} onInput={(e) => act.item(i, { private_note: e.currentTarget.value || null })} />
+          </label>
+        </div>
+        <Button variant="quiet" size="sm" onClick={() => act.remove(i)}>Remove</Button>
+      </div>
+    );
+  }
+}
+
 /** The parts of a list its author can look at by themselves: by whether an entry is public, and by whether they have watched it. */
 const SHOW = {
   all: { label: "All", keep: (): boolean => true },
@@ -104,6 +156,12 @@ export function ListEditor({ id }: { id: string }) {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   /** Autosave: once a minute, when something changed. The latest save is reached through a ref. */
   const auto = useRef<() => void>(() => {});
+  // What an entry can do. `act` is the same object for the life of the editor, so an entry that did not change is not rendered again (Entry); it reaches the functions of the latest render through `live`.
+  const live = useRef<Actions | null>(null);
+  const act = useRef<Actions>({
+    item: (i, next) => live.current?.item(i, next), move: (i, step) => live.current?.move(i, step), remove: (i) => live.current?.remove(i),
+    over: (e, i) => live.current?.over(e, i), drop: () => live.current?.drop(), grab: (i) => live.current?.grab(i), release: () => live.current?.release(),
+  }).current;
   useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
   // Leaving the editor inside the page (another tab of it) does not unload anything: what is unsaved is saved then.
   useEffect(() => () => auto.current(), []);
@@ -161,6 +219,7 @@ export function ListEditor({ id }: { id: string }) {
     try { await api("DELETE", `/api/me/lists/${id}`); navigate(`${ME}lists`); } catch (e) { setError((e as Error).message); }
   };
 
+  live.current = { item, move, remove: (i) => change({}, items.filter((_, k) => k !== i)), over, drop, grab: (i) => setDrag({ from: i, gap: i }), release: () => setDrag(null) };
   return (
     <main class="l-wide l-wide--list">
       <div class="l-actions">
@@ -189,30 +248,9 @@ export function ListEditor({ id }: { id: string }) {
           <div class="l-rows">
             {items.length === 0 && <p class="oc-meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.length > 0 && !items.some(SHOW[show].keep) && <p class="oc-meta l-results__none">No film under "{SHOW[show].label}".</p>}
-            {sorted.map((i) => [items[i], i] as const).map(([it, i]) => SHOW[show].keep(it) && (
-              <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.watched ? "is-watched" : "is-towatch", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} key={it.film.id} onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
-                <span class={cx("l-grip", !free && "is-off")} draggable={free} title={free ? "Drag to move" : undefined} aria-hidden="true"
-                  onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); const rowEl = e.currentTarget.parentElement!; e.dataTransfer!.setDragImage(rowEl, 16, 16); setDrag({ from: i, gap: i }); }}
-                  onDragEnd={() => setDrag(null)}><Icon name="grip" /></span>
-                <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0 || !free} onClick={() => move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={i === items.length - 1 || !free} onClick={() => move(i, 1)} /></div>
-                <Poster film={it.film} size="lg" />
-                <div class="l-row__grow l-stack l-stack--tight">
-                  <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{" "}{it.watched ? <Badge tone="success" icon="check">Watched</Badge> : <Badge tone="warning" icon="clock">To watch</Badge>}{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
-                  <div class="l-own">
-                    <Switch checked={it.active} onChange={(active) => item(i, { active })}>On the public list</Switch>
-                    <Checkbox checked={it.watched} onChange={(watched) => item(i, { watched })}>Watched</Checkbox>
-                  </div>
-                  <div class="l-rate">
-                    <StarInput value={it.rating} onChange={(rating) => item(i, { rating })} label={`My rating of ${it.film.title}`} />
-                    <Tags tags={it.tags} onChange={(tags) => item(i, { tags })} label={`Tags for ${it.film.title}`} />
-                  </div>
-                  <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note readers see (optional)" rows={2} maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => item(i, { note: e.currentTarget.value })} />
-                  <label class="l-private"><span class="l-private__label"><Icon name="lock" size={12} />Private note: only you see it</span>
-                    <TextArea className="l-note" rows={2} maxLength={LIST_LIMITS.note} value={it.private_note ?? ""} onInput={(e) => item(i, { private_note: e.currentTarget.value || null })} />
-                  </label>
-                </div>
-                <Button variant="quiet" size="sm" onClick={() => change({}, items.filter((_, k) => k !== i))}>Remove</Button>
-              </div>
+            {sorted.map((i) => SHOW[show].keep(items[i]) && (
+              <Entry key={items[i].film.id} it={items[i]} i={i} last={i === items.length - 1} free={free} act={act}
+                mark={cx(drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} />
             ))}
           </div>
           <EnglishNote />
