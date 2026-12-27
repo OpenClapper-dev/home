@@ -35,10 +35,11 @@ function Tags({ tags, onChange, label }: { tags: string[]; onChange: (t: string[
 }
 
 /**
- * The list's cover picture: wide, optional. It is scaled in the browser to at most 1920 px and stored
- * at once, apart from the list's Save; the page shows it cut to a wide frame.
+ * A cover picture: wide, optional. It is scaled in the browser to at most 1920 px and stored at once,
+ * apart from the Save of what it belongs to. `path` is where it is put and deleted (a list's cover,
+ * or the thumbnail of a project or an episode, Projects.tsx), `name` the field the Worker answers.
  */
-function Cover({ id, cover, onChange }: { id: string; cover: string | null; onChange: (cover: string | null) => void }) {
+export function Cover({ path, name = "cover", cover, hint, onChange }: { path: string; name?: "cover" | "thumb"; cover: string | null; hint: string; onChange: (cover: string | null) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -50,10 +51,10 @@ function Cover({ id, cover, onChange }: { id: string; cover: string | null; onCh
       const bitmap = await createImageBitmap(file).catch(() => { throw new Error("this is not an image the browser can read"); });
       const { blob } = await scaled(bitmap, 1920, 0.86);
       bitmap.close();
-      onChange((await api<{ cover: string }>("PUT", `/api/me/lists/${id}/cover`, blob)).cover);
+      onChange((await api<Record<string, string>>("PUT", path, blob))[name]);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-  const remove = async () => { try { await api("DELETE", `/api/me/lists/${id}/cover`); onChange(null); } catch (e) { setError((e as Error).message); } };
+  const remove = async () => { try { await api("DELETE", path); onChange(null); } catch (e) { setError((e as Error).message); } };
   return (
     <div class="oc-field">
       <span class="oc-field__label">Thumbnail<span class="oc-field__req">optional</span></span>
@@ -61,7 +62,7 @@ function Cover({ id, cover, onChange }: { id: string; cover: string | null; onCh
       <div class="l-actions">
         <Button size="sm" loading={busy} onClick={() => input.current?.click()}>{cover ? "Replace" : "Choose a picture"}</Button>
         {cover && <Button variant="quiet" size="sm" onClick={() => void remove()}>Remove</Button>}
-        <span class="oc-meta">A wide picture works best: it is shown in a wide frame above the title, and when the list is shared.</span>
+        <span class="oc-meta">{hint}</span>
       </div>
       {error && <div class="oc-field__error" role="alert"><Icon name="warning" size={12} />{error}</div>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { void take(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
@@ -237,7 +238,7 @@ export function ListEditor({ id }: { id: string }) {
       <div class="l-two">
         <div class="l-stack">
           <Field label="Title" required>{(fid) => <TextInput id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>
-          <Cover id={id} cover={list.cover} onChange={(cover) => setData((d) => d && { ...d, list: { ...d.list, cover } })} />
+          <Cover path={`/api/me/lists/${id}/cover`} hint="A wide picture works best: it is shown in a wide frame above the title, and when the list is shared." cover={list.cover} onChange={(cover) => setData((d) => d && { ...d, list: { ...d.list, cover } })} />
           <Field label="Introduction">{(fid) => <TextArea id={fid} className="l-short" maxLength={LIST_LIMITS.intro} value={list.intro ?? ""} onInput={(e) => change({ intro: e.currentTarget.value })} />}</Field>
           {items.length > 0 && (
             <div class="l-show">

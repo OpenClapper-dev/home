@@ -419,3 +419,25 @@ a.l-row__t1:hover { text-decoration: underline; }
   .n-row > .n-row__text, .n-row > .n-row__still { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) { .n-row > :last-child { grid-column: 3; grid-row: 1; } }
+
+/* A project's public page (read.tsx, ProjectPage): the episodes, each a picture to press and its text. */
+.l-col--project { max-width: 960px; }
+.p-text { display: flex; flex-direction: column; gap: var(--space-4); max-width: 68ch; text-wrap: pretty; }
+.p-text p { white-space: pre-line; overflow-wrap: anywhere; }
+.p-eps { list-style: none; padding: 0; margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-8); }
+.p-ep { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+/* The player takes the whole width; its text goes under it. */
+.p-ep.is-playing { grid-template-columns: minmax(0, 1fr); }
+.p-ep__pic, .p-ep__video { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--photo-bg); color: var(--text); }
+.p-ep__video { border: 0; }
+button.p-ep__pic { cursor: pointer; }
+button.p-ep__pic:hover { border-color: var(--border-control); }
+.p-ep__pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.p-ep__play { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border: var(--border-w) solid var(--border-control); border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-xs); }
+.p-ep__body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.p-ep__body h2 { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-ui) var(--font-sans); overflow-wrap: anywhere; }
+.p-ep__n { color: var(--text-secondary); font: var(--font-size-sm) var(--font-mono); }
+.p-ep__note { color: var(--text-secondary); font-size: var(--font-size-sm); }
+@media (max-width: 700px) { .p-ep { grid-template-columns: minmax(0, 1fr); } }
+/* The project editor: one panel an episode. */
+.p-edit { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-6); }

@@ -24,9 +24,10 @@ Public, no session. A draft answers `404` to everyone but its author.
 | --- | --- |
 | `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, commentary, rating, tags }] }`: only the entries on the public list, without what the author keeps for themselves |
 | `GET /api/articles/:id` | a published article (a draft: for its author only): `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
-| `GET /media/covers/:id` | a list's cover picture: everyone while the list is published, else its author; cached like a still |
+| `GET /api/projects/:id` | `{ project: { id, name, description, thumb (an id or null), author, published, published_at, updated_at }, episodes: [{ id, name, description, thumb, youtube (the video's id, or null) }] }`, the episodes in order |
+| `GET /media/covers/:id` | a list's cover picture, or the thumbnail of a project or an episode: everyone while the list or project is published, else its author; cached like a still |
 | `GET /media/stills/:id/:part` | the image (`full` or `thumb`): to everyone while a published article embeds it (`public, max-age=86400`), else to its uploader (`private, no-store`), else `404`; `304` on `If-None-Match` |
-| `GET /list/:id`, `GET /article/:id` | the page (HTML) with the title in `<title>` and `og:title`, a list's cover as `og:image`; `404` with the same page for an unknown id |
+| `GET /list/:id`, `GET /article/:id`, `GET /project/:id` | the page (HTML) with the title in `<title>` and `og:title`, a list's cover or a project's thumbnail as `og:image`; `404` with the same page for an unknown id |
 
 Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax). A change carrying `Sec-Fetch-Site: cross-site` answers `403`.
 
@@ -69,6 +70,14 @@ Signed in (`401` without a session; someone else's list, article, still or notes
 | `POST /api/me/notes/:id/markers` | `{ at }` (seconds, or `"1:23:45"`) | `201 { marker }`, empty but for its time; `400` with `field`; `409` past 2000 markers |
 | `PATCH /api/me/notes/:id/markers/:marker` | `{ at?, title? (at most 160 characters), text? (at most 4000), still?, still_id? }`, each changed only when sent; `still_id` is a still of the author's library for this film, `null` lets go of it | `{ marker }`; `400` with `field` |
 | `DELETE /api/me/notes/:id/markers/:marker` | | its still stays |
+| `GET /api/me/projects` | | `{ projects: [{ id, name, thumb, published, updated_at, episodes }] }` |
+| `POST /api/me/projects` | `{ name }` | `201 { id }`, a draft |
+| `GET /api/me/projects/:id` | | `{ project: { id, name, description, thumb, published, updated_at }, episodes: [{ id, name, description, thumb, youtube }] }` |
+| `PUT /api/me/projects/:id` | `{ name, description?, published?, episodes: [{ id, name, description?, youtube? (an address of the video on YouTube, or its id) }] }`: the whole project, the episodes in order by their ids; one left out is deleted; thumbnails are not part of it | as `GET`; `400` with `field` (an episode the project does not have, a link that is not a YouTube video) |
+| `DELETE /api/me/projects/:id` | | its episodes and thumbnails go |
+| `POST /api/me/projects/:id/episodes` | | `201 { episode }`: a new episode at the end, named "Episode n"; `409` past 200 |
+| `PUT /api/me/projects/:id/thumb`, `PUT /api/me/projects/:id/episodes/:episode/thumb` | the image itself (up to 2 MB; JPEG, PNG or WebP by its bytes) | `201 { thumb }`: the new id, the one before is deleted; `413`, `415` |
+| `DELETE /api/me/projects/:id/thumb`, `DELETE /api/me/projects/:id/episodes/:episode/thumb` | | |
 
 ## Admin (behind Access)
 

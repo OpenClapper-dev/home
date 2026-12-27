@@ -1,6 +1,6 @@
 /**
  * openclapper.org in one Worker: the static pages (Workers assets), the forms' API under /api, film
- * lists, articles, stills and notes for a signed-in user (issues #16, #35), and the owner's admin view under /admin. /admin, API and page alike, is reachable only through the Cloudflare
+ * lists, articles, stills, notes and projects for a signed-in user (issues #16, #35, #36), and the owner's admin view under /admin. /admin, API and page alike, is reachable only through the Cloudflare
  * Access application on that path: the Worker verifies the Access JWT before it serves anything there.
  */
 import { AccessError, verifyAccessJwt } from "./access.ts";
@@ -15,6 +15,7 @@ import { registerLists } from "./lists.ts";
 import { mailerFor, type Mailer } from "./mail.ts";
 import { registerNotes } from "./notes.ts";
 import { registerPages } from "./pages.ts";
+import { registerProjects } from "./projects.ts";
 import { registerStills } from "./stills.ts";
 import { FieldError } from "./validate.ts";
 
@@ -64,6 +65,7 @@ registerLists(router);
 registerArticles(router);
 registerStills(router);
 registerNotes(router);
+registerProjects(router);
 registerPages(router);
 registerDeletion(router);
 

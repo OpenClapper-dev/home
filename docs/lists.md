@@ -267,11 +267,37 @@ description, whether a still is to be taken, and the still).
 
 A film with notes is kept by the weekly clean-up of film snapshots, like one on a list.
 
+## Projects
+
+A project is a series of the author's own films, like "Ruinenlust" (#36; `src/projects.ts`,
+`ui/src/lists/Projects.tsx`, the rules in `packages/vocab/src/projects.ts`; migration 0005). It has a
+name, a description and a thumbnail, and **episodes** in order, each with a name, a description, a
+thumbnail and its film on YouTube. A project is a draft, visible to its author only, until published;
+its public address is `/project/<id>`.
+
+- **The film** is a link to YouTube and nothing else. The author pastes the address as YouTube gives
+  it (a watch address, `youtu.be`, an embed, shorts or live address, or the id); `youtubeId` reads
+  the video's id from it and only the id is stored (`episodes.youtube`), so the page builds the
+  player's address itself and nothing but a YouTube video can be framed. An episode without one
+  shows as "not online yet".
+- **The editor**: "Add an episode" makes the episode at once (`POST …/episodes`), so it has an id a
+  thumbnail can be stored under; name, description, the links and the order are saved with the
+  button (`PUT`, the whole project, the episodes by their ids, one left out is deleted with its
+  thumbnail). It does not save by itself; leaving with unsaved changes asks.
+- **Thumbnails** are a list's cover again: scaled in the browser, stored at once in R2 under a new
+  random id (`covers/<id>`), served under `/media/covers/<id>` to everyone while the project is
+  published, otherwise to its author. A shared link carries the project's as `og:image`.
+- **The page** shows the project and its episodes, each a picture with a play button. **Nothing is
+  asked of YouTube when the page opens**: the pictures are ours (YouTube's own preview picture is
+  not used), and the player (`youtube-nocookie.com`, in an `iframe`) is loaded only when the reader
+  presses play, in the picture's place. The CSP's `frame-src` allows that one origin; the privacy
+  page says what happens then. The page carries no TMDB notice: it shows none of its data.
+
 ## The way in
 
 There is none from the site itself: `openclapper.org` is the application's page (docs/forms.md), and
-no page links to a list or an article. Whoever has the address `/list/<id>` or `/article/<id>` reads
-it; the author signs in at `/me`.
+no page links to a list, an article or a project. Whoever has the address `/list/<id>`, `/article/<id>`
+or `/project/<id>` reads it; the author signs in at `/me`.
 
 While a public page loads it shows its own shapes drawn as film (`Skeleton.tsx`): a frame of film with
 sprocket holes for the small and many (posters), the projector's countdown leader for a page's
@@ -281,6 +307,6 @@ one large picture. Without motion for whoever asked for less.
 
 | Page | What |
 | --- | --- |
-| `/list/<id>`, `/article/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id` or `/api/articles/:id`. The Worker serves the page under both paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
-| `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
+| `/list/<id>`, `/article/<id>`, `/project/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id`, `/api/articles/:id` or `/api/projects/:id`. The Worker serves the page under the three paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
+| `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/projects`, `/me/projects/<id>`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, my projects and the project editor, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
 | `/admin/` | the "Users" tab |

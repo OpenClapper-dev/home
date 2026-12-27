@@ -20,6 +20,23 @@ export const coverKey = (id: string) => `covers/${id}`;
 interface ListRow { id: string; user_id: string; title: string; intro: string | null; cover: string | null; published_at: string | null; created_at: string; updated_at: string }
 interface ItemRow extends FilmRow { note: string | null; commentary: string | null; rating: number | null; tags: string; active: number; watched: number; private_note: string | null }
 
+/**
+ * A cover picture from a request's body into R2, under a new random id (so its address changes with
+ * the picture and caches never show a stale one): JPEG, PNG or WebP by its bytes. Answers the id.
+ * Also the thumbnails of projects and episodes (projects.ts).
+ */
+export async function putCover(ctx: Pick<Ctx, "env" | "request">, meta: Record<string, string>): Promise<string> {
+  assertBodySize(ctx.request, COVER_BYTES);
+  const bytes = new Uint8Array(await ctx.request.arrayBuffer());
+  if (bytes.byteLength === 0) throw new HttpError(400, "the image is empty");
+  if (bytes.byteLength > COVER_BYTES) throw new HttpError(413, `the image is larger than ${COVER_BYTES / 1024 / 1024} MB`);
+  const type = sniffImageType(bytes.subarray(0, 16));
+  if (!type) throw new HttpError(415, "the image must be a JPEG, PNG or WebP");
+  const cover = shortId(16);
+  await ctx.env.MEDIA.put(coverKey(cover), bytes, { httpMetadata: { contentType: type }, customMetadata: meta });
+  return cover;
+}
+
 const listRow = (env: Env, id: string) => (SHORT_ID.test(id) ? env.DB.prepare("SELECT id, user_id, title, intro, cover, published_at, created_at, updated_at FROM lists WHERE id = ?1").bind(id).first<ListRow>() : null);
 
 async function ownList(ctx: Ctx, id: string): Promise<ListRow> {
@@ -95,14 +112,7 @@ export function registerLists(router: Router<Ctx>) {
    */
   router.on("PUT", "/api/me/lists/:id/cover", async (ctx, { id }) => {
     const row = await ownList(ctx, id);
-    assertBodySize(ctx.request, COVER_BYTES);
-    const bytes = new Uint8Array(await ctx.request.arrayBuffer());
-    if (bytes.byteLength === 0) throw new HttpError(400, "the image is empty");
-    if (bytes.byteLength > COVER_BYTES) throw new HttpError(413, `the image is larger than ${COVER_BYTES / 1024 / 1024} MB`);
-    const type = sniffImageType(bytes.subarray(0, 16));
-    if (!type) throw new HttpError(415, "the image must be a JPEG, PNG or WebP");
-    const cover = shortId(16);
-    await ctx.env.MEDIA.put(coverKey(cover), bytes, { httpMetadata: { contentType: type }, customMetadata: { list_id: id } });
+    const cover = await putCover(ctx, { list_id: id });
     await ctx.env.DB.prepare("UPDATE lists SET cover = ?2, updated_at = ?3 WHERE id = ?1").bind(id, cover, new Date().toISOString()).run();
     if (row.cover) await ctx.env.MEDIA.delete(coverKey(row.cover));
     return json({ cover }, 201);
@@ -115,10 +125,13 @@ export function registerLists(router: Router<Ctx>) {
     return json({ ok: true });
   });
 
-  /** A cover picture (issue #19): for everyone while its list is published, otherwise for the list's author alone. */
+  /**
+   * A cover picture (issue #19): for everyone while what it belongs to is published, otherwise for
+   * its author alone. It is a list's cover, or the thumbnail of a project or of an episode (#36).
+   */
   router.on("GET", "/media/covers/:id", async (ctx, { id }) => {
     if (!SHORT_ID.test(id)) throw new HttpError(404, "not found");
-    const row = await ctx.env.DB.prepare("SELECT user_id, published_at FROM lists WHERE cover = ?1").bind(id).first<{ user_id: string; published_at: string | null }>();
+    const row = await ctx.env.DB.prepare("SELECT user_id, published_at FROM lists WHERE cover = ?1 UNION ALL SELECT user_id, published_at FROM projects WHERE thumb = ?1 UNION ALL SELECT p.user_id, p.published_at FROM episodes e JOIN projects p ON p.id = e.project_id WHERE e.thumb = ?1 LIMIT 1").bind(id).first<{ user_id: string; published_at: string | null }>();
     if (!row) throw new HttpError(404, "not found");
     if (row.published_at !== null) return serveMedia(ctx, coverKey(id), "public");
     if ((await currentUser(ctx))?.id !== row.user_id) throw new HttpError(404, "not found");

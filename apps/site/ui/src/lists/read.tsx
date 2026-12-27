@@ -1,15 +1,16 @@
 /**
- * The public page of a list (/list/<id>) and of an article (/article/<id>): one static page that
- * reads its data from the API (apps/site/src/pages.ts serves it under both paths).
+ * The public page of a list (/list/<id>), of an article (/article/<id>) and of a project
+ * (/project/<id>): one static page that reads its data from the API (apps/site/src/pages.ts serves
+ * it under the three paths).
  */
 import "@openclapper/home-ui";
-import { Banner, Button, Chip, Modal, Select, StateBadge, TextInput } from "@openclapper/home-ui";
-import { CREW_LABEL, CREW_LEAD, CREW_ROLES, filmUrl, stillIds } from "@openclapper/home-vocab";
+import { Banner, Button, Chip, cx, Icon, Modal, Select, StateBadge, TextInput } from "@openclapper/home-ui";
+import { CREW_LABEL, CREW_LEAD, CREW_ROLES, filmUrl, stillIds, youtubeEmbedUrl, youtubeWatchUrl } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import "../site.css";
 import "./lists.css";
-import { api, coverUrl, day, type PublicArticle, type PublicList, stillUrl } from "./api.ts";
+import { api, coverUrl, day, type PublicArticle, type PublicList, type PublicProject, stillUrl } from "./api.ts";
 import { Bar, DocView, Foot, Poster, Stars } from "./parts.tsx";
 import { Cast, Credits, crewOf, isPicked, namesOf, PeoplePicker, type PersonPick, ROLE_LABEL } from "./People.tsx";
 import { ArticleSkeleton, ListSkeleton } from "./Skeleton.tsx";
@@ -155,23 +156,61 @@ function ArticlePage({ data }: { data: PublicArticle }) {
   );
 }
 
+/**
+ * A project and its episodes (#36). An episode's film is on YouTube: its picture is ours, and the
+ * player is loaded only when the reader presses play on it, so nothing is asked of YouTube before.
+ * The player then takes the picture's place.
+ */
+function ProjectPage({ data }: { data: PublicProject }) {
+  const { project, episodes } = data;
+  const [playing, setPlaying] = useState<string | null>(null);
+  const paragraphs = (text: string) => text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>);
+  return (
+    <main class="l-col l-col--project">
+      {!project.published && <p><StateBadge kind="soon">Draft: only you can see this page</StateBadge></p>}
+      {project.thumb && <img class="l-cover" src={coverUrl(project.thumb)} alt="" />}
+      <h1>{project.name}</h1>
+      <p class="l-by">By <b>{project.author}</b> · <span class="oc-tnum">{episodes.length} {episodes.length === 1 ? "episode" : "episodes"}</span></p>
+      {project.description && <div class="l-intro p-text">{paragraphs(project.description)}</div>}
+      <ol class="p-eps">
+        {episodes.map((e, i) => (
+          <li key={e.id} class={cx("p-ep", playing === e.id && "is-playing")}>
+            {playing === e.id && e.youtube
+              ? <iframe class="p-ep__video" src={youtubeEmbedUrl(e.youtube)} title={e.name} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" />
+              : e.youtube
+                ? <button type="button" class="p-ep__pic" onClick={() => setPlaying(e.id)} aria-label={`Play "${e.name}" (loads the film from YouTube)`}>{e.thumb && <img src={coverUrl(e.thumb)} alt="" loading="lazy" />}<span class="p-ep__play"><Icon name="play" size={24} /></span></button>
+                : <div class="p-ep__pic p-ep__pic--none">{e.thumb && <img src={coverUrl(e.thumb)} alt="" loading="lazy" />}</div>}
+            <div class="p-ep__body">
+              <p class="p-ep__n oc-tnum">Episode {i + 1}</p>
+              <h2>{e.name}</h2>
+              {e.description && <div class="p-text">{paragraphs(e.description)}</div>}
+              {e.youtube ? <p class="p-ep__note">{playing === e.id ? <a href={youtubeWatchUrl(e.youtube)} rel="noopener">Watch on YouTube</a> : "Playing loads the film from YouTube."}</p> : <p class="p-ep__note">Not online yet.</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {episodes.length === 0 && <p class="l-by">No episodes yet.</p>}
+    </main>
+  );
+}
+
 function Read() {
   const [, kind, id] = location.pathname.split("/");
-  const [data, setData] = useState<PublicList | PublicArticle | null>(null);
+  const [data, setData] = useState<PublicList | PublicArticle | PublicProject | null>(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
-    api<PublicList | PublicArticle>("GET", `/api/${kind === "article" ? "articles" : "lists"}/${encodeURIComponent(id ?? "")}`).then((d) => {
+    api<PublicList | PublicArticle | PublicProject>("GET", `/api/${kind === "article" ? "articles" : kind === "project" ? "projects" : "lists"}/${encodeURIComponent(id ?? "")}`).then((d) => {
       setData(d);
-      document.title = `${"list" in d ? d.list.title : d.article.title || "Untitled"} · OpenClapper`;
+      document.title = `${"list" in d ? d.list.title : "project" in d ? d.project.name : d.article.title || "Untitled"} · OpenClapper`;
     }).catch(() => setMissing(true));
   }, []);
   return (
     <div class="l-page">
       <Bar account />
-      {missing && <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no published {kind === "article" ? "article" : "list"} at this address.</p></main>}
+      {missing && <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no published {kind === "article" ? "article" : kind === "project" ? "project" : "list"} at this address.</p></main>}
       {!missing && !data && (kind === "article" ? <ArticleSkeleton /> : <ListSkeleton />)}
-      {data && ("list" in data ? <ListPage data={data} /> : <ArticlePage data={data} />)}
-      <Foot />
+      {data && ("list" in data ? <ListPage data={data} /> : "project" in data ? <ProjectPage data={data} /> : <ArticlePage data={data} />)}
+      <Foot tmdb={kind !== "project"} />
     </div>
   );
 }
