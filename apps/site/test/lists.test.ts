@@ -74,7 +74,7 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
@@ -268,7 +268,7 @@ describe("lists", () => {
     expect(saved.list).toMatchObject({ id, title: "Westerns I keep coming back to", intro: "In order.", published: false });
     expect(saved.items.map((i: any) => [i.film.id, i.note, i.rating, i.tags])).toEqual([[335, "Twice a year", 10, ["Leone", "widescreen"]], [3114, null, null, []]]);
     expect(await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200)).toEqual(saved);
-    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toMatchObject([{ id, published: false, films: 2, articles: 0 }]);
+    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toMatchObject([{ id, published: false, films: 2 }]);
 
     await json(call("GET", `/api/lists/${id}`), 404);
     await json(call("GET", `/api/lists/${id}`, { cookie: stranger.cookie }), 404);
@@ -280,20 +280,28 @@ describe("lists", () => {
     await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", items, published: true } }), 200);
     const pub = await json(call("GET", `/api/lists/${id}`), 200);
     expect(pub.list).toMatchObject({ title: "Westerns", author: "Andrea", published: true });
-    expect(pub.items.map((i: any) => [i.film.title, i.rating, i.articles])).toEqual([["Once Upon a Time in the West", 10, []], ["The Searchers", null, []]]);
+    expect(pub.items.map((i: any) => [i.film.title, i.rating, i.commentary])).toEqual([["Once Upon a Time in the West", 10, null], ["The Searchers", null, null]]);
     expect(tmdbCalls.filter((c) => c.startsWith("/3/movie"))).toHaveLength(2); // the public read asked TMDB nothing
 
     // What is the author's alone: a hidden entry stays on the list for them and is in nothing public; watched and the private note never leave their pages.
-    const own = [{ film_id: 335, note: "Twice a year", watched: true, private_note: "lend the disc to M." }, { film_id: 3114, active: false, private_note: "still to watch" }];
+    const own = [{ film_id: 335, note: "Twice a year", commentary: " The duel takes eight minutes.\n\nNobody speaks. ", watched: true, private_note: "lend the disc to M." }, { film_id: 3114, active: false, commentary: "Not for readers yet", private_note: "still to watch" }];
     const kept = await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", items: own, published: true } }), 200);
     expect(kept.items.map((i: any) => [i.film.id, i.active, i.watched, i.private_note])).toEqual([[335, true, true, "lend the disc to M."], [3114, false, false, "still to watch"]]);
     expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toMatchObject([{ id, films: 2, shown: 1 }]);
     for (const cookie of [undefined, me.cookie]) {
       const seen = await json(call("GET", `/api/lists/${id}`, { cookie }), 200);
       expect(seen.items.map((i: any) => i.film.id)).toEqual([335]);
-      expect(Object.keys(seen.items[0]).sort()).toEqual(["articles", "film", "note", "rating", "tags"]);
-      expect(JSON.stringify(seen)).not.toMatch(/lend the disc|still to watch/);
+      expect(Object.keys(seen.items[0]).sort()).toEqual(["commentary", "film", "note", "rating", "tags"]);
+      // The commentary is the entry's: public with it, in paragraphs as written; a hidden entry's stays with its author.
+      expect(seen.items[0].commentary).toBe("The duel takes eight minutes.\n\nNobody speaks.");
+      expect(JSON.stringify(seen)).not.toMatch(/lend the disc|still to watch|Not for readers yet/);
     }
+    expect(kept.items[1].commentary).toBe("Not for readers yet");
+    // The same film on another list has its own commentary, or none.
+    const other = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Leone" } }), 201);
+    expect((await json(call("PUT", `/api/me/lists/${other.id}`, { cookie: me.cookie, body: { title: "Leone", items: [{ film_id: 335 }] } }), 200)).items[0].commentary).toBeNull();
+    expect((await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", items: [{ film_id: 335, commentary: "x".repeat(6001) }] } }), 400)).field).toBe("items.0.commentary");
+    await json(call("DELETE", `/api/me/lists/${other.id}`, { cookie: me.cookie }), 200);
 
     await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/api/lists/${id}`), 404);
@@ -418,71 +426,58 @@ describe("stills", () => {
 });
 
 describe("articles", () => {
-  test("an article relates to any films and lists; a list shows it under the film, or for the list when it is about none of its films", async () => {
+  test("an article names any films, or none, and embeds the author's stills; a draft is its author's alone; it has nothing to do with lists", async () => {
     const me = await signedIn();
     const stranger = await signedIn("other@example.test", "Other");
     await addFilm(me.cookie, 3114);
     await addFilm(me.cookie, 335);
     const list = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Westerns" } }), 201);
     await json(call("PUT", `/api/me/lists/${list.id}`, { cookie: me.cookie, body: { title: "Westerns", published: true, items: [{ film_id: 3114 }] } }), 200);
-    const draftList = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Not yet" } }), 201);
-    const theirs = await json(call("POST", "/api/me/lists", { cookie: stranger.cookie, body: { title: "Theirs" } }), 201);
     const still = await addStill(me.cookie, 335, "Harmonica");
     const foreign = await addStill(stranger.cookie, 3114);
 
     await json(call("POST", "/api/me/articles"), 401);
     const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
     const body = { blocks: [{ type: "h1", spans: [{ text: "The doorway" }] }, { type: "p", spans: [{ text: "Twice, " }, { text: "framed", b: true, href: "https://example.org/" }] }, { type: "still", id: still, caption: "Twelve years later" }, { type: "space", size: "l" }, { type: "li", spans: [{ text: "one" }] }] };
-    const put = (over: Record<string, unknown>, cookie = me.cookie) => call("PUT", `/api/me/articles/${id}`, { cookie, body: { title: "The doorway, twice", body, films: [3114], lists: [list.id, draftList.id], ...over } });
+    const put = (over: Record<string, unknown>, cookie = me.cookie) => call("PUT", `/api/me/articles/${id}`, { cookie, body: { title: "The doorway, twice", body, films: [3114], ...over } });
     expect((await json(put({ films: [42] }), 400)).field).toBe("films");
-    expect((await json(put({ lists: [theirs.id] }), 400)).field).toBe("lists");
     expect((await json(put({ body: { blocks: [{ type: "still", id: foreign, caption: "" }] } }), 400)).field).toBe("body");
     expect((await json(put({ body: { blocks: [{ type: "p", spans: [{ text: "x", href: "javascript:alert(1)" }] }] } }), 400)).field).toBe("body.0");
     await json(put({}, stranger.cookie), 404);
-    const saved = await json(put({}), 200);
+    // A list sent along is not a relation any more: it is ignored.
+    const saved = await json(put({ lists: [list.id] }), 200);
     expect(saved.article).toMatchObject({ id, title: "The doorway, twice", published: false, spoilers: false, body });
-    expect([saved.films.map((f: any) => f.id), [...saved.lists].sort()]).toEqual([[3114], [list.id, draftList.id].sort()]);
+    expect([saved.films.map((f: any) => f.id), saved.lists]).toEqual([[3114], undefined]);
     expect(await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).toEqual(saved);
-    expect((await json(call("GET", "/api/me/articles", { cookie: me.cookie }), 200)).articles).toMatchObject([{ id, published: false, films: [{ id: 3114, title: "The Searchers", year: 1956 }], lists: 2, stills: 1 }]);
+    expect((await json(call("GET", "/api/me/articles", { cookie: me.cookie }), 200)).articles).toMatchObject([{ id, published: false, films: [{ id: 3114, title: "The Searchers", year: 1956 }], stills: 1 }]);
     expect((await json(call("GET", "/api/me/stills", { cookie: me.cookie }), 200)).stills[0].used).toBe(1);
 
-    // A draft: not on the list's page, not readable by others.
+    // A draft: not readable by others.
     await json(call("GET", `/api/articles/${id}`), 404);
     await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 200);
-    expect((await json(call("GET", `/api/lists/${list.id}`), 200)).items[0].articles).toEqual([]);
 
     // Publishing is the author's own; an article without a title stays a draft.
     expect((await json(put({ published: true, title: " " }), 400)).field).toBe("title");
     await json(call("GET", `/api/articles/${id}`), 404);
-    expect((await json(put({ published: true, spoilers: true }), 200)).article.published).toBe(true);
+    expect((await json(put({ published: true, spoilers: true, films: [3114, 335] }), 200)).article.published).toBe(true);
     const pub = await json(call("GET", `/api/articles/${id}`), 200);
     expect(pub.article).toMatchObject({ title: "The doorway, twice", author: "Andrea", published: true, spoilers: true });
-    expect(pub.films.map((f: any) => f.title)).toEqual(["The Searchers"]);
-    expect(pub.lists).toEqual([{ id: list.id, title: "Westerns" }]); // the draft list is not named
+    expect(pub.films.map((f: any) => f.title).sort()).toEqual(["Once Upon a Time in the West", "The Searchers"]);
+    expect(pub.lists).toBeUndefined();
     expect(pub.stills[still]).toMatchObject({ id: still, film_id: 335, film_title: "Once Upon a Time in the West", width: 1920, caption: "Harmonica" });
     expect(pub.stills[still].user_id).toBeUndefined();
+    // The list's page knows nothing of the article, whatever film they share.
     const onList = await json(call("GET", `/api/lists/${list.id}`), 200);
-    expect([onList.items[0].articles, onList.articles]).toEqual([[{ id, title: "The doorway, twice", spoilers: true }], []]);
+    expect([Object.keys(onList).sort(), Object.keys(onList.items[0]).sort()]).toEqual([["items", "list"], ["commentary", "film", "note", "rating", "tags"]]);
 
-    // A second article about the same film, and one about no film of the list.
-    const second = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${second.id}`, { cookie: me.cookie, body: { title: "Ford's weather", published: true, films: [3114, 335], lists: [list.id] } }), 200);
-    const third = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${third.id}`, { cookie: me.cookie, body: { title: "On Leone", published: true, films: [335], lists: [list.id] } }), 200);
-    const fourth = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${fourth.id}`, { cookie: me.cookie, body: { title: "Elsewhere", published: true, films: [3114] } }), 200);
-    const full = await json(call("GET", `/api/lists/${list.id}`), 200);
-    expect(full.items[0].articles.map((a: any) => a.title)).toEqual(["The doorway, twice", "Ford's weather"]);
-    expect(full.articles.map((a: any) => a.title)).toEqual(["On Leone"]);
-    // A draft again: gone from the list's page and from everyone but its author.
+    // A draft again: gone for everyone but its author.
     await json(put({ published: false }), 200);
     await json(call("GET", `/api/articles/${id}`), 404);
-    expect((await json(call("GET", `/api/lists/${list.id}`), 200)).items[0].articles.map((a: any) => a.title)).toEqual(["Ford's weather"]);
 
     await json(call("DELETE", `/api/me/articles/${id}`, { cookie: stranger.cookie }), 404);
     await json(call("DELETE", `/api/me/articles/${id}`, { cookie: me.cookie }), 200);
-    await json(call("GET", `/api/articles/${id}`), 404);
-    expect((await env.DB.prepare("SELECT count(*) AS n FROM article_stills").first<{ n: number }>())!.n).toBe(0);
+    await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 404);
+    expect((await env.DB.prepare("SELECT (SELECT count(*) FROM article_stills) + (SELECT count(*) FROM article_films) AS n").first<{ n: number }>())!.n).toBe(0);
   });
 });
 

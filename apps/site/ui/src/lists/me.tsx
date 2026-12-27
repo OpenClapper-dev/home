@@ -116,7 +116,7 @@ function Lists() {
         {lists.map((l) => (
           <div class="l-row" key={l.id}>
             {l.cover && <img class="l-cover l-cover--row" src={coverUrl(l.cover)} alt="" loading="lazy" />}
-            <div class="l-row__grow"><a class="l-row__t1" href={`${ME}lists/${l.id}`}>{l.title}</a><div class="l-row__t2 oc-tnum">{l.films} {l.films === 1 ? "film" : "films"}{l.shown < l.films && `, ${l.shown} on the public list`} · {l.articles} {l.articles === 1 ? "article" : "articles"} · updated {day(l.updated_at)}</div></div>
+            <div class="l-row__grow"><a class="l-row__t1" href={`${ME}lists/${l.id}`}>{l.title}</a><div class="l-row__t2 oc-tnum">{l.films} {l.films === 1 ? "film" : "films"}{l.shown < l.films && `, ${l.shown} on the public list`} · updated {day(l.updated_at)}</div></div>
             {state(l.published)}<a class="oc-btn oc-btn--sm" href={`${ME}lists/${l.id}`}>Edit</a><a class="oc-btn oc-btn--quiet oc-btn--sm" href={`/list/${l.id}`}>View</a>
           </div>
         ))}
@@ -141,7 +141,7 @@ function Articles() {
         {articles.length === 0 && <p class="oc-meta l-results__none">No articles yet.</p>}
         {articles.map((a) => (
           <div class="l-row" key={a.id}>
-            <div class="l-row__grow"><a class="l-row__t1" href={`${ME}articles/${a.id}`}>{a.title || "Untitled"}</a><div class="l-row__t2 oc-tnum">{[a.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", ") || "no film", `${a.stills} ${a.stills === 1 ? "still" : "stills"}`, `on ${a.lists} ${a.lists === 1 ? "list" : "lists"}`, `updated ${day(a.updated_at)}`].join(" · ")}</div></div>
+            <div class="l-row__grow"><a class="l-row__t1" href={`${ME}articles/${a.id}`}>{a.title || "Untitled"}</a><div class="l-row__t2 oc-tnum">{[a.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", ") || "no film", `${a.stills} ${a.stills === 1 ? "still" : "stills"}`, `updated ${day(a.updated_at)}`].join(" · ")}</div></div>
             {state(a.published)}<a class="oc-btn oc-btn--sm" href={`${ME}articles/${a.id}`}>Edit</a><a class="oc-btn oc-btn--quiet oc-btn--sm" href={`/article/${a.id}`}>View</a>
           </div>
         ))}

@@ -31,7 +31,7 @@ The owner talks to you in English.
 - **No registration, no review, no community page** (#33): the site's users are made by the owner in `/admin`; an article is a draft until its author publishes it; nothing on the site links to a list or an article.
 - **Both forms are anonymous and behind Turnstile.** Nothing is stored before siteverify passed. The waiting list is double opt-in; the form never reveals whether an address is on the list.
 - **Migrations**: production is live (first deploy 2026-11-03) and holds real people's addresses. A new numbered file for every change, never edit an applied one, and ask before anything destructive. Production has `0001` only (checked 2026-12-27); `0002` is what 0002 to 0007 came to before any was deployed.
-- **Film lists**: only the Worker calls TMDB, only for a signed-in author; public pages read our own data. An article body is a document of blocks (`packages/vocab`), never HTML or Markdown from a person. No editor or Markdown library.
+- **Film lists**: only the Worker calls TMDB, only for a signed-in author; public pages read our own data. An article body is a document of blocks (`packages/vocab`), never HTML or Markdown from a person. No editor or Markdown library. A list entry's commentary is plain text. Articles and lists do not relate to each other (#34).
 - **Match the surrounding code**: terse doc comments on exported functions explaining *why*; plain CSS on the design tokens, never hard-coded colours; both themes (Light and Dark) must stay high contrast. No new dependencies without a reason.
 - **One version** in the root `package.json`.
 - **CI is a gate**: never pass `--admin` to `gh pr merge`; a red check is fixed, not bypassed.

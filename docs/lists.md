@@ -74,11 +74,18 @@ Film data comes from TMDB (themoviedb.org), free for non-commercial use with att
 
 ## Lists
 
-A list has a title, an optional introduction and films in order. Per film, all optional: a note, the
-author's rating (up to five stars in half stars, stored as a whole number from 1 to 10 and set with
+A list has a title, an optional introduction and films in order. Per film, all optional: a note, a
+commentary (below), the author's rating (up to five stars in half stars, stored as a whole number from 1 to 10 and set with
 a star input) and free tags (at most 12). A film is on a list once
 and can be on any number of lists. A list is a draft, visible to its author only, until published;
 its public address is `/list/<id>`.
+
+**The commentary** (#34) is what the author has to say about a film on this list, longer than the
+note: plain text of up to 6000 characters, an empty line starting a paragraph; never HTML or Markdown.
+It belongs to the entry (`list_items.commentary`, migration 0003): the same film on another list has
+its own, or none. It is public with the entry and shown only on the list's page, where an entry that
+has one carries a "Commentary" button beside "Cast" and "Crew" that opens it in place. No page lists
+commentaries.
 
 A list can have a **cover picture** (the editor calls it the thumbnail), optional and wide: scaled in
 the browser to at most 1920 px, stored at once in R2 under a new random id (`covers/<id>`, so the
@@ -101,7 +108,7 @@ editor's rows, with a size the browser keeps for it), so nothing waits and no sp
 **Importing films** (`Import.tsx`; the format and the matching are `parseImport` and `matchImport` in
 `packages/vocab`). In the list editor an author brings films in from JSON, for a list they have
 elsewhere: a list of films, or one under `films`, each `{ title, year }` (`name` is read as the title)
-or `{ tmdb }`, optionally with `note`, `rating`, `tags`, `watched`, `public` and `private_note`; at
+or `{ tmdb }`, optionally with `note`, `commentary`, `rating`, `tags`, `watched`, `public` and `private_note`; at
 most `IMPORT_MAX` (200) at a time. It needs no route of its own: the page searches each title through
 `GET /api/me/films/search` and stores the chosen films through `POST /api/me/films`, one request at
 a time with a pause of 350 ms between, so an import never floods TMDB. It is best effort and never
@@ -126,8 +133,8 @@ the bottom, or given its place by typing the number; a field finds a film and br
 (`src/lists.ts`), which drops hidden entries and these fields; only `/api/me/lists` carries them.
 
 On the public page a film's title leads to its page on TMDB (`filmUrl`: the id is TMDB's). Under it
-are four credits (director, cinematography, writer, music) and, set off by a line, two buttons that
-open its cast and its whole crew (which also says which roles TMDB names nobody for). A reader can
+are four credits (director, cinematography, writer, music) and, set off by a line, the buttons that
+open its commentary, its cast and its whole crew (which also says which roles TMDB names nobody for). A reader can
 search the list (title, original title, everyone in crew and cast, year, note, tags), narrow it to
 people (`People.tsx`: a picker with the roles this list has, each saying on how many of its films
 someone is named, and the people of a role with their films; any name in a film's credits or cast
@@ -142,25 +149,21 @@ order sent.
 
 ## Articles
 
-An article belongs to its author and is **related** to any number of films and any number of the
-author's lists, or to none: one film can have several articles, one article can be about several
-films or about none (a director, say). Relations are set in the article.
-
-On a list's page, a film shows the published articles related to **both** that list and that film.
-An article related to the list but to none of its films is linked once, under the films.
-An article's public address is `/article/<id>`. Its page opens with the title and the author; the films
-it is related to and the published lists it is on stand under the article, as a footnote.
+An article belongs to its author and **names** any number of films, or none (a director, say); the
+films are set in the article. It has nothing to do with lists (#34): a list's page shows no articles,
+and an article's page no lists. An article's public address is `/article/<id>`. Its page opens with
+the title and the author; the films it names stand under the article, as a footnote.
 
 ### Draft and published
 
 An article is a draft, visible to its author only, until the author publishes it ("Publish" in the
 editor; it needs a title). There is no review (#33). Like a list, a published article is saved as it
 is: its changes, autosaved ones included, are public with the next save. "Unpublish" makes it a draft
-again. Films and lists an article is related to take effect on save.
+again.
 
 **Spoiler alert**: a flag on the whole article. Its page then shows the title, the films and a
 warning, and the text and stills only after the reader pressed "Show the article"; the answer is not
-kept, so it is asked on every visit. A list marks the link to such an article with "spoilers".
+kept, so it is asked on every visit.
 
 ### The document
 
@@ -196,7 +199,7 @@ the browser supports that; on a still it always does.
   written and linked. An address pasted onto selected text links that text.
 - **Space**: puts a space block after the block the caret is in.
 - **Stills**: "Still" opens the library in a dialog, grouped by film (the films the article is
-  related to first), with a search over film and caption. The still goes in after the block the
+  names first), with a search over film and caption. The still goes in after the block the
   caret was in.
 
 Both editors (list and article) save with the button and **by themselves once a minute** when
