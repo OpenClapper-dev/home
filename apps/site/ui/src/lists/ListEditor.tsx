@@ -110,6 +110,9 @@ class Entry extends Component<EntryProps> {
             <Tags tags={it.tags} onChange={(tags) => act.item(i, { tags })} label={`Tags for ${it.film.title}`} />
           </div>
           <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note readers see (optional)" rows={2} maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => act.item(i, { note: e.currentTarget.value })} />
+          <label class="l-private l-private--open"><span class="l-private__label"><Icon name="note" size={12} />Commentary: readers open it on this entry; an empty line starts a paragraph</span>
+            <TextArea className="l-note" rows={it.commentary ? 5 : 2} maxLength={LIST_LIMITS.commentary} value={it.commentary ?? ""} onInput={(e) => act.item(i, { commentary: e.currentTarget.value || null })} />
+          </label>
           <label class="l-private"><span class="l-private__label"><Icon name="lock" size={12} />Private note: only you see it</span>
             <TextArea className="l-note" rows={2} maxLength={LIST_LIMITS.note} value={it.private_note ?? ""} onInput={(e) => act.item(i, { private_note: e.currentTarget.value || null })} />
           </label>
@@ -205,7 +208,7 @@ export function ListEditor({ id }: { id: string }) {
     setBusy(true);
     const sent = version.current;
     try {
-      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, rating: it.rating, tags: it.tags, active: it.active, watched: it.watched, private_note: it.private_note })) });
+      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, commentary: it.commentary, rating: it.rating, tags: it.tags, active: it.active, watched: it.watched, private_note: it.private_note })) });
       // What was typed while the save ran stays; only what the save decided comes back.
       setData((d) => d && { ...d, list: { ...d.list, published: saved.list.published, updated_at: saved.list.updated_at } });
       setDirty(version.current !== sent);
@@ -215,7 +218,7 @@ export function ListEditor({ id }: { id: string }) {
   };
   auto.current = () => { if (dirty && !busy && !drag) void save(); };
   const remove = async () => {
-    if (!confirm(`Delete the list "${list.title}"? Its articles stay.`)) return;
+    if (!confirm(`Delete the list "${list.title}"? Its notes and commentaries go with it.`)) return;
     try { await api("DELETE", `/api/me/lists/${id}`); navigate(`${ME}lists`); } catch (e) { setError((e as Error).message); }
   };
 
@@ -257,7 +260,7 @@ export function ListEditor({ id }: { id: string }) {
         </div>
         <aside class="l-panel">
           <h3>Add a film</h3>
-          <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => change({}, [...items, { film, note: null, rating: null, tags: [], active: true, watched: false, private_note: null }])} />
+          <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => change({}, [...items, { film, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, private_note: null }])} />
           <div class="l-import">
             <p class="oc-meta">Have the list elsewhere already? Bring its films in from JSON.</p>
             <div><Button icon="upload" disabled={items.length >= LIST_LIMITS.items} onClick={() => setImporting(true)}>Import films</Button></div>

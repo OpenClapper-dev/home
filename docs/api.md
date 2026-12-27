@@ -22,8 +22,8 @@ Public, no session. A draft answers `404` to everyone but its author.
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, rating, tags, articles: [{ id, title, spoilers }] }], articles: [{ id, title, spoilers }] }`: only the entries on the public list, without what the author keeps for themselves; per film the published articles related to this list and that film; `articles` are those related to the list but to none of its films |
-| `GET /api/articles/:id` | a published article (a draft: for its author only): `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, lists: [{ id, title }] (published ones), stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
+| `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, commentary, rating, tags }] }`: only the entries on the public list, without what the author keeps for themselves |
+| `GET /api/articles/:id` | a published article (a draft: for its author only): `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
 | `GET /media/covers/:id` | a list's cover picture: everyone while the list is published, else its author; cached like a still |
 | `GET /media/stills/:id/:part` | the image (`full` or `thumb`): to everyone while a published article embeds it (`public, max-age=86400`), else to its uploader (`private, no-store`), else `404`; `304` on `If-None-Match` |
 | `GET /list/:id`, `GET /article/:id` | the page (HTML) with the title in `<title>` and `og:title`, a list's cover as `og:image`; `404` with the same page for an unknown id |
@@ -45,17 +45,17 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | --- | --- | --- |
 | `GET /api/me/films/search?q=` | | `{ results: [{ id, title, original_title, year, poster_path }] }` from TMDB; under two characters: empty, no request; `503` without a token or on TMDB's 429 |
 | `POST /api/me/films` | `{ id }` | `201 { film }`: the snapshot, fetched from TMDB once; `200` when it was stored already |
-| `GET /api/me/lists` | | `{ lists: [{ id, title, cover, published, updated_at, films, shown (those on the public list), articles }] }` |
+| `GET /api/me/lists` | | `{ lists: [{ id, title, cover, published, updated_at, films, shown (those on the public list) }] }` |
 | `POST /api/me/lists` | `{ title }` | `201 { id }`, a draft |
-| `GET /api/me/lists/:id` | | `{ list: { id, title, intro, cover, published, updated_at }, items: [{ film, note, rating, tags, active, watched, private_note }] }` |
-| `PUT /api/me/lists/:id` | `{ title, intro?, published?, items: [{ film_id, note?, rating? (half stars, 1 to 10), tags?, active? (on the public list; default true), watched?, private_note? }] }`: the whole list, in order; the cover is not part of it | as `GET`; `400` with `field` |
-| `DELETE /api/me/lists/:id` | | its items, relations and cover go, articles stay |
+| `GET /api/me/lists/:id` | | `{ list: { id, title, intro, cover, published, updated_at }, items: [{ film, note, commentary, rating, tags, active, watched, private_note }] }` |
+| `PUT /api/me/lists/:id` | `{ title, intro?, published?, items: [{ film_id, note?, commentary? (plain text, at most 6000 characters), rating? (half stars, 1 to 10), tags?, active? (on the public list; default true), watched?, private_note? }] }`: the whole list, in order; the cover is not part of it | as `GET`; `400` with `field` |
+| `DELETE /api/me/lists/:id` | | its items and cover go |
 | `PUT /api/me/lists/:id/cover` | the image itself (up to 2 MB; JPEG, PNG or WebP by its bytes) | `201 { cover }`: the new id, the one before is deleted; `413`, `415` |
 | `DELETE /api/me/lists/:id/cover` | | |
-| `GET /api/me/articles` | | `{ articles: [{ id, title, published, updated_at, films: [{ id, title, year }], lists, stills }] }` |
+| `GET /api/me/articles` | | `{ articles: [{ id, title, published, updated_at, films: [{ id, title, year }], stills }] }` |
 | `POST /api/me/articles` | | `201 { id }`, an empty draft |
-| `GET /api/me/articles/:id` | | `{ article: { id, title, body, spoilers, published, updated_at }, films, lists: [id] }` |
-| `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, spoilers?, films: [id], lists: [id] }`; at most 1 MB | as `GET`; `published` makes it public or a draft again; `400` with `field` (an unknown film, a list or still that is not the author's, publishing without a title) |
+| `GET /api/me/articles/:id` | | `{ article: { id, title, body, spoilers, published, updated_at }, films }` |
+| `PUT /api/me/articles/:id` | `{ title, body (a document, docs/lists.md), published?, spoilers?, films: [id] }`; at most 1 MB | as `GET`; `published` makes it public or a draft again; `400` with `field` (an unknown film, a still that is not the author's, publishing without a title) |
 | `DELETE /api/me/articles/:id` | | |
 | `GET /api/me/stills` | | `{ stills: [{ id, film_id, film_title, film_year, width, height, bytes, caption, timecode (seconds or null), created_at, used }] }`, only stills whose two images arrived |
 | `POST /api/me/stills` | `{ film_id, width, height, caption?, timecode? }` | `201 { id }` |

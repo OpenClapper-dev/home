@@ -29,14 +29,14 @@ function year(text: string): number | null {
  * with some people in the crew, and put it in another order; the number in front of a film stays its place in the author's order.
  */
 function ListPage({ data }: { data: PublicList }) {
-  const { list, items, articles } = data;
+  const { list, items } = data;
   const [q, setQ] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [picks, setPicks] = useState<PersonPick[]>([]);
   /** Per film, which of its two lists of people is open: one at a time. */
-  const [open, setOpen] = useState<Record<number, "cast" | "crew" | undefined>>({});
+  const [open, setOpen] = useState<Record<number, "commentary" | "cast" | "crew" | undefined>>({});
   const [order, setOrder] = useState<Order>("list");
   const allTags = useMemo(() => [...new Set(items.flatMap((i) => i.tags))].sort((a, b) => a.localeCompare(b)), [items]);
   const films = useMemo(() => items.map((i) => i.film), [items]);
@@ -83,9 +83,9 @@ function ListPage({ data }: { data: PublicList }) {
         </form>
       )}
       <ol class="l-films">
-        {shown.map(({ n, item: { film, note, rating, tags: own, articles: about } }) => {
+        {shown.map(({ n, item: { film, note, commentary, rating, tags: own } }) => {
           const crew = crewOf(film), rest = CREW_ROLES.filter((r) => crew[r] && !CREW_LEAD.includes(r)), none = CREW_ROLES.filter((r) => !crew[r]), at = open[film.id];
-          const show = (what: "cast" | "crew") => setOpen({ ...open, [film.id]: at === what ? undefined : what });
+          const show = (what: "commentary" | "cast" | "crew") => setOpen({ ...open, [film.id]: at === what ? undefined : what });
           const facts = [film.runtime ? `${film.runtime} min` : "", film.original_title ?? ""].filter(Boolean).join(" · ");
           return (
             <li class="l-film" key={film.id} value={n}>
@@ -98,13 +98,14 @@ function ListPage({ data }: { data: PublicList }) {
                 <Credits crew={crew} roles={CREW_LEAD} picks={picks} onToggle={person} />
                 {note && <p class="l-film__note">{note}</p>}
                 {own.length > 0 && <p class="l-tags">{own.map((t) => <Chip key={t} selected={tags.includes(t)} title={`Only films tagged ${t}`} onToggle={() => toggle(t)}>{t}</Chip>)}</p>}
-                {about.map((a) => <a class="l-film__more" key={a.id} href={`/article/${a.id}`}>Jump to the article{about.length > 1 && `: ${a.title}`}{a.spoilers && <span class="l-spoil"> · spoilers</span>}</a>)}
-                {(film.cast.length > 0 || rest.length > 0) && (
-                  <div class="l-film__people" role="group" aria-label={`The people of ${film.title}`}>
+                {(commentary || film.cast.length > 0 || rest.length > 0) && (
+                  <div class="l-film__people" role="group" aria-label={`More on ${film.title}`}>
+                    {commentary && <Button variant="quiet" icon="note" iconAfter={at === "commentary" ? "chevron-up" : "chevron-down"} selected={at === "commentary"} aria-expanded={at === "commentary"} onClick={() => show("commentary")}>Commentary</Button>}
                     {film.cast.length > 0 && <Button variant="quiet" icon="users" iconAfter={at === "cast" ? "chevron-up" : "chevron-down"} selected={at === "cast"} aria-expanded={at === "cast"} onClick={() => show("cast")}>Cast <span class="l-film__count oc-tnum">{film.cast.length}</span></Button>}
                     {rest.length > 0 && <Button variant="quiet" icon="slate" iconAfter={at === "crew" ? "chevron-up" : "chevron-down"} selected={at === "crew"} aria-expanded={at === "crew"} onClick={() => show("crew")}>Crew <span class="l-film__count oc-tnum">{CREW_ROLES.filter((r) => crew[r]).length}</span></Button>}
                   </div>
                 )}
+                {at === "commentary" && commentary && <div class="l-crew l-commentary">{commentary.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div>}
                 {at === "cast" && <div class="l-crew"><Cast cast={film.cast} picks={picks} onToggle={person} /></div>}
                 {at === "crew" && (
                   <div class="l-crew">
@@ -118,18 +119,12 @@ function ListPage({ data }: { data: PublicList }) {
         })}
       </ol>
       {shown.length === 0 && items.length > 0 && <p class="l-by">No film on this list matches. <button type="button" class="oc-link" onClick={clear}>Clear the filters</button></p>}
-      {articles.length > 0 && (
-        <section class="l-more">
-          <h2>More on this list</h2>
-          <ul>{articles.map((a) => <li key={a.id}><a href={`/article/${a.id}`}>{a.title}</a>{a.spoilers && <span class="l-spoil"> · spoilers</span>}</li>)}</ul>
-        </section>
-      )}
     </main>
   );
 }
 
 function ArticlePage({ data }: { data: PublicArticle }) {
-  const { article, films, lists, stills } = data;
+  const { article, films, stills } = data;
   const [open, setOpen] = useState<string | null>(null);
   // Asked on every visit: the answer is not kept anywhere.
   const [aware, setAware] = useState(!article.spoilers);
@@ -148,10 +143,9 @@ function ArticlePage({ data }: { data: PublicArticle }) {
           <div class="l-strip">{embedded.map((s) => <button type="button" key={s.id} onClick={() => setOpen(s.id)} aria-label={`Open the still from ${s.film_title}`}><img src={stillUrl(s.id, "thumb")} alt="" loading="lazy" style={{ aspectRatio: `${s.width} / ${s.height}` }} /></button>)}</div>
         </section>
       )}
-      {(films.length > 0 || lists.length > 0) && (
+      {films.length > 0 && (
         <footer class="l-foot">
           {films.length > 0 && <div class="l-foot__part"><h2>{films.length === 1 ? "The film" : "The films"}</h2><div class="l-foot__films">{films.map((f) => <div class="l-kicker" key={f.id}><Poster film={f} size="md" /><span><b>{f.title}</b> <span class="oc-tnum">{f.year}</span>{f.directors.length > 0 && <small>{f.directors.join(", ")}</small>}</span></div>)}</div></div>}
-          {lists.length > 0 && <div class="l-foot__part"><h2>{lists.length === 1 ? "On the list" : "On the lists"}</h2><ul>{lists.map((l) => <li key={l.id}><a href={`/list/${l.id}`}>{l.title}</a></li>)}</ul></div>}
         </footer>
       )}
       <Modal open={!!shown} onClose={() => setOpen(null)} title={shown?.film_title ?? ""}>

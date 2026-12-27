@@ -5,10 +5,10 @@ import type { SubmissionError } from "./submissions.ts";
 
 const field = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as SubmissionError).field; } return null; };
 
-test("list: a title is required; note, rating, tags and what is the author's alone are optional per film; a film is on a list once", () => {
-  assert.deepEqual(parseList({ title: " Westerns ", items: [{ film_id: 3114 }, { film_id: 335, note: " twice ", rating: 9, tags: ["#Leone", "leone", " wide  screen "], active: false, watched: true, private_note: " lend it " }] }), {
+test("list: a title is required; note, commentary, rating, tags and what is the author's alone are optional per film; a film is on a list once", () => {
+  assert.deepEqual(parseList({ title: " Westerns ", items: [{ film_id: 3114 }, { film_id: 335, note: " twice ", commentary: " One.\n\nTwo. ", rating: 9, tags: ["#Leone", "leone", " wide  screen "], active: false, watched: true, private_note: " lend it " }] }), {
     title: "Westerns", intro: null, published: false,
-    items: [{ film_id: 3114, note: null, rating: null, tags: [], active: true, watched: false, private_note: null }, { film_id: 335, note: "twice", rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, private_note: "lend it" }],
+    items: [{ film_id: 3114, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, private_note: null }, { film_id: 335, note: "twice", commentary: "One.\n\nTwo.", rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, private_note: "lend it" }],
   });
   assert.equal(field(() => parseList({ title: " " })), "title");
   assert.equal(field(() => parseList({ title: "x", items: [{ film_id: 1 }, { film_id: 1 }] })), "items.1");
@@ -53,18 +53,17 @@ test("timecode: typed as h:mm:ss, m:ss or seconds, kept as seconds", () => {
   for (const bad of ["1:75:00", "abc", "1:2:3:4", -1, 1.5, 90000]) assert.equal(field(() => parseTimecode(bad)), "timecode");
 });
 
-test("article: related to any number of films and lists, also none", () => {
-  assert.deepEqual(parseArticle({}), { title: "", body: { blocks: [] }, published: false, spoilers: false, films: [], lists: [] });
-  assert.deepEqual(parseArticle({ title: "Ford", published: true, films: [3114, 3114, 11697], lists: ["abcdefgh2345"] }).films, [3114, 11697]);
+test("article: names any number of films, also none", () => {
+  assert.deepEqual(parseArticle({}), { title: "", body: { blocks: [] }, published: false, spoilers: false, films: [] });
+  assert.deepEqual(parseArticle({ title: "Ford", published: true, films: [3114, 3114, 11697] }).films, [3114, 11697]);
   assert.equal(parseArticle({ spoilers: true }).spoilers, true);
   assert.equal(field(() => parseArticle({ films: ["x"] })), "films");
-  assert.equal(field(() => parseArticle({ lists: ["UPPER"] })), "lists");
 });
 
 test("import: a list of films or one under films; a film needs a title or a tmdb id; at most 200; mistakes are named with their place", () => {
   assert.deepEqual(parseImport({ films: [{ name: " Stagecoach ", year: 1939, in_library: true }, { tmdb: 3114, rating: 10, tags: ["Ford"], watched: true, public: false, private_note: " mine " }] }), [
-    { title: "Stagecoach", year: 1939, tmdb: null, note: null, rating: null, tags: [], active: true, watched: false, private_note: null },
-    { title: null, year: null, tmdb: 3114, note: null, rating: 10, tags: ["Ford"], active: false, watched: true, private_note: "mine" },
+    { title: "Stagecoach", year: 1939, tmdb: null, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, private_note: null },
+    { title: null, year: null, tmdb: 3114, note: null, commentary: null, rating: 10, tags: ["Ford"], active: false, watched: true, private_note: "mine" },
   ]);
   assert.equal(parseImport([{ title: "Rio Bravo" }]).length, 1);
   assert.equal(field(() => parseImport({ movies: [] })), "films");

@@ -95,7 +95,7 @@ export function Import({ open, onClose, taken, room, onAdd }: { open: boolean; o
         try {
           const film = (await api<{ film: Film }>("POST", "/api/me/films", { id: r.pick })).film;
           seen.add(film.id);
-          items.push({ film, note: r.entry.note, rating: r.entry.rating, tags: r.entry.tags, active: r.entry.active, watched: r.entry.watched, private_note: r.entry.private_note });
+          items.push({ film, note: r.entry.note, commentary: r.entry.commentary, rating: r.entry.rating, tags: r.entry.tags, active: r.entry.active, watched: r.entry.watched, private_note: r.entry.private_note });
         } catch (e) { lost.push(`${named(r.entry)}: ${(e as Error).message}`); }
         if (mine !== run.current) return;
         await pause();

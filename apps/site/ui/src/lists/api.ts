@@ -12,20 +12,20 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 
 export interface User { id: string; email: string; name: string }
 export interface SearchHit { id: number; title: string; original_title: string | null; year: number | null; poster_path: string | null }
-export interface Item { film: Film; note: string | null; rating: number | null; tags: string[] }
+/** `commentary`: longer than the note, the author on the film on this list; readers open it on the entry. */
+export interface Item { film: Film; note: string | null; commentary: string | null; rating: number | null; tags: string[] }
 /** An entry as its author has it: with what is theirs alone (on the public list or hidden, watched, a private note). */
 export interface OwnItem extends Item { active: boolean; watched: boolean; private_note: string | null }
-export interface ListSummary { id: string; title: string; cover: string | null; published: boolean; updated_at: string; films: number; shown: number; articles: number }
+export interface ListSummary { id: string; title: string; cover: string | null; published: boolean; updated_at: string; films: number; shown: number }
 export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string }; items: OwnItem[] }
-export interface ArticleSummary { id: string; title: string; published: boolean; updated_at: string; films: { id: number; title: string; year: number | null }[]; lists: number; stills: number }
-export interface EditableArticle { article: { id: string; title: string; body: Doc; spoilers: boolean; published: boolean; updated_at: string }; films: Film[]; lists: string[] }
+export interface ArticleSummary { id: string; title: string; published: boolean; updated_at: string; films: { id: number; title: string; year: number | null }[]; stills: number }
+export interface EditableArticle { article: { id: string; title: string; body: Doc; spoilers: boolean; published: boolean; updated_at: string }; films: Film[] }
 /** A still as the library lists it. */
 export interface Still { id: string; film_id: number; film_title: string; film_year: number | null; width: number; height: number; bytes: number; caption: string | null; timecode: number | null; used: number }
 /** A still as a page shows it. */
 export interface StillInfo { id: string; film_id: number; film_title: string; film_year: number | null; width: number; height: number; caption: string | null; timecode: number | null }
-export interface Ref { id: string; title: string; spoilers?: boolean }
-export interface PublicList { list: { id: string; title: string; intro: string | null; cover: string | null; author: string; published: boolean; published_at: string | null; updated_at: string }; items: (Item & { articles: Ref[] })[]; articles: Ref[] }
-export interface PublicArticle { article: { id: string; title: string; body: Doc; author: string; published: boolean; spoilers: boolean; published_at: string | null; updated_at: string }; films: Film[]; lists: Ref[]; stills: Record<string, StillInfo> }
+export interface PublicList { list: { id: string; title: string; intro: string | null; cover: string | null; author: string; published: boolean; published_at: string | null; updated_at: string }; items: Item[] }
+export interface PublicArticle { article: { id: string; title: string; body: Doc; author: string; published: boolean; spoilers: boolean; published_at: string | null; updated_at: string }; films: Film[]; stills: Record<string, StillInfo> }
 
 /** The editors save by themselves this often, when something changed. */
 export const AUTOSAVE_MS = 60_000;

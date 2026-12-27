@@ -9,6 +9,7 @@ export const LIST_LIMITS = {
   title: 160,
   intro: 2000,
   note: 2000,
+  commentary: 6000,
   items: 500,
   tags: 12,
   tag: 40,
@@ -175,6 +176,8 @@ export function stillIds(doc: Doc): string[] {
 export interface ListItemInput {
   film_id: number;
   note: string | null;
+  /** Longer than the note: what the author has to say about the film on this list, in paragraphs. Readers open it on the entry. */
+  commentary: string | null;
   rating: number | null;
   tags: string[];
   /** On the public list. A hidden entry stays on the list for its author and is left out of everything public. */
@@ -239,7 +242,7 @@ export function parseList(v: unknown): ListInput {
       if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number of half stars, 1 to ${RATING_MAX}`);
       rating = it.rating;
     }
-    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
+    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), commentary: text(it.commentary, `${f}.commentary`, LIST_LIMITS.commentary), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
   return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items };
 }
@@ -252,10 +255,8 @@ export interface ArticleInput {
   published: boolean;
   /** Spoiler alert: the page shows the article only after the reader said they know. */
   spoilers: boolean;
-  /** The films it is about: any number, also none. */
+  /** The films it names: any number, also none. */
   films: number[];
-  /** The author's lists it belongs to: any number, also none. */
-  lists: string[];
 }
 
 export function parseArticle(v: unknown): ArticleInput {
@@ -267,14 +268,7 @@ export function parseArticle(v: unknown): ArticleInput {
   const rawFilms = v.films === undefined || v.films === null ? [] : v.films;
   if (!Array.isArray(rawFilms) || rawFilms.length > LIST_LIMITS.relations) throw new SubmissionError("films", "films must be a list");
   for (const f of rawFilms) { const id = filmId(f, "films"); if (!films.includes(id)) films.push(id); }
-  const lists: string[] = [];
-  const rawLists = v.lists === undefined || v.lists === null ? [] : v.lists;
-  if (!Array.isArray(rawLists) || rawLists.length > LIST_LIMITS.relations) throw new SubmissionError("lists", "lists must be a list");
-  for (const l of rawLists) {
-    if (typeof l !== "string" || !SHORT_ID.test(l)) throw new SubmissionError("lists", "unknown list");
-    if (!lists.includes(l)) lists.push(l);
-  }
-  return { title, body: parseDoc(v.body ?? EMPTY_DOC), published, spoilers: v.spoilers === true, films, lists };
+  return { title, body: parseDoc(v.body ?? EMPTY_DOC), published, spoilers: v.spoilers === true, films };
 }
 
 // ---------- Importing films into a list ----------
@@ -288,6 +282,7 @@ export interface ImportEntry {
   year: number | null;
   tmdb: number | null;
   note: string | null;
+  commentary: string | null;
   rating: number | null;
   tags: string[];
   active: boolean;
@@ -298,7 +293,7 @@ export interface ImportEntry {
 /**
  * The films of an import: JSON that is a list of films, or an object with one under `films`. A film
  * is `{ title, year }` (`name` is read as the title, since exports of other tools say that) or
- * `{ tmdb }`; `note`, `rating` (half stars, 1 to 10), `tags`, `watched`, `public` and `private_note`
+ * `{ tmdb }`; `note`, `commentary`, `rating` (half stars, 1 to 10), `tags`, `watched`, `public` and `private_note`
  * are optional. Strict about its shape, so a mistake is named with its place instead of half a list
  * coming in.
  */
@@ -323,7 +318,7 @@ export function parseImport(v: unknown): ImportEntry[] {
       if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number of half stars, 1 to ${RATING_MAX}`);
       rating = it.rating;
     }
-    return { title, year, tmdb, note: text(it.note, `${f}.note`, LIST_LIMITS.note), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.public !== false && it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
+    return { title, year, tmdb, note: text(it.note, `${f}.note`, LIST_LIMITS.note), commentary: text(it.commentary, `${f}.commentary`, LIST_LIMITS.commentary), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.public !== false && it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
 }
 

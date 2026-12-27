@@ -1,16 +1,15 @@
 /**
- * One article as its author writes it: the title, what it is related to (any films, any of the
- * author's lists, or nothing), the editor, and next to it the article as readers will see it. The
+ * One article as its author writes it: the title, the films it names (any number, or none), the editor, and next to it the article as readers will see it. The
  * preview can be hidden (kept in localStorage); shown, it follows the caret: it scrolls to the block
  * that is being written, as far as that block shows in it. Saved by the button and by itself once a minute.
  * An article is a draft until its author publishes it; like a list, a published one is saved as it
  * is, so its changes are public with the next save.
  */
-import { Banner, Button, Checkbox, Chip, Field, Spinner, StateBadge, TextInput } from "@openclapper/home-ui";
+import { Banner, Button, Checkbox, Field, Spinner, StateBadge, TextInput } from "@openclapper/home-ui";
 import { type Doc, type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
-import { api, AUTOSAVE_MS, type EditableArticle, type ListSummary, type Still, type StillInfo } from "./api.ts";
+import { api, AUTOSAVE_MS, type EditableArticle, type Still, type StillInfo } from "./api.ts";
 import { Editor } from "./Editor.tsx";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { DocView, Poster } from "./parts.tsx";
@@ -18,7 +17,6 @@ import { ME, navigate } from "./route.ts";
 
 export function ArticleEditor({ id }: { id: string }) {
   const [data, setData] = useState<EditableArticle | null>(null);
-  const [lists, setLists] = useState<ListSummary[]>([]);
   const [library, setLibrary] = useState<Still[]>([]);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,7 +62,6 @@ export function ArticleEditor({ id }: { id: string }) {
   useEffect(() => {
     Promise.all([
       api<EditableArticle>("GET", `/api/me/articles/${id}`).then(setData),
-      api<{ lists: ListSummary[] }>("GET", "/api/me/lists").then((r) => setLists(r.lists)),
       api<{ stills: Still[] }>("GET", "/api/me/stills").then((r) => setLibrary(r.stills)),
     ]).catch((e: Error) => setError(e.message));
   }, [id]);
@@ -78,7 +75,7 @@ export function ArticleEditor({ id }: { id: string }) {
     setBusy(true);
     const sent = version.current;
     try {
-      const saved = await api<EditableArticle>("PUT", `/api/me/articles/${id}`, { title: article.title, body: article.body, published, spoilers: article.spoilers, films: films.map((f) => f.id), lists: data.lists });
+      const saved = await api<EditableArticle>("PUT", `/api/me/articles/${id}`, { title: article.title, body: article.body, published, spoilers: article.spoilers, films: films.map((f) => f.id) });
       // The editor keeps its own text, and what was typed while the save ran stays; only what the save decided comes back.
       stand(saved);
       setDirty(version.current !== sent);
@@ -92,7 +89,7 @@ export function ArticleEditor({ id }: { id: string }) {
     if (!confirm("Delete this article? Its stills stay in the library.")) return;
     try { await api("DELETE", `/api/me/articles/${id}`); navigate(`${ME}articles`); } catch (e) { setError((e as Error).message); }
   };
-  // The stills of the related films come first in the picker.
+  // The stills of the films the article names come first in the picker.
   const related = new Set(films.map((f) => f.id));
   const ordered = [...library.filter((s) => related.has(s.film_id)), ...library.filter((s) => !related.has(s.film_id))];
   const stills: Record<string, StillInfo> = Object.fromEntries(library.map((s) => [s.id, s]));
@@ -113,15 +110,9 @@ export function ArticleEditor({ id }: { id: string }) {
       <Checkbox checked={article.spoilers} onChange={(spoilers) => change({ article: { ...article, spoilers } })}>Spoiler alert: readers see a warning first and the article only after they confirm</Checkbox>
       <div class="l-relate">
         <section class="l-panel">
-          <h3>Related films <span class="oc-meta">· optional, any number</span></h3>
+          <h3>Films <span class="oc-meta">· the films this article names; optional, any number</span></h3>
           {films.map((f: Film) => <div class="l-row" key={f.id}><Poster film={f} size="sm" /><div class="l-row__grow"><div class="l-row__t1">{f.title}</div><div class="l-row__t2 oc-tnum">{[f.year, f.directors.join(", ")].filter(Boolean).join(" · ")}</div></div><Button variant="quiet" size="sm" onClick={() => change({ films: films.filter((x) => x.id !== f.id) })}>Remove</Button></div>)}
-          <FilmSearch label="Relate a film" taken={films.map((f) => f.id)} onPick={(film) => change({ films: [...films, film] })} />
-        </section>
-        <section class="l-panel">
-          <h3>Related lists <span class="oc-meta">· optional, any number</span></h3>
-          {lists.length === 0 && <p class="oc-meta">You have no lists yet.</p>}
-          <div class="chips">{lists.map((l) => <Chip key={l.id} selected={data.lists.includes(l.id)} onToggle={() => change({ lists: data.lists.includes(l.id) ? data.lists.filter((x) => x !== l.id) : [...data.lists, l.id] })}>{l.title}</Chip>)}</div>
-          <p class="oc-meta">A list shows this article under each of its films that the article is related to. Related to a list but to none of its films, it is linked once for the whole list.</p>
+          <FilmSearch label="Name a film" taken={films.map((f) => f.id)} onPick={(film) => change({ films: [...films, film] })} />
         </section>
       </div>
       <div class={preview ? "l-edit" : "l-edit l-edit--one"}>
