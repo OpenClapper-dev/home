@@ -46,6 +46,25 @@ importers:
         specifier: 4.1.11
         version: 4.1.11(@types/node@22.20.5)(vite@7.3.7(@types/node@22.20.5))
 
+  apps/specimen:
+    dependencies:
+      '@openclapper/home-ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@openclapper/home-vocab':
+        specifier: workspace:*
+        version: link:../../packages/vocab
+      preact:
+        specifier: ^10.27.0
+        version: 10.29.8
+    devDependencies:
+      '@preact/preset-vite':
+        specifier: ^2.10.0
+        version: 2.10.6(@babel/core@7.29.7)(preact@10.29.8)(rollup@4.64.12)(vite@7.3.7(@types/node@22.20.5))
+      vite:
+        specifier: ^7.0.0
+        version: 7.3.7(@types/node@22.20.5)
+
   packages/ui:
     devDependencies:
       preact:

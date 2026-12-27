@@ -22,6 +22,10 @@ The same script copies the site's marks from core's `assets/marks` into
 application marks on the front page) and makes the one file that is the site's own,
 `community.svg`: core's Studio mark with the people glyph cut from the board.
 
+It also copies the specimen app's shell and cards from core's `apps/specimen` into `apps/specimen`
+(`docs/development.md`, "The specimen app"). Copy from a core checkout at one commit: the design
+system and the specimen's cards have to be of the same version.
+
 The rules of the system are core's (`packages/design/GUIDELINES.md` there). The ones that matter
 most on a page: semantic tokens only, never a hex value or a primitive ramp; both themes high
 contrast; a state is never colour alone (a badge has an icon, a selected chip a check); every
