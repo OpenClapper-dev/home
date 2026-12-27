@@ -4,9 +4,10 @@
  * for the invites; and the site's users (issues #16, #33), whom only the owner makes. Nothing here is
  * reachable without the Access JWT (index.ts).
  */
-import { mailPasswordLink, NO_PASSWORD } from "./auth.ts";
+import { loginKeys } from "./auth.ts";
 import { assertEnum, HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx } from "./index.ts";
+import { hashPassword, passwordProblem } from "./password.ts";
 
 export const STATUSES = ["new", "seen", "done"] as const;
 export const PER_PAGE = 50;
@@ -97,38 +98,47 @@ export function registerAdmin(router: Router<Ctx>) {
     return r.meta.changes ? json({ ok: true }) : json({ error: "not found" }, 404);
   });
 
-  /** The site's users with what they made, and whether each has set a password yet. No password ever leaves the database. */
+  /** The site's users with what they made. No password ever leaves the database. */
   router.on("GET", "/admin/api/users", async ({ env }) => {
-    const { results } = await env.DB.prepare("SELECT u.id, u.email, u.name, u.created_at, u.password_hash != ?1 AS password_set, (SELECT count(*) FROM lists l WHERE l.user_id = u.id) AS lists, (SELECT count(*) FROM articles a WHERE a.user_id = u.id) AS articles FROM users u ORDER BY u.created_at").bind(NO_PASSWORD).all<Record<string, unknown>>();
-    return json({ users: results.map((u) => ({ ...u, password_set: u.password_set === 1 })) });
+    const { results } = await env.DB.prepare("SELECT u.id, u.email, u.name, u.created_at, (SELECT count(*) FROM lists l WHERE l.user_id = u.id) AS lists, (SELECT count(*) FROM articles a WHERE a.user_id = u.id) AS articles FROM users u ORDER BY u.created_at").all();
+    return json({ users: results });
   });
 
   /**
-   * JSON { email, name }: a new user, made by the owner. The name must be free, whatever its case:
-   * it is who an author is on the site.
-   * It has no password: a mail carries the link to set one. `mailed: false` when that mail failed; the account stands, and the link can be sent again.
+   * JSON { email, name, password }: a new user, made by the owner, who can sign in at once. The name
+   * must be free, whatever its case: it is who an author is on the site. The owner passes the
+   * password on himself; nothing is mailed (#44).
    */
-  router.on("POST", "/admin/api/users", async (ctx) => {
-    const { env, request } = ctx;
-    const b = await readJson<{ email?: unknown; name?: unknown }>(request);
+  router.on("POST", "/admin/api/users", async ({ env, request }) => {
+    const b = await readJson<{ email?: unknown; name?: unknown; password?: unknown }>(request);
     const email = typeof b.email === "string" ? b.email.trim() : "";
     const name = typeof b.name === "string" ? b.name.trim() : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) return json({ error: "this does not look like an email address", field: "email" }, 400);
     if (!name || name.length > 80) return json({ error: "a name of at most 80 characters is required", field: "name" }, 400);
+    const problem = passwordProblem(b.password);
+    if (problem) return json({ error: problem, field: "password" }, 400);
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email = ?1").bind(email).first()) return json({ error: "a user with this email exists", field: "email" }, 409);
     if (await env.DB.prepare("SELECT 1 FROM users WHERE lower(name) = lower(?1)").bind(name).first()) return json({ error: "this name is taken", field: "name" }, 409);
     const user = { id: crypto.randomUUID(), email, name, created_at: new Date().toISOString() };
-    await env.DB.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(user.id, email, name, NO_PASSWORD, user.created_at).run();
-    let mailed = true;
-    try { await mailPasswordLink(ctx, user, "created"); } catch (err) { console.error("account mail failed", err); mailed = false; }
-    return json({ user, mailed }, 201);
+    await env.DB.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(user.id, email, name, await hashPassword(b.password as string), user.created_at).run();
+    return json({ user }, 201);
   });
 
-  /** Mails the user a (new) link to set a password. The current password and sessions stay until a new one is set. */
-  router.on("POST", "/admin/api/users/:id/password", async (ctx, { id }) => {
-    const user = await ctx.env.DB.prepare("SELECT id, email, name, password_hash FROM users WHERE id = ?1").bind(id).first<{ id: string; email: string; name: string; password_hash: string }>();
+  /**
+   * JSON { password }: a new password for the user, set by the owner. Every session of the user ends,
+   * and failed sign-ins counted for the email are forgotten, so whoever was locked out gets in.
+   */
+  router.on("POST", "/admin/api/users/:id/password", async ({ env, request }, { id }) => {
+    const b = await readJson<{ password?: unknown }>(request);
+    const user = await env.DB.prepare("SELECT id, email FROM users WHERE id = ?1").bind(id).first<{ id: string; email: string }>();
     if (!user) throw new HttpError(404, "not found");
-    try { await mailPasswordLink(ctx, user, user.password_hash === NO_PASSWORD ? "created" : "reset"); } catch (err) { console.error("account mail failed", err); throw new HttpError(502, "the mail could not be sent; try again in a few minutes"); }
+    const problem = passwordProblem(b.password);
+    if (problem) return json({ error: problem, field: "password" }, 400);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1").bind(id, await hashPassword(b.password as string)),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id),
+      env.DB.prepare("DELETE FROM login_failures WHERE key = ?1").bind((await loginKeys(user.email, null))[0].key),
+    ]);
     return json({ ok: true });
   });
 }

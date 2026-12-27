@@ -41,30 +41,6 @@ export async function sendConfirmation(mailer: Mailer, env: { MAIL_FROM: string;
 }
 
 /**
- * The mail that comes with an account: the owner made the account, or sends the link for a new
- * password. It carries the one link through which the password is set; no password is
- * ever mailed or shown.
- */
-export async function sendAccountMail(mailer: Mailer, env: { MAIL_FROM: string; SITE_URL: string }, to: string, name: string, link: string, kind: "created" | "reset"): Promise<void> {
-  const say = {
-    created: { subject: "An account at openclapper.org was made for you", lines: [`An account at openclapper.org was made for you, ${name}.`, "Set your password to sign in:", "After that you can keep film lists, write articles and collect stills."], button: "Set my password" },
-    reset: { subject: "Set a new password for your OpenClapper account", lines: [`Here is the link to set a new password for your OpenClapper account, ${name}.`, "Set a new password:", "Your current password keeps working until you set a new one."], button: "Set a new password" },
-  }[kind];
-  const fine = "The link works once, for 7 days. If you did not expect this mail, ignore it.";
-  const text = [say.lines[0], "", say.lines[1], link, "", say.lines[2], "", fine, "", "openclapper.org"].join("\n");
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#141415">
-<p>${escapeHtml(say.lines[0])}</p>
-<p>${escapeHtml(say.lines[1])}</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#0B45D9;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">${say.button}</a></p>
-<p style="color:#52524F;font-size:14px">Or open this link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
-<p>${escapeHtml(say.lines[2])}</p>
-<p style="color:#52524F;font-size:14px">${escapeHtml(fine)}</p>
-<p style="color:#52524F;font-size:14px">openclapper.org</p>
-</body></html>`;
-  await mailer.send({ to, from: env.MAIL_FROM, subject: say.subject, text, html });
-}
-
-/**
  * The link that confirms that an address goes from the notification list. It
  * leads to a page with a button: opening it deletes nothing (src/deletion.ts).
  */

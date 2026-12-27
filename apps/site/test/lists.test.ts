@@ -17,8 +17,6 @@ const SHELL = '<!doctype html><html><head><title>OpenClapper</title><meta proper
 const assets = { fetch: async () => new Response(SHELL, { headers: { "content-type": "text/html; charset=utf-8" } }) } as unknown as Fetcher;
 const sent: { to: string; subject: string; text: string }[] = [];
 const mailer: Mailer = { async send(m) { sent.push({ to: m.to, subject: m.subject, text: m.text }); return { id: "m" }; } };
-/** The token in the password link of the last mail to this address. */
-const linkToken = (to: string) => [...sent].reverse().find((m) => m.to === to)!.text.match(/\/me\/password\/(\S+)/)![1];
 const base: Env = { ...env, MAILER: mailer, ASSETS: assets, ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "", SITE_URL: "https://openclapper.example", MAIL_FROM: "x", TURNSTILE_SECRET: "secret", ADMIN_DEV_BYPASS: "true", TMDB_TOKEN: "tmdb-token" };
 
 interface Opts { cookie?: string; body?: unknown; raw?: Uint8Array; host?: string; headers?: Record<string, string>; env?: Env }
@@ -36,12 +34,11 @@ async function json<T = Record<string, any>>(res: Promise<Response>, status: num
 }
 const admin = (method: string, path: string, body?: unknown) => call(method, path, { body, host: "localhost:8790" });
 
-/** A user made by the owner, who set a password through the link in the mail and is signed in by that. */
+/** A user made by the owner, with a password, and signed in. */
 async function signedIn(email = "andrea@example.test", name = "Andrea") {
-  const made = await json(admin("POST", "/admin/api/users", { email, name }), 201);
-  expect(made.mailed).toBe(true);
   const password = `a-long-password-for-${name}`;
-  const res = await call("POST", `/api/auth/password-link/${linkToken(email)}`, { body: { password } });
+  const made = await json(admin("POST", "/admin/api/users", { email, name, password }), 201);
+  const res = await call("POST", "/api/auth/login", { body: { email, password } });
   expect(res.status).toBe(200);
   const cookie = res.headers.get("set-cookie")!;
   expect(cookie).toContain("HttpOnly; Secure; SameSite=Lax");
@@ -74,7 +71,7 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
@@ -88,32 +85,18 @@ async function addStill(cookie: string, film_id: number, caption?: string): Prom
 }
 
 describe("users and sessions", () => {
-  test("only the owner creates users; a mailed link sets the password, once; one answer for a wrong password and an unknown email", async () => {
+  test("only the owner makes users, with their password, and nothing is mailed; one answer for a wrong password and an unknown email", async () => {
     await json(call("GET", "/admin/api/users"), 401);
-    expect((await json(admin("POST", "/admin/api/users", { email: "nope", name: "x" }), 400)).field).toBe("email");
-    expect((await json(admin("POST", "/admin/api/users", { email: "a@example.test", name: " " }), 400)).field).toBe("name");
+    await json(call("POST", "/admin/api/users", { body: { email: "a@example.test", name: "A", password: "a-long-password" } }), 401);
+    expect((await json(admin("POST", "/admin/api/users", { email: "nope", name: "x", password: "a-long-password" }), 400)).field).toBe("email");
+    expect((await json(admin("POST", "/admin/api/users", { email: "a@example.test", name: " ", password: "a-long-password" }), 400)).field).toBe("name");
+    expect((await json(admin("POST", "/admin/api/users", { email: "a@example.test", name: "A", password: "short" }), 400)).field).toBe("password");
+    expect((await json(admin("POST", "/admin/api/users", { email: "a@example.test", name: "A" }), 400)).field).toBe("password");
     const me = await signedIn();
-    // No password is made or shown: the mail carries a link, which worked once.
-    expect([sent[0].to, sent[0].subject]).toEqual(["andrea@example.test", "An account at openclapper.org was made for you"]);
-    const used = linkToken("andrea@example.test");
-    await json(call("GET", `/api/auth/password-link/${used}`), 404);
-    await json(call("POST", `/api/auth/password-link/${used}`, { body: { password: "another-long-password" } }), 404);
-    await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: me.password } }), 200);
-    // An account that has no password yet cannot be signed in to, and its link says whom it is for.
-    const made = await json(admin("POST", "/admin/api/users", { email: "new@example.test", name: "New" }), 201);
-    await json(call("POST", "/api/auth/login", { body: { email: "new@example.test", password: "!" } }), 401);
-    expect(await json(call("GET", `/api/auth/password-link/${linkToken("new@example.test")}`), 200)).toEqual({ name: "New", email: "new@example.test" });
-    expect((await json(call("POST", `/api/auth/password-link/${linkToken("new@example.test")}`, { body: { password: "short" } }), 400)).field).toBe("password");
-    await json(call("GET", "/api/auth/password-link/not-a-token"), 404);
-    // A failed mail leaves the account, and says so.
-    const broken: Env = { ...base, MAILER: { async send() { throw new Error("quota"); } } };
-    expect((await json(call("POST", "/admin/api/users", { body: { email: "late@example.test", name: "Late" }, host: "localhost:8790", env: broken }), 201)).mailed).toBe(false);
-    await json(call("POST", `/admin/api/users/${made.user.id}/password`, { host: "localhost:8790", env: broken }), 502);
-    expect((await json(admin("GET", "/admin/api/users"), 200)).users.map((u: any) => [u.email, u.password_set]).sort()).toEqual([["andrea@example.test", true], ["late@example.test", false], ["new@example.test", false]]);
-    await env.DB.prepare("DELETE FROM users WHERE email != 'andrea@example.test'").run();
-    expect((await json(admin("POST", "/admin/api/users", { email: "ANDREA@example.test", name: "Twice" }), 409)).field).toBe("email");
+    expect(sent).toHaveLength(0);
+    expect((await json(admin("POST", "/admin/api/users", { email: "ANDREA@example.test", name: "Twice", password: "a-long-password" }), 409)).field).toBe("email");
     // A name is one user's alone, whatever its case.
-    expect((await json(admin("POST", "/admin/api/users", { email: "second@example.test", name: "andrea" }), 409)).field).toBe("name");
+    expect((await json(admin("POST", "/admin/api/users", { email: "second@example.test", name: "andrea", password: "a-long-password" }), 409)).field).toBe("name");
     const wrong = await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: "wrong-password" } }), 401);
     const unknown = await json(call("POST", "/api/auth/login", { body: { email: "nobody@example.test", password: "wrong-password" } }), 401);
     expect(wrong.error).toBe(unknown.error);
@@ -121,45 +104,34 @@ describe("users and sessions", () => {
     expect((await json(call("GET", "/api/me", { cookie: me.cookie }), 200)).user).toEqual({ id: me.id, email: "andrea@example.test", name: "Andrea" });
     await json(call("GET", "/api/me"), 401);
     await json(call("GET", "/api/me", { cookie: "not-a-session" }), 401);
-    // Only the hash of the token is stored.
+    // Only the hash of the token is stored, and of the password.
     expect((await env.DB.prepare("SELECT id FROM sessions").first<{ id: string }>())!.id).not.toBe(me.cookie);
+    expect((await env.DB.prepare("SELECT password_hash FROM users").first<{ password_hash: string }>())!.password_hash).toMatch(/^pbkdf2-sha256\$/);
     const users = await json(admin("GET", "/admin/api/users"), 200);
-    expect(users.users.map((u: any) => [u.email, u.lists, u.password_hash])).toEqual([["andrea@example.test", 0, undefined]]);
-  });
-  test("changing the password needs the current one and ends the other sessions; signing out ends this one", async () => {
-    const me = await signedIn();
-    const other = (await call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: me.password } })).headers.get("set-cookie")!.match(new RegExp(`${COOKIE}=([^;]+)`))![1];
-    expect((await json(call("POST", "/api/auth/password", { cookie: me.cookie, body: { current: "nope", next: "a-long-new-password" } }), 400)).field).toBe("current");
-    expect((await json(call("POST", "/api/auth/password", { cookie: me.cookie, body: { current: me.password, next: "short" } }), 400)).field).toBe("next");
-    await json(call("POST", "/api/auth/password", { body: { current: me.password, next: "a-long-new-password" } }), 401);
-    await json(call("POST", "/api/auth/password", { cookie: me.cookie, body: { current: me.password, next: "a-long-new-password" } }), 200);
-    await json(call("GET", "/api/me", { cookie: other }), 401);
-    await json(call("GET", "/api/me", { cookie: me.cookie }), 200);
-    await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: me.password } }), 401);
+    expect(users.users.map((u: any) => [u.email, u.name, u.lists, u.articles, u.password_hash])).toEqual([["andrea@example.test", "Andrea", 0, 0, undefined]]);
+    // Signing out ends the session.
     const out = await call("POST", "/api/auth/logout", { cookie: me.cookie });
     expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
     await json(call("GET", "/api/me", { cookie: me.cookie }), 401);
   });
-  test("a new password comes through a mailed link, the old one working until then; a link works once and for seven days", async () => {
+  test("the owner sets a new password in the admin view: the old one stops, every session ends; a user cannot change it", async () => {
     const me = await signedIn();
-    await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
-    expect(sent[sent.length - 1].subject).toBe("Set a new password for your OpenClapper account");
-    await json(admin("POST", "/admin/api/users/nobody/password"), 404);
-    await json(call("GET", "/api/me", { cookie: me.cookie }), 200); // nothing ends before the new password is set
-    const first = linkToken("andrea@example.test");
-    await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
-    await json(call("GET", `/api/auth/password-link/${first}`), 404); // a newer link replaces the one before
-    const set = await call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "the-new-long-password" } });
-    const again = set.headers.get("set-cookie")!.match(new RegExp(`${COOKIE}=([^;]+)`))![1];
+    const set = (id: string, password?: unknown) => admin("POST", `/admin/api/users/${id}/password`, { password });
+    await json(call("POST", `/admin/api/users/${me.id}/password`, { body: { password: "the-new-long-password" } }), 401);
+    await json(set("nobody", "the-new-long-password"), 404);
+    expect((await json(set(me.id, "short"), 400)).field).toBe("password");
+    expect((await json(set(me.id), 400)).field).toBe("password");
+    await json(call("GET", "/api/me", { cookie: me.cookie }), 200); // nothing changed yet
+    await json(set(me.id, "the-new-long-password"), 200);
     await json(call("GET", "/api/me", { cookie: me.cookie }), 401);
     await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: me.password } }), 401);
-    await json(call("GET", "/api/me", { cookie: again }), 200);
-    // A link past its seven days sets nothing.
-    await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
-    await env.DB.prepare("UPDATE password_links SET expires_at = ?1").bind(new Date(Date.now() - 1000).toISOString()).run();
-    await json(call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "yet-another-long-password" } }), 404);
+    await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: "the-new-long-password" } }), 200);
+    // The routes a user changed or set a password through are gone.
+    await json(call("POST", "/api/auth/password", { cookie: me.cookie, body: { current: "the-new-long-password", next: "another-long-password" } }), 404);
+    await json(call("GET", "/api/auth/password-link/aaaaaaaaaaaaaaaaaaaaaaaa"), 404);
+    expect(sent).toHaveLength(0);
   });
-  test("failed sign-ins are counted per email and per address; past the limit nothing is tried for 15 minutes, and the mailed link still lets the owner in", async () => {
+  test("failed sign-ins are counted per email and per address; past the limit nothing is tried for 15 minutes, and a password set by the owner lets the user in", async () => {
     const me = await signedIn();
     const login = (email: string, password: string, ip?: string) => call("POST", "/api/auth/login", { body: { email, password }, headers: ip ? { "cf-connecting-ip": ip } : {} });
     for (let i = 0; i < LOGIN_LIMITS.email; i++) await json(login("Andrea@example.test", "wrong-password"), 401);
@@ -187,12 +159,11 @@ describe("users and sessions", () => {
     await json(login("andrea@example.test", me.password, "203.0.113.7"), 429);
     await json(login("andrea@example.test", me.password, "203.0.113.8"), 200);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM login_failures WHERE key LIKE 'i:%' AND length(key) = 66").first<{ n: number }>())!.n).toBe(LOGIN_LIMITS.ip);
-    // Locked out, the owner of the address gets in through the mailed link, and the count is gone.
+    // Locked out, the user gets in with a password the owner sets, and the count is gone.
     for (let i = 0; i < LOGIN_LIMITS.email; i++) await json(login("andrea@example.test", "wrong-password"), 401);
     await json(login("andrea@example.test", me.password), 429);
-    await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
-    await json(call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "set-through-the-link" } }), 200);
-    await json(login("andrea@example.test", "set-through-the-link"), 200);
+    await json(admin("POST", `/admin/api/users/${me.id}/password`, { password: "set-by-the-owner" }), 200);
+    await json(login("andrea@example.test", "set-by-the-owner"), 200);
   }, 30_000); // some 60 password hashes
   test("a change sent by another site's page is refused", async () => {
     const me = await signedIn();

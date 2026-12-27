@@ -28,7 +28,7 @@ The owner talks to you in English.
 
 - **The design system is a copy.** `packages/ui/src/design` comes from core's `packages/design`; change it there and run `node scripts/sync-design.mjs`, never edit it here. `site.css`, `components.tsx` and `theme.ts` beside it are this repository's own (`docs/design.md`).
 - **Shared rules go in `packages/vocab`** and the Worker validates with them.
-- **No registration, no review, no community page** (#33): the site's users are made by the owner in `/admin`; an article is a draft until its author publishes it; nothing on the site links to a list or an article.
+- **No registration, no review, no community page** (#33): the site's users are made by the owner in `/admin`, with their password, and nothing about an account is mailed (#44); an article is a draft until its author publishes it; nothing on the site links to a list or an article.
 - **Nothing from another origin before the reader asks**: a page loads TMDB's posters and, on the forms, Turnstile; a project's film on YouTube only after a click on play (`youtube-nocookie.com`). A new origin goes into the CSP (`public/_headers`) and the privacy page (`teaser.ts`) in the same commit.
 - **Both forms are anonymous and behind Turnstile.** Nothing is stored before siteverify passed. The waiting list is double opt-in; the form never reveals whether an address is on the list.
 - **Migrations**: production is live (first deploy 2026-11-03) and holds real people's addresses. A new numbered file for every change, never edit an applied one, and ask before anything destructive. Production has `0001` only (checked 2026-12-27); `0002` is what 0002 to 0007 came to before any was deployed.

@@ -1,14 +1,14 @@
 /**
- * The site's own users (issues #16, #33): email and password, no registration; the owner makes an
- * account in the admin view (admin.ts). Nobody is given a password: an account starts without one,
- * and a mail carries a link through which its owner sets it (password links). Sessions as in core's authn/sessions.ts: an opaque random token in an
+ * The site's own users (issues #16, #33, #44): email and password, no registration and no mail. The
+ * owner makes an account in the admin view (admin.ts), with its password, and sets a new one there
+ * when it is needed; a user changes nothing about the account themselves. Sessions as in core's
+ * authn/sessions.ts: an opaque random token in an
  * HttpOnly cookie, stored only as its SHA-256, so blocking or signing out works on the next request.
  * These users are separate from the Studio's, and so is the cookie.
  */
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import type { Ctx, Env } from "./index.ts";
-import { sendAccountMail } from "./mail.ts";
-import { burnVerification, hashPassword, passwordProblem, verifyPassword } from "./password.ts";
+import { burnVerification, verifyPassword } from "./password.ts";
 
 export const COOKIE = "openclapper_home_session";
 const DAY_MS = 86_400_000;
@@ -31,39 +31,13 @@ export function shortId(length = 12): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => alphabet[b % alphabet.length]).join("");
 }
 
-/** A hash nothing verifies against: the account has no password yet (its owner sets one through the link in the mail). */
-export const NO_PASSWORD = "!";
-/** How long the link in an account mail works. The mail says 7 days. */
-export const PASSWORD_LINK_TTL_MS = 7 * 86_400_000;
-
-/**
- * Makes the user's link to set a password (the one before stops working) and mails it. A failed
- * mail throws: the caller says so, and the owner can send it again.
- */
-export async function mailPasswordLink(ctx: Pick<Ctx, "env" | "mail">, user: { id: string; email: string; name: string }, kind: "created" | "reset"): Promise<void> {
-  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  const now = Date.now();
-  await ctx.env.DB.batch([
-    ctx.env.DB.prepare("DELETE FROM password_links WHERE user_id = ?1").bind(user.id),
-    ctx.env.DB.prepare("INSERT INTO password_links (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256Hex(token), user.id, new Date(now + PASSWORD_LINK_TTL_MS).toISOString(), new Date(now).toISOString()),
-  ]);
-  await sendAccountMail(ctx.mail, ctx.env, user.email, user.name, `${ctx.env.SITE_URL.replace(/\/$/, "")}/me/password/${token}`, kind);
-}
-
-/** The user a password link belongs to, while it works. */
-async function linkUser(env: Env, token: string): Promise<{ id: string; email: string; name: string } | null> {
-  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
-  const row = await env.DB.prepare("SELECT u.id, u.email, u.name, l.expires_at FROM password_links l JOIN users u ON u.id = l.user_id WHERE l.id = ?1").bind(await sha256Hex(token)).first<{ id: string; email: string; name: string; expires_at: string }>();
-  return row && Date.parse(row.expires_at) > Date.now() ? row : null;
-}
-
 /** Failed sign-ins are counted over this long. */
 export const LOGIN_WINDOW_MS = 15 * 60_000;
 /**
  * How many failures in that time before sign-in is refused: for one email (whoever tries, so a
  * guesser spread over many addresses is slowed too) and, higher, from one address (which may be a
- * whole office). A stranger can lock an email out for the window by failing on purpose; a link
- * to set a password, sent from the admin view, still works then.
+ * whole office). A stranger can lock an email out for the window by failing on purpose; a new
+ * password set in the admin view clears the count.
  */
 export const LOGIN_LIMITS = { email: 10, ip: 30 };
 
@@ -180,45 +154,6 @@ export function registerAuth(router: Router<Ctx>) {
     return json({ ok: true }, 200, { "set-cookie": CLEAR_COOKIE });
   });
 
-  /** JSON { current, next }. The account's other sessions end; this one stays. */
-  router.on("POST", "/api/auth/password", async (ctx) => {
-    const user = await requireUser(ctx);
-    const b = await readJson<{ current?: unknown; next?: unknown }>(ctx.request);
-    const problem = passwordProblem(b.next);
-    if (problem) return json({ error: problem, field: "next" }, 400);
-    const row = await ctx.env.DB.prepare("SELECT password_hash FROM users WHERE id = ?1").bind(user.id).first<{ password_hash: string }>();
-    if (typeof b.current !== "string" || !row || !(await verifyPassword(b.current, row.password_hash)).ok) return json({ error: "the current password is wrong", field: "current" }, 400);
-    await ctx.env.DB.batch([
-      ctx.env.DB.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1").bind(user.id, await hashPassword(b.next as string)),
-      ctx.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1 AND id != ?2").bind(user.id, await sha256Hex(sessionToken(ctx.request)!)),
-    ]);
-    return json({ ok: true });
-  });
-
   router.on("GET", "/api/me", async (ctx) => json({ user: await requireUser(ctx) }));
 
-  /** Whom a password link is for, so the page can say so; 404 once it was used or ran out. */
-  router.on("GET", "/api/auth/password-link/:token", async ({ env }, { token }) => {
-    const user = await linkUser(env, token);
-    if (!user) throw new HttpError(404, "this link does not work any more");
-    return json({ name: user.name, email: user.email });
-  });
-
-  /** JSON { password }: sets it, ends the account's sessions, uses the link up, and signs in. */
-  router.on("POST", "/api/auth/password-link/:token", async ({ env, request }, { token }) => {
-    const b = await readJson<{ password?: unknown }>(request);
-    const user = await linkUser(env, token);
-    if (!user) throw new HttpError(404, "this link does not work any more");
-    const problem = passwordProblem(b.password);
-    if (problem) return json({ error: problem, field: "password" }, 400);
-    await env.DB.batch([
-      env.DB.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1").bind(user.id, await hashPassword(b.password as string)),
-      env.DB.prepare("DELETE FROM password_links WHERE user_id = ?1").bind(user.id),
-      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(user.id),
-      // Whoever has the mail is the owner: failed sign-ins before it do not keep them out.
-      env.DB.prepare("DELETE FROM login_failures WHERE key = ?1").bind((await loginKeys(user.email, null))[0].key),
-    ]);
-    const session = await createSession(env, user.id);
-    return json({ user: { id: user.id, email: user.email, name: user.name } }, 200, { "set-cookie": sessionCookie(session) });
-  });
 }
