@@ -299,6 +299,13 @@ There is none from the site itself: `openclapper.org` is the application's page 
 no page links to a list, an article or a project. Whoever has the address `/list/<id>`, `/article/<id>`
 or `/project/<id>` reads it; the author signs in at `/me`.
 
+**The links** (#37): the author's pages open on "Public now" (`/me/`, `Overview.tsx`): every published
+project, list and article with its address and a button that copies it, and how many drafts there are
+beside them. It reads the three lists the author's pages have anyway (`/api/me/lists`,
+`/api/me/articles`, `/api/me/projects`); there is no route of its own. A shared link has a name and a
+picture before any script ran: the Worker writes `og:title`, and a list's cover or a project's
+thumbnail as `og:image`, into the page (`pages.ts`).
+
 While a public page loads it shows its own shapes drawn as film (`Skeleton.tsx`): a frame of film with
 sprocket holes for the small and many (posters), the projector's countdown leader for a page's
 one large picture. Without motion for whoever asked for less.
@@ -308,5 +315,5 @@ one large picture. Without motion for whoever asked for less.
 | Page | What |
 | --- | --- |
 | `/list/<id>`, `/article/<id>`, `/project/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id`, `/api/articles/:id` or `/api/projects/:id`. The Worker serves the page under the three paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
-| `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/projects`, `/me/projects/<id>`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, my projects and the project editor, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
+| `/me/`, `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/projects`, `/me/projects/<id>`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: what is public with its links, my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, my projects and the project editor, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
 | `/admin/` | the "Users" tab |

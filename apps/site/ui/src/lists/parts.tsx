@@ -33,7 +33,7 @@ function AccountLinks() {
   }, []);
   if (!name) return null;
   return (
-    <a class="l-account" href="/me/lists" title="Your lists, articles and stills">
+    <a class="l-account" href="/me/" title="Your pages">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c.8-3.400 3.600-5 7-5s6.200 1.600 7 5" /></svg>
       {name}
     </a>
