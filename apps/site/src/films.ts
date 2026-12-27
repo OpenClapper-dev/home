@@ -123,7 +123,7 @@ export async function filmsById(env: Env, ids: number[]): Promise<Map<number, Fi
  * more. Without a token nothing is fetched. One failing film does not stop the others.
  */
 export async function refreshFilms(env: Env): Promise<{ refreshed: number; removed: number }> {
-  const gone = await env.DB.prepare("DELETE FROM films WHERE id NOT IN (SELECT film_id FROM list_items) AND id NOT IN (SELECT film_id FROM article_films) AND id NOT IN (SELECT film_id FROM stills)").run();
+  const gone = await env.DB.prepare("DELETE FROM films WHERE id NOT IN (SELECT film_id FROM list_items) AND id NOT IN (SELECT film_id FROM article_films) AND id NOT IN (SELECT film_id FROM stills) AND id NOT IN (SELECT film_id FROM film_notes)").run();
   let refreshed = 0;
   if (env.TMDB_TOKEN) {
     const { results } = await env.DB.prepare("SELECT id FROM films WHERE fetched_at < ?1 ORDER BY fetched_at LIMIT ?2").bind(new Date(Date.now() - REFRESH_AFTER_MS).toISOString(), REFRESH_PER_RUN).all<{ id: number }>();

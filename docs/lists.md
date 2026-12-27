@@ -237,6 +237,36 @@ under `/media/stills/<id>/<part>` (issue #19):
 `article_stills` is rewritten on every save of an article from the stills its body embeds. A still
 in it cannot be deleted.
 
+## Notes
+
+Notes on a film while it runs (#35; `src/notes.ts`, `ui/src/lists/Notes.tsx`, the rules in
+`packages/vocab/src/notes.ts`). They are the author's alone: nothing of them is ever public.
+
+There is one set of notes per author and film (`film_notes`), opened from `/me/notes` by searching
+the film; it holds **markers** (`markers`: the time in the film in seconds, a short title, a
+description, whether a still is to be taken, and the still).
+
+- **The clock** is started with the film and shows where the film is. It is the browser's: the
+  seconds counted so far and the moment it was started, kept in `localStorage` (`notes-clock:<id>`),
+  so it survives a reload and runs on while the page is closed; another device has its own. It is
+  paused and started again, and moved by 1, 5 or 10 seconds either way when it has drifted from the
+  film ("Reset" sets it back to zero). The Worker never knows the clock, only the time a marker was
+  set at.
+- **"Marker"** (the button, or the key `M`; `Space` starts and pauses; neither while a field has the
+  keys) stores a marker at once with the clock's time and nothing else: `POST …/markers`. The row is
+  on the page before the Worker answered. Nothing has to be written while the film runs.
+- **A row** is filled in whenever there is time: its title, its description, the tick "Take still",
+  and its time (typed like a still's, `1:23:45`, taken over when the field is left; the rows stay in
+  the film's order). Each change is sent by itself 600 ms after the last keystroke (`PATCH`), and
+  before the page goes.
+- **"Upload"** on a row that wants a still puts the picture into the stills library as any upload
+  does (`uploadStill` in `Stills.tsx`), with the film, the marker's time and its title as the caption
+  filled in, and links it to the marker (`markers.still_id`). "Unlink" lets go of it; the still stays
+  in the library. Deleting the still leaves the marker without one; deleting a marker or the notes
+  leaves the stills.
+
+A film with notes is kept by the weekly clean-up of film snapshots, like one on a list.
+
 ## The way in
 
 There is none from the site itself: `openclapper.org` is the application's page (docs/forms.md), and
@@ -252,5 +282,5 @@ one large picture. Without motion for whoever asked for less.
 | Page | What |
 | --- | --- |
 | `/list/<id>`, `/article/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id` or `/api/articles/:id`. The Worker serves the page under both paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
-| `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: my lists and the list editor, my articles and the article editor, the stills library, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
+| `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
 | `/admin/` | the "Users" tab |

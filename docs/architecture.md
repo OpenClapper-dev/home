@@ -9,12 +9,12 @@ One Cloudflare Worker (`apps/site`) on openclapper.org:
 | `/api/waitlist/confirm/:token` | The link in the confirmation mail | whoever has the mail |
 | `/list/<id>`, `/article/<id>` | A published film list or article, for whoever has its address: one static page (`ui/read.html`), served by the Worker under both, the title written into it | everyone |
 | `/api/lists/:id`, `/api/articles/:id`, `/media/stills/…`, `/media/covers/…` | What those pages read: the list or article, and the images from R2 (public only while what shows them is) | everyone |
-| `/me/...`, `/api/auth/*`, `/api/me/*` | The author's pages (one static page under every `/me/` address: lists, articles, stills, account) and their API: lists, articles, stills, film search | a signed-in user (session cookie); the owner makes the accounts |
+| `/me/...`, `/api/auth/*`, `/api/me/*` | The author's pages (one static page under every `/me/` address: lists, articles, stills, notes, account) and their API: lists, articles, stills, notes, film search | a signed-in user (session cookie); the owner makes the accounts |
 | `/admin/`, `/admin/api/*` | The owner's view and its API | only through the Cloudflare Access application on `/admin` |
 
 **Storage**: D1 (`openclapper-home`). `0001_init.sql`: `waitlist`, `requests`, `request_entries`. Until the contribution phase only `waitlist` fills, with email-only rows from the short page.
 
-**Film lists** (docs/lists.md): the site's own users (email and password, created by the owner in `/admin`, separate from the Studio's), film snapshots from TMDB (`films`), lists, articles and the stills library. Their tables are in `0002_lists.sql` (a list entry's commentary: `0003_commentary.sql`), with the count of failed sign-ins and the links that confirm an address's removal; the stills' images are in R2 (`MEDIA`), private, served by the Worker. TMDB is called only by the Worker, only for a signed-in author; a weekly cron refreshes snapshots before TMDB's 6-month limit.
+**Film lists** (docs/lists.md): the site's own users (email and password, created by the owner in `/admin`, separate from the Studio's), film snapshots from TMDB (`films`), lists, articles and the stills library. Their tables are in `0002_lists.sql` (a list entry's commentary: `0003_commentary.sql`; notes on a film: `0004_notes.sql`), with the count of failed sign-ins and the links that confirm an address's removal; the stills' images are in R2 (`MEDIA`), private, served by the Worker. TMDB is called only by the Worker, only for a signed-in author; a weekly cron refreshes snapshots before TMDB's 6-month limit.
 
 **Mail**: Resend's REST API (`mail.ts`, the `RESEND_API_KEY` secret); the waiting list's confirmation link, the link that removes an address, and the link through which a user sets a password. The sender domain is verified at Resend once (docs/deploying.md). Locally without a key the Worker logs the mail.
 

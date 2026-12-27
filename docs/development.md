@@ -68,7 +68,7 @@ export default defineBoard({
   to core's issues, the shell being core's.
 - **When it is decided**, the board is removed.
 
-Boards now: `notes` (#35) and `project` (#36).
+Board now: `project` (#36).
 
 ## Checks (run before every commit)
 

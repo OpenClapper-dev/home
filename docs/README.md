@@ -2,7 +2,7 @@
 
 - [architecture](architecture.md): what runs where, in five minutes
 - [forms](forms.md): the waiting list and the feature-request form, their fields, drafts, the double opt-in
-- [lists](lists.md): film lists, articles and stills: the owner's account, TMDB, the document of blocks, the editor
+- [lists](lists.md): film lists, articles, stills and notes: the owner's account, TMDB, the document of blocks, the editor, the clock and its markers
 - [api](api.md): every route of the Worker
 - [deploying](deploying.md): the one-time Cloudflare setup and the Deploy workflow
 - [development](development.md): local stack and checks

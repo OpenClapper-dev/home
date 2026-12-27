@@ -396,3 +396,26 @@ a.l-row__t1:hover { text-decoration: underline; }
 }
 /* While something loads: the spinner in the middle of its place. */
 .status { display: flex; justify-content: center; padding: var(--space-8); }
+
+/* Notes on a film (Notes.tsx): the clock, then the markers, one row each. */
+.n-head { display: flex; align-items: center; gap: var(--space-5); }
+.n-clock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-7); padding: var(--space-6); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--surface-sunken); position: sticky; top: 0; z-index: 1; }
+.n-clock__time { min-width: 7ch; font: var(--weight-bold) 44px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.n-clock__time.is-paused { color: var(--text-secondary); }
+.n-clock__steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.n-clock__steps .oc-btn { min-width: 3.5em; font-family: var(--font-mono); }
+.n-clock__mark { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); margin-left: auto; }
+.n-rows { display: flex; flex-direction: column; gap: var(--space-4); }
+.n-row { display: grid; grid-template-columns: 7em minmax(8em, 1fr) minmax(10em, 2fr) 15em auto; align-items: start; gap: var(--space-4); padding: var(--space-4); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-control); background: var(--surface); }
+.n-row.is-new { border-color: var(--accent); }
+.n-row__time .oc-input__el { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.n-row .oc-textarea { min-height: var(--control-h); field-sizing: content; }
+.n-row__still { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--control-h); }
+.n-row__thumb { display: block; width: 64px; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-xs); background: var(--surface-pressed); }
+@media (max-width: 760px) {
+  .n-clock__time { font-size: 36px; }
+  .n-clock__mark { margin-left: 0; width: 100%; align-items: stretch; }
+  .n-row { grid-template-columns: 7em 1fr auto; }
+  .n-row > .n-row__text, .n-row > .n-row__still { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) { .n-row > :last-child { grid-column: 3; grid-row: 1; } }
