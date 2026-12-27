@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm -C apps/site dev",
+    "dev:specimen": "pnpm -C apps/specimen dev",
     "dev:init": "bash scripts/dev-init.sh",
     "wrangler": "wrangler",
     "lint": "oxlint",

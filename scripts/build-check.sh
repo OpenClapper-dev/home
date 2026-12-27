@@ -10,4 +10,5 @@ trap 'rm -rf "$out"' EXIT
 
 (cd apps/site && npx vite build)
 node scripts/csp-hash.mjs --check   # the CSP in public/_headers still allows the inline theme script
+(cd apps/specimen && npx vite build --outDir "$out/specimen" --logLevel warn)   # local only, nothing deploys it: built so a board cannot break unseen
 (cd apps/site && npx wrangler deploy --dry-run --outdir "$out/site")

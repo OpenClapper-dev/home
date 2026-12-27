@@ -1,0 +1,18 @@
+/* The board "Project page" (prototype for #36). Prefix pj-. */
+.pj { height: 100%; overflow: auto; background: var(--surface); color: var(--text); }
+.pj-in { max-width: 960px; margin: 0 auto; padding: var(--space-7) var(--space-6) var(--space-9); display: flex; flex-direction: column; gap: var(--space-7); }
+.pj-cover, .pj-ep__pic { background: linear-gradient(135deg, var(--surface-pressed), var(--surface-sunken)); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-control); }
+.pj-cover { aspect-ratio: 2.39 / 1; }
+.pj h1 { font-size: 32px; font-weight: var(--weight-bold); line-height: 1.15; }
+.pj-lead { color: var(--text-secondary); max-width: 64ch; }
+.pj-eps { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-6); }
+.pj-ep { display: grid; grid-template-columns: minmax(0, 320px) 1fr; gap: var(--space-6); align-items: start; }
+.pj-ep.is-open { grid-template-columns: 1fr; }
+.pj-ep__pic { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; width: 100%; padding: 0; color: var(--text); cursor: pointer; }
+.pj-ep__pic:hover { border-color: var(--border-control); }
+.pj-ep__play { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface); border: var(--border-w) solid var(--border-control); box-shadow: var(--shadow-xs); }
+.pj-ep__video { aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--surface-sunken); border: var(--border-w) dashed var(--border-control); border-radius: var(--radius-control); color: var(--text-secondary); }
+.pj-ep h2 { font-size: var(--font-size-xl); font-weight: var(--weight-bold); }
+.pj-ep__n { color: var(--text-secondary); font: var(--font-size-sm) var(--font-mono); }
+.pj-ep__note { color: var(--text-secondary); font-size: var(--font-size-sm); }
+@media (max-width: 640px) { .pj-ep { grid-template-columns: 1fr; } .pj h1 { font-size: 26px; } }

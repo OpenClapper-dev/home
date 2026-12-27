@@ -6,7 +6,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 [ -f apps/site/worker-configuration.d.ts ] || pnpm -C apps/site types >/dev/null
 
-for p in packages/vocab packages/ui apps/site apps/site/test apps/site/ui; do
+for p in packages/vocab packages/ui apps/site apps/site/test apps/site/ui apps/specimen; do
   echo "tsc $p"
   (cd "$p" && npx tsc -p .)
 done
