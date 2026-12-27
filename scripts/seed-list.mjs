@@ -34,7 +34,10 @@ async function call(method, path, body, cookie) {
 const find = async () => (await call("GET", "/admin/api/users")).users.find((u) => u.email === email);
 let user = await find();
 if (!user && process.env.SEED_USER) fail(`no local user ${email}`);
-if (!user) { await call("POST", "/admin/api/users", { email, name: "Seed" }); user = await find(); }
+// The seed's own user gets a password that is good for a local database only; it is said at the end.
+const SEED_PASSWORD = "seed-local-password";
+let made = false;
+if (!user) { await call("POST", "/admin/api/users", { email, name: "Seed", password: SEED_PASSWORD }); user = await find(); made = true; }
 
 // A session for the length of the seed, put into the local database directly: only its hash is stored, as the Worker does.
 const token = randomBytes(32).toString("base64url"), session = createHash("sha256").update(token).digest("hex"), now = Date.now();
@@ -50,6 +53,7 @@ try {
   const id = mine?.id ?? (await call("POST", "/api/me/lists", { title: seed.title }, cookie)).id;
   await call("PUT", `/api/me/lists/${id}`, { title: seed.title, intro: seed.intro, published: true, items: seed.films.map((f) => ({ film_id: f.tmdb, note: null, rating: null, tags: [f.library ? "library" : "recommended"] })) }, cookie);
   console.log(`seed-list: ${seed.films.length} films on "${seed.title}" by ${user.name}: http://localhost:5180/list/${id}`);
+  if (made) console.log(`seed-list: sign in at http://localhost:5180/me as ${email} with the password ${SEED_PASSWORD}`);
 } finally {
   sql(`DELETE FROM sessions WHERE id = '${session}'`);
 }

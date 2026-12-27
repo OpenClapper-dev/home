@@ -266,7 +266,7 @@ describe("routes", () => {
       "GET /admin/api/requests", "PATCH /admin/api/requests/:id", "DELETE /admin/api/requests/:id",
       // Film lists, articles and stills: exercised in lists.test.ts.
       "GET /admin/api/users", "POST /admin/api/users", "POST /admin/api/users/:id/password",
-      "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/password", "GET /api/me", "GET /api/auth/password-link/:token", "POST /api/auth/password-link/:token",
+      "POST /api/auth/login", "POST /api/auth/logout", "GET /api/me",
       "GET /api/me/films/search", "POST /api/me/films",
       "GET /api/me/lists", "POST /api/me/lists", "GET /api/me/lists/:id", "PUT /api/me/lists/:id", "DELETE /api/me/lists/:id", "GET /api/lists/:id", "PUT /api/me/lists/:id/cover", "DELETE /api/me/lists/:id/cover", "GET /media/covers/:id",
       "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id",

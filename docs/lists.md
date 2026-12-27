@@ -8,24 +8,21 @@ the Worker are in `packages/vocab/src/lists.ts`; the routes are in `docs/api.md`
 ## Users
 
 The site's own users, separate from the Studio's: an email, a display name (shown as the author) and
-a password. **There is no registration**: the owner makes an account in the admin view ("Users", "New
-user": an email and a name). The database holds one user per name whatever its case (`users_name`).
+a password. **There is no registration and no mail** (#33, #44): the owner makes an account in the
+admin view ("Users", "New user": an email, a name and a password) and passes the password on himself;
+the account works at once. The database holds one user per name whatever its case (`users_name`).
 
-**Nobody is given a password.** An account starts without one (`password_hash` `!`), and a mail through
-Resend carries a link to `/me/password/<token>` where the person sets it and is signed in: "an account
-was made for you" for a new account, and a link for a new password when the owner sends one ("Send
-link" on the user's row; the current password keeps working until a new one is set). A link works
-once, for 7 days, one per user at a time, stored only as its SHA-256 (`password_links`). When a mail
-fails the account stands and the link can be sent again. A user changes the password under their name
-at `/me/account`. Whoever forgot it has the owner send a link; there is no form for that.
+**A new password** is set by the owner too ("Set password" on the user's row): the one before stops
+working, every session of the user ends, and failed sign-ins counted for the email are forgotten. A
+user changes nothing about the account themselves; whoever forgot the password asks the owner.
 
 An account is deleted by the owner, by hand; there is no route for it.
 
 ## The admin view
 
 Two tabs: the alpha notifications (searched by `?q=`, filtered by `?state=`, paged by `?page=`, 50
-rows, all by the Worker: `tableQuery` in `src/admin.ts`) and the users, each with whether a password
-is set yet and how many lists and articles they have.
+rows, all by the Worker: `tableQuery` in `src/admin.ts`) and the users, each with how many lists and
+articles they have.
 
 A public page's bar shows the signed-in name as a pill into the author's pages, and nothing to a
 visitor. It knows the name from `localStorage` (`account`, written by the author's pages on sign-in
@@ -36,13 +33,13 @@ As in core: PBKDF2-SHA-256 at 100 000 iterations (`password.ts`, copied from cor
 session is 32 random bytes in the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax),
 stored only as its SHA-256, valid 30 days and extended while in use (`auth.ts`). Sign-in answers the
 same for a wrong password and an unknown email. A change sent from another site's page is refused
-(`Sec-Fetch-Site`). Setting a password through a mailed link ends the sessions at once.
+(`Sec-Fetch-Site`). A new password set by the owner ends the user's sessions at once.
 Failed sign-ins are counted (`login_failures`, `0003_login_failures.sql`): after 10 for one email or 30
 from one address within 15 minutes, sign-in answers `429` with `Retry-After` before any password is
 looked at, for a known and an unknown email alike. The keys are SHA-256 hashes of the email tried and of
 the address, and rows older than the window are deleted with the next failure and by the cron. A
-sign-in clears the email's count, and so does setting a password through a mailed link, so someone
-locked out by a stranger's failures gets in through a link the owner sends.
+sign-in clears the email's count, and so does a new password set by the owner, so someone locked out
+by a stranger's failures gets in with that.
 
 ## Film data: TMDB
 
@@ -315,5 +312,5 @@ one large picture. Without motion for whoever asked for less.
 | Page | What |
 | --- | --- |
 | `/list/<id>`, `/article/<id>`, `/project/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id`, `/api/articles/:id` or `/api/projects/:id`. The Worker serves the page under the three paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
-| `/me/`, `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/projects`, `/me/projects/<id>`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: what is public with its links, my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, my projects and the project editor, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
+| `/me/`, `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/projects`, `/me/projects/<id>` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: what is public with its links, my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, my projects and the project editor. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
 | `/admin/` | the "Users" tab |

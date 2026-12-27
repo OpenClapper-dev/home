@@ -42,14 +42,14 @@ export const t = {
         "The link in the mail works for seven days. An address that is not confirmed by then is deleted by the next weekly clean-up. A confirmed one stays until you remove it with the form at the end of this page or I delete it.",
       ] },
       { h: "With an account", p: [
-        "There is no registration. I make an account for someone myself and mail them a link to set a password.",
+        "There is no registration. I make an account for someone myself, with its password, and pass that on to them.",
         "Stored: your email address, your display name, your password as a hash that cannot be turned back into the password, and everything you make here: film lists with your notes, ratings and tags, articles, stills and cover pictures, your notes on films, and projects with their episodes. Pictures are scaled and saved anew in your browser before they are sent, so details a camera wrote into the file, such as a place, do not come along.",
         "What you publish is public under your display name; your email address is never shown. Drafts are not public.",
         "When you search for a film, this site asks TMDB for it. TMDB gets the search words, not who is searching.",
         "Signing in stores a session: a code, of which only a hash is kept, and when it was last used. It ends when you sign out or after 30 days without a visit. A failed sign-in is counted for 15 minutes to slow down password guessing, under a hash of the email address tried and a hash of your IP address. Expired sessions and old counts are cleared out at the latest by a weekly clean-up.",
       ] },
       { h: "Mails", p: [
-        "Mails from this site go through Resend (Resend, Inc.), which gets your email address and the text of the mail to deliver it. There are mails to confirm an address, about an account and its password, and to confirm that an address is removed. If you write to me, your mail is in my mailbox.",
+        "Mails from this site go through Resend (Resend, Inc.), which gets your email address and the text of the mail to deliver it. There are mails to confirm an address, and to confirm that an address is removed. If you write to me, your mail is in my mailbox.",
       ] },
       { h: "Cookies and your browser's storage", p: [
         "This site sets one cookie, and only when you sign in: it holds your session and nothing else. Your browser's local storage keeps the theme if you picked one and, when you are signed in, your display name, whether the article preview is open, and the clock of your notes on a film. The storage is not sent anywhere.",

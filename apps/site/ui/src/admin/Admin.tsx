@@ -1,9 +1,9 @@
 /**
  * The owner's view (apps/site/src/admin.ts), behind Cloudflare Access. Two tabs: the alpha
  * notifications, searched, filtered and paged by the Worker, 50 rows a page; and the site's users,
- * whom only the owner makes (there is no registration, #33).
+ * whom only the owner makes, with their password (no registration, no mail: #33, #44).
  */
-import { Banner, Button, Field, Modal, Pagination, SearchInput, Select, Spinner, StateBadge, TextInput, THEME_CYCLE, THEME_ICON, THEME_LABEL, Toast, useTheme } from "@openclapper/home-ui";
+import { Banner, Button, Field, Modal, Pagination, PasswordInput, SearchInput, Select, Spinner, StateBadge, TextInput, THEME_CYCLE, THEME_ICON, THEME_LABEL, Toast, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import "../lists/lists.css";
@@ -16,7 +16,6 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
   return body as T;
 }
-const post = <T,>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
 
@@ -139,10 +138,19 @@ function Notifications() {
   );
 }
 
-/** A new user made by the owner: an email and the name shown as the author. The mail with the link to set a password goes out at once. */
+/** What the Worker says about a form: the field it is about, or the form as a whole. */
+async function send(path: string, body: unknown): Promise<Record<string, string> | null> {
+  const res = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+  if (res.ok) return null;
+  const data = (await res.json().catch(() => null)) as { error?: string; field?: string } | null;
+  return { [data?.field ?? "form"]: data?.error ?? `HTTP ${res.status}` };
+}
+
+/** A new user made by the owner: an email, the name shown as the author, and a password, which the owner passes on himself. The account works at once. */
 function NewUser({ open, onClose, onMade }: { open: boolean; onClose: () => void; onMade: (note: string) => void }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const create = async (e: Event) => {
@@ -150,22 +158,54 @@ function NewUser({ open, onClose, onMade }: { open: boolean; onClose: () => void
     setBusy(true);
     setErrors({});
     try {
-      const res = await fetch("/admin/api/users", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ email, name }) });
-      const body = (await res.json().catch(() => null)) as { error?: string; field?: string; mailed?: boolean } | null;
-      if (!res.ok) { setErrors({ [body?.field ?? "form"]: body?.error ?? `HTTP ${res.status}` }); return; }
-      onMade(body?.mailed ? `The account for ${email} is made, and the mail with the link to set a password is on its way.` : `The account for ${email} is made, but the mail could not be sent. Use "Send link" on its row.`);
+      const wrong = await send("/admin/api/users", { email, name, password });
+      if (wrong) { setErrors(wrong); return; }
+      onMade(`The account for ${email} is made. They sign in at /me with this email and the password you set.`);
       setEmail("");
       setName("");
+      setPassword("");
       onClose();
     } finally { setBusy(false); }
   };
   return (
     <Modal open={open} onClose={onClose} title="New user">
       <form class="l-stack" onSubmit={create}>
-        <Field label="Email" required error={errors.email} help="The account mail goes here, with a link to set a password.">{(id, invalid) => <TextInput id={id} invalid={invalid} type="email" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}</Field>
-        <Field label="Name" required error={errors.name} help="Shown as the author of lists and articles.">{(id, invalid) => <TextInput id={id} invalid={invalid} required maxLength={80} value={name} onInput={(e) => setName(e.currentTarget.value)} />}</Field>
+        <Field label="Email" required error={errors.email} help="What they sign in with. Nothing is mailed to it.">{(id, invalid) => <TextInput id={id} invalid={invalid} type="email" autoComplete="off" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} />}</Field>
+        <Field label="Name" required error={errors.name} help="Shown as the author of lists and articles.">{(id, invalid) => <TextInput id={id} invalid={invalid} autoComplete="off" required maxLength={80} value={name} onInput={(e) => setName(e.currentTarget.value)} />}</Field>
+        <Field label="Password" required error={errors.password} help="At least 10 characters. You pass it on yourself.">{(id, invalid) => <PasswordInput id={id} invalid={invalid} autoComplete="new-password" required value={password} onInput={(e) => setPassword(e.currentTarget.value)} />}</Field>
         {errors.form && <Banner tone="danger" title="That did not work" role="alert">{errors.form}</Banner>}
-        <div class="l-actions"><span class="l-grow" /><Button variant="quiet" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" loading={busy}>Make the account and send the mail</Button></div>
+        <div class="l-actions"><span class="l-grow" /><Button variant="quiet" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" loading={busy}>Make the account</Button></div>
+      </form>
+    </Modal>
+  );
+}
+
+/** A new password for a user, set by the owner. The one before stops working and the user is signed out everywhere. */
+function SetPassword({ user, onClose, onSet }: { user: User | null; onClose: () => void; onSet: (note: string) => void }) {
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setPassword(""); setErrors({}); }, [user?.id]);
+  const set = async (e: Event) => {
+    e.preventDefault();
+    if (!user) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      const wrong = await send(`/admin/api/users/${user.id}/password`, { password });
+      if (wrong) { setErrors(wrong); return; }
+      onSet(`${user.name} has a new password and is signed out everywhere.`);
+      setPassword("");
+      onClose();
+    } finally { setBusy(false); }
+  };
+  return (
+    <Modal open={!!user} onClose={onClose} title={user ? `A new password for ${user.name}` : ""}>
+      <form class="l-stack" onSubmit={set}>
+        <p class="oc-meta">{user?.email}: the password they have now stops working, and they are signed out everywhere.</p>
+        <Field label="New password" required error={errors.password} help="At least 10 characters. You pass it on yourself.">{(id, invalid) => <PasswordInput id={id} invalid={invalid} autoComplete="new-password" required value={password} onInput={(e) => setPassword(e.currentTarget.value)} />}</Field>
+        {errors.form && <Banner tone="danger" title="That did not work" role="alert">{errors.form}</Banner>}
+        <div class="l-actions"><span class="l-grow" /><Button variant="quiet" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" loading={busy}>Set the password</Button></div>
       </form>
     </Modal>
   );
@@ -173,37 +213,35 @@ function NewUser({ open, onClose, onMade }: { open: boolean; onClose: () => void
 
 // ---------- Users ----------
 
-interface User { id: string; email: string; name: string; created_at: string; password_set: boolean; lists: number; articles: number }
+interface User { id: string; email: string; name: string; created_at: string; lists: number; articles: number }
 
-/** The site's users. An account has no password until its owner set one through the mailed link, which can be sent again. */
+/** The site's users. The owner makes them and sets their passwords; nothing is mailed. */
 function Users() {
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
+  const [setting, setSetting] = useState<User | null>(null);
   const load = () => api<{ users: User[] }>("/admin/api/users").then((r) => { setUsers(r.users); setError(null); }).catch((e: Error) => setError(e.message));
   useEffect(() => { void load(); }, []);
-  const send = async (u: User) => {
-    try { await post(`/admin/api/users/${u.id}/password`); setError(null); setNote(u.password_set ? `A link to set a new password was mailed to ${u.email}.` : `The link to set a password was mailed to ${u.email} again.`); } catch (e) { setError((e as Error).message); }
-  };
   return (
     <section class="sec-box">
       <div class="tbar"><span class="grow" /><Button variant="primary" size="sm" onClick={() => setMaking(true)}>New user</Button></div>
       <Done text={note} onGone={() => setNote(null)} />
-      <Table head={["Name", "Email", "Made", "State", "Lists", "Articles", ""]} empty={users?.length === 0} error={error} loaded={!!users}>
+      <Table head={["Name", "Email", "Made", "Lists", "Articles", ""]} empty={users?.length === 0} error={error} loaded={!!users}>
         {users?.map((u) => (
           <tr key={u.id}>
             <td>{u.name}</td>
             <td>{mail(u.email)}</td>
             <td class="oc-tnum oc-meta tbl__date">{when(u.created_at)}</td>
-            <td class="tbl__state"><StateBadge kind={u.password_set ? "ok" : "soon"}>{u.password_set ? "active" : "no password yet"}</StateBadge></td>
             <td class="oc-tnum">{u.lists}</td>
             <td class="oc-tnum">{u.articles}</td>
-            <td class="tbl__act"><Button size="sm" title={u.password_set ? "Mails a link to set a new password; the current one works until then" : "Mails the link to set a first password"} onClick={() => void send(u)}>Send link</Button></td>
+            <td class="tbl__act"><Button size="sm" onClick={() => setSetting(u)}>Set password</Button></td>
           </tr>
         ))}
       </Table>
       <NewUser open={making} onClose={() => setMaking(false)} onMade={(said) => { setNote(said); void load(); }} />
+      <SetPassword user={setting} onClose={() => setSetting(null)} onSet={setNote} />
     </section>
   );
 }

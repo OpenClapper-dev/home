@@ -447,3 +447,5 @@ button.p-ep__pic:hover { border-color: var(--border-control); }
 .o-drafts a { margin-right: var(--space-4); }
 /* Said to a screen reader when a link was copied; the button shows it to the eye. */
 .o-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Who is signed in, in the bar of the author's pages: a name, not a link. */
+.l-top__who { color: var(--text); font-weight: var(--weight-bold); }

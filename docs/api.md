@@ -35,10 +35,7 @@ Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure,
 | --- | --- | --- |
 | `POST /api/auth/login` | `{ email, password }` | `200 { user }` and the cookie; `401` for a wrong password and an unknown email alike; `429` with `Retry-After` after 10 failures for the email or 30 from the address in 15 minutes |
 | `POST /api/auth/logout` | | `200`, the cookie cleared |
-| `POST /api/auth/password` | `{ current, next }` (10 to 200 characters) | `200`; the other sessions end; `400` with `field` |
 | `GET /api/me` | | `{ user: { id, email, name } }` or `401` |
-| `GET /api/auth/password-link/:token` | | `{ name, email }`: whom the link in an account mail is for; `404` once used or after 7 days |
-| `POST /api/auth/password-link/:token` | `{ password }` (10 to 200 characters) | `200 { user }` and the cookie: the password is set, the link used up, other sessions ended; `400` with `field`; `404` |
 
 Signed in (`401` without a session; someone else's list, article, still or notes answer `404`). A film is `{ id (TMDB's), title, original_title, year, directors, crew, cast, runtime, poster_path }`: `crew` is `{ role: [names] }` for the roles TMDB names someone for (`CREW_ROLES`), `cast` the first billed actors as `[{ name, character }]`; both best effort.
 
@@ -91,8 +88,8 @@ Signed in (`401` without a session; someone else's list, article, still or notes
 | `GET /admin/api/requests` | every submission with its entries |
 | `PATCH /admin/api/requests/:id` | `{ status: "new" \| "seen" \| "done" }` |
 | `DELETE /admin/api/requests/:id` | the entries go with it |
-| `GET /admin/api/users` | `{ users: [{ id, email, name, created_at, password_set, lists, articles }] }`; never a password |
-| `POST /admin/api/users` | `{ email, name }` → `201 { user, mailed }`: a user without a password, and the mail with the link to set one; `409` with `field` for a known email or a name that is taken |
-| `POST /admin/api/users/:id/password` | mails the user a (new) link to set a password; `502` when the mail failed |
+| `GET /admin/api/users` | `{ users: [{ id, email, name, created_at, lists, articles }] }`; never a password |
+| `POST /admin/api/users` | `{ email, name, password (10 to 200 characters) }` → `201 { user }`: a user who can sign in at once, nothing is mailed; `400` with `field`; `409` with `field` for a known email or a name that is taken |
+| `POST /admin/api/users/:id/password` | `{ password }`: a new password for the user; their sessions end and the failed sign-ins counted for the email are forgotten; `400` with `field`; `404` |
 
 Anything under `/admin` without a valid Access JWT of the admin application answers `401`, the page included.
