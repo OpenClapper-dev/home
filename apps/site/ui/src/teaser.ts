@@ -32,6 +32,7 @@ export const t = {
       { h: "When you only visit", p: [
         "Nothing about you goes into this site's database. openclapper.org runs on Cloudflare (Cloudflare, Inc.), which needs your IP address and the details of each request to deliver the pages. For requests that reach this site's own program, such as opening a list or sending a form, Cloudflare keeps a log with the address opened, your IP address and your browser's headers for at most seven days. It is used to find errors.",
         "Pages with film lists and articles load film posters from the image server of TMDB (image.tmdb.org). Your browser asks for them there, so TMDB and its content network see your IP address and which poster was asked for. The film data itself is stored here, and so are stills and cover pictures.",
+        "A page of a project shows films that are on YouTube. Nothing is loaded from YouTube when you open the page: the pictures are stored here. Only when you press play on an episode does your browser load the player from YouTube (youtube-nocookie.com, Google), which then sees your IP address and which film you play, and may store data in your browser as it does on its own site.",
       ] },
       { h: "The bot check", p: [
         "The pages with a form anyone can use load Cloudflare Turnstile, which tells humans and bots apart without a puzzle: the front page and this page. It processes signals such as your IP address and details of your browser and connection. When you send a form, this site has Cloudflare confirm the result and passes on your IP address for that, but nothing you typed. Cloudflare also uses these signals to improve Turnstile.",
@@ -42,7 +43,7 @@ export const t = {
       ] },
       { h: "With an account", p: [
         "There is no registration. I make an account for someone myself and mail them a link to set a password.",
-        "Stored: your email address, your display name, your password as a hash that cannot be turned back into the password, and everything you make here: film lists with your notes, ratings and tags, articles, stills and cover pictures. Pictures are scaled and saved anew in your browser before they are sent, so details a camera wrote into the file, such as a place, do not come along.",
+        "Stored: your email address, your display name, your password as a hash that cannot be turned back into the password, and everything you make here: film lists with your notes, ratings and tags, articles, stills and cover pictures, your notes on films, and projects with their episodes. Pictures are scaled and saved anew in your browser before they are sent, so details a camera wrote into the file, such as a place, do not come along.",
         "What you publish is public under your display name; your email address is never shown. Drafts are not public.",
         "When you search for a film, this site asks TMDB for it. TMDB gets the search words, not who is searching.",
         "Signing in stores a session: a code, of which only a hash is kept, and when it was last used. It ends when you sign out or after 30 days without a visit. A failed sign-in is counted for 15 minutes to slow down password guessing, under a hash of the email address tried and a hash of your IP address. Expired sessions and old counts are cleared out at the latest by a weekly clean-up.",
@@ -51,15 +52,15 @@ export const t = {
         "Mails from this site go through Resend (Resend, Inc.), which gets your email address and the text of the mail to deliver it. There are mails to confirm an address, about an account and its password, and to confirm that an address is removed. If you write to me, your mail is in my mailbox.",
       ] },
       { h: "Cookies and your browser's storage", p: [
-        "This site sets one cookie, and only when you sign in: it holds your session and nothing else. Your browser's local storage keeps the theme if you picked one and, when you are signed in, your display name and whether the article preview is open. The storage is not sent anywhere.",
+        "This site sets one cookie, and only when you sign in: it holds your session and nothing else. Your browser's local storage keeps the theme if you picked one and, when you are signed in, your display name, whether the article preview is open, and the clock of your notes on a film. The storage is not sent anywhere.",
       ] },
       { h: "Deleting", p: [
-        "You remove your address from the alpha notification list with the form below. With an account you delete single lists, articles and stills yourself, and an article or list you make a draft again is no longer public. To have the account itself deleted, with everything in it, mail me.",
+        "You remove your address from the alpha notification list with the form below. With an account you delete single lists, articles, stills, notes and projects yourself, and an article, list or project you make a draft again is no longer public. To have the account itself deleted, with everything in it, mail me.",
         "Two things take longer. A browser that already loaded a public picture may keep it for up to a day. And Cloudflare keeps the history of the database for up to 30 days so that it can be restored after a failure; what was deleted is in that history until then.",
       ] },
     ],
     rightsH: "Your rights, and how to reach me",
-    rights1: "You can ask what is stored about you, get a copy, or have it corrected or deleted: mail", rights2: "Nothing is sold or passed on to anyone but the services named here: Cloudflare, Resend and TMDB.",
+    rights1: "You can ask what is stored about you, get a copy, or have it corrected or deleted: mail", rights2: "Nothing is sold or passed on to anyone but the services named here: Cloudflare, Resend, TMDB and, when you play a film, YouTube.",
     removeH: "Remove your address",
     removeP: "Enter the address you want removed from the alpha notification list. We mail a confirmation link to the address, so nobody can remove somebody else.",
     removeGo: "Mail me the link",

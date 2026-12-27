@@ -74,7 +74,7 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["markers", "film_notes", "article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
@@ -553,9 +553,100 @@ describe("notes", () => {
   });
 });
 
+describe("projects", () => {
+  test("a project has a name, a description, a thumbnail and episodes in order, each with a film on YouTube; a draft is its author's alone", async () => {
+    const me = await signedIn();
+    const stranger = await signedIn("other@example.test", "Other");
+    await json(call("POST", "/api/me/projects", { body: { name: "Ruinenlust" } }), 401);
+    expect((await json(call("POST", "/api/me/projects", { cookie: me.cookie, body: { name: " " } }), 400)).field).toBe("name");
+    const { id } = await json(call("POST", "/api/me/projects", { cookie: me.cookie, body: { name: "Ruinenlust" } }), 201);
+
+    // Episodes are made one by one, so each has an id at once.
+    await json(call("POST", `/api/me/projects/${id}/episodes`, { cookie: stranger.cookie }), 404);
+    const a = (await json(call("POST", `/api/me/projects/${id}/episodes`, { cookie: me.cookie }), 201)).episode;
+    const b = (await json(call("POST", `/api/me/projects/${id}/episodes`, { cookie: me.cookie }), 201)).episode;
+    const c = (await json(call("POST", `/api/me/projects/${id}/episodes`, { cookie: me.cookie }), 201)).episode;
+    expect([a.name, b.name, c.name, a.youtube, a.thumb]).toEqual(["Episode 1", "Episode 2", "Episode 3", null, null]);
+
+    const put = (body: Record<string, unknown>, cookie = me.cookie) => call("PUT", `/api/me/projects/${id}`, { cookie, body: { name: "Ruinenlust", ...body } });
+    const eps = [{ id: b.id, name: "Brickworks", youtube: "https://youtu.be/dQw4w9WgXcQ?si=x" }, { id: a.id, name: " The spa hotel ", description: " Closed in 1994. ", youtube: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" }, { id: c.id, name: "Depot" }];
+    expect((await json(put({ episodes: [{ ...eps[0], youtube: "https://vimeo.com/1" }] }), 400)).field).toBe("episodes.0.youtube");
+    expect((await json(put({ episodes: [{ id: "aaaaaaaaaaaa", name: "Not mine" }] }), 400)).field).toBe("episodes.0");
+    expect((await json(put({ episodes: [{ ...eps[0], name: "" }] }), 400)).field).toBe("episodes.0.name");
+    await json(put({ episodes: eps }, stranger.cookie), 404);
+    const saved = await json(put({ description: " Places people have left. ", episodes: eps }), 200);
+    expect(saved.project).toMatchObject({ id, name: "Ruinenlust", description: "Places people have left.", thumb: null, published: false });
+    // The order is the order sent; what is stored of a film is its id, whatever address was pasted.
+    expect(saved.episodes).toEqual([
+      { id: b.id, name: "Brickworks", description: null, thumb: null, youtube: "dQw4w9WgXcQ" },
+      { id: a.id, name: "The spa hotel", description: "Closed in 1994.", thumb: null, youtube: "aqz-KE-bpKQ" },
+      { id: c.id, name: "Depot", description: null, thumb: null, youtube: null },
+    ]);
+    expect(await json(call("GET", `/api/me/projects/${id}`, { cookie: me.cookie }), 200)).toEqual(saved);
+    await json(call("GET", `/api/me/projects/${id}`, { cookie: stranger.cookie }), 404);
+    expect((await json(call("GET", "/api/me/projects", { cookie: me.cookie }), 200)).projects).toMatchObject([{ id, name: "Ruinenlust", published: false, episodes: 3 }]);
+    expect((await json(call("GET", "/api/me/projects", { cookie: stranger.cookie }), 200)).projects).toEqual([]);
+
+    // Thumbnails: stored at once, typed by their bytes, the author's alone while the project is a draft.
+    const thumbOf = `/api/me/projects/${id}/thumb`, epThumb = `/api/me/projects/${id}/episodes/${a.id}/thumb`;
+    await json(call("PUT", thumbOf, { cookie: me.cookie, raw: new TextEncoder().encode("<svg onload=alert(1)>") }), 415);
+    await json(call("PUT", thumbOf, { cookie: me.cookie, raw: new Uint8Array(COVER_BYTES + 1) }), 413);
+    await json(call("PUT", thumbOf, { cookie: stranger.cookie, raw: PNG }), 404);
+    await json(call("PUT", `/api/me/projects/${id}/episodes/aaaaaaaaaaaa/thumb`, { cookie: me.cookie, raw: PNG }), 404);
+    const first = (await json(call("PUT", thumbOf, { cookie: me.cookie, raw: PNG }), 201)).thumb;
+    const second = (await json(call("PUT", thumbOf, { cookie: me.cookie, raw: WEBP }), 201)).thumb;
+    expect(second).not.toBe(first);
+    const ep = (await json(call("PUT", epThumb, { cookie: me.cookie, raw: PNG }), 201)).thumb;
+    const media = async (thumb: string, cookie?: string) => { const r = await call("GET", `/media/covers/${thumb}`, { cookie }); await r.arrayBuffer(); return [r.status, r.headers.get("cache-control")]; };
+    expect(await media(first, me.cookie)).toEqual([404, "no-store"]); // replaced: its address is gone
+    expect(await media(second)).toEqual([404, "no-store"]);
+    expect(await media(ep)).toEqual([404, "no-store"]);
+    expect(await media(ep, stranger.cookie)).toEqual([404, "no-store"]);
+    expect(await media(ep, me.cookie)).toEqual([200, "private, no-store"]);
+
+    // A draft: its author's alone, the page too.
+    await json(call("GET", `/api/projects/${id}`), 404);
+    await json(call("GET", `/api/projects/${id}`, { cookie: me.cookie }), 200);
+    expect((await call("GET", `/project/${id}`)).status).toBe(404);
+    await json(put({ description: "Places people have left.", published: true, episodes: eps }), 200);
+    const pub = await json(call("GET", `/api/projects/${id}`), 200);
+    expect(pub.project).toMatchObject({ name: "Ruinenlust", description: "Places people have left.", thumb: second, author: "Andrea", published: true });
+    expect(pub.episodes.map((e: any) => [e.name, e.youtube, e.thumb])).toEqual([["Brickworks", "dQw4w9WgXcQ", null], ["The spa hotel", "aqz-KE-bpKQ", ep], ["Depot", null, null]]);
+    expect(await media(second)).toEqual([200, "public, max-age=86400"]);
+    expect(await media(ep)).toEqual([200, "public, max-age=86400"]);
+    const page = await call("GET", `/project/${id}`);
+    const html = await page.text();
+    expect(page.status).toBe(200);
+    expect(html).toContain("<title>Ruinenlust · OpenClapper</title>");
+    expect(html).toContain(`content="https://openclapper.example/media/covers/${second}"`);
+    expect((await call("GET", "/project/aaaaaaaaaaaa")).status).toBe(404);
+
+    // An episode left out of a save is deleted, with its thumbnail; a thumbnail can be taken away by itself.
+    await json(put({ published: true, episodes: [eps[0], eps[2]] }), 200);
+    expect((await json(call("GET", `/api/projects/${id}`), 200)).episodes.map((e: any) => e.name)).toEqual(["Brickworks", "Depot"]);
+    expect(await media(ep, me.cookie)).toEqual([404, "no-store"]);
+    expect(await env.MEDIA.head(`covers/${ep}`)).toBeNull();
+    const again = (await json(call("PUT", `/api/me/projects/${id}/episodes/${c.id}/thumb`, { cookie: me.cookie, raw: PNG }), 201)).thumb;
+    await json(call("DELETE", `/api/me/projects/${id}/episodes/${c.id}/thumb`, { cookie: stranger.cookie }), 404);
+    await json(call("DELETE", `/api/me/projects/${id}/episodes/${c.id}/thumb`, { cookie: me.cookie }), 200);
+    expect(await env.MEDIA.head(`covers/${again}`)).toBeNull();
+    await json(call("DELETE", thumbOf, { cookie: stranger.cookie }), 404);
+    await json(call("DELETE", thumbOf, { cookie: me.cookie }), 200);
+    expect((await json(call("GET", `/api/projects/${id}`), 200)).project.thumb).toBeNull();
+
+    // Deleting the project takes its episodes and pictures along.
+    const last = (await json(call("PUT", thumbOf, { cookie: me.cookie, raw: PNG }), 201)).thumb;
+    await json(call("DELETE", `/api/me/projects/${id}`, { cookie: stranger.cookie }), 404);
+    await json(call("DELETE", `/api/me/projects/${id}`, { cookie: me.cookie }), 200);
+    await json(call("GET", `/api/projects/${id}`, { cookie: me.cookie }), 404);
+    expect(await env.MEDIA.head(`covers/${last}`)).toBeNull();
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM episodes").first<{ n: number }>())!.n).toBe(0);
+  });
+});
+
 describe("the author's pages", () => {
   test("one page under every /me/... address, signed in or not (the page asks for the sign-in)", async () => {
-    for (const path of ["/me", "/me/", "/me/lists", "/me/articles/abcdefgh2345", "/me/stills", "/me/notes/abcdefgh2345"]) {
+    for (const path of ["/me", "/me/", "/me/lists", "/me/articles/abcdefgh2345", "/me/stills", "/me/notes/abcdefgh2345", "/me/projects/abcdefgh2345"]) {
       const res = await call("GET", path);
       expect([path, res.status, (await res.text()).includes("<title>OpenClapper</title>")]).toEqual([path, 200, true]);
     }

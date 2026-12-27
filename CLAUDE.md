@@ -10,18 +10,18 @@ The owner talks to you in English.
 
 - `docs/README.md`: the docs index. `docs/architecture.md` first.
 - Before changing a form, read `docs/forms.md`; update it (and `docs/api.md`) in the same commit when behaviour changes.
-- Before changing film lists, articles, stills, notes or sign-in, read `docs/lists.md`; same rule.
+- Before changing film lists, articles, stills, notes, projects or sign-in, read `docs/lists.md`; same rule.
 
 ## Map
 
 | Path | What |
 | --- | --- |
-| `apps/site/src` | The Worker: `index.ts` (entry, Access on `/admin`, the cron), `forms.ts` (the two forms + the confirmation link), `admin.ts`, `turnstile.ts`, `mail.ts`, `access.ts` + `http.ts` (copied from core's service-kit); film lists: `auth.ts` + `password.ts` (users, sessions), `deletion.ts` (removing an address from the waiting list), `films.ts` (TMDB), `lists.ts`, `articles.ts`, `stills.ts` + `images.ts` (R2), `notes.ts` (notes on a film: markers), `pages.ts` (the public pages), `validate.ts` |
-| `apps/site/ui` | The pages (Vite, Preact): `index.html` + `src/Teaser.tsx` and `src/teaser.ts` (the front page: the short page until the alpha), `src/Page.tsx` + `src/copy.ts` + `src/Waitlist.tsx` + `src/Requests.tsx` + `src/PersonFields.tsx` (the full page, parked for PR #7), `src/drafts.ts`, `src/turnstile.ts`; `admin/` + `src/admin/`; `read.html` + `me/` + `src/lists/` (film lists: the public page, the author's pages, `Editor.tsx`, `Notes.tsx`); `privacy.html`; `public/_headers` (CSP) |
+| `apps/site/src` | The Worker: `index.ts` (entry, Access on `/admin`, the cron), `forms.ts` (the two forms + the confirmation link), `admin.ts`, `turnstile.ts`, `mail.ts`, `access.ts` + `http.ts` (copied from core's service-kit); film lists: `auth.ts` + `password.ts` (users, sessions), `deletion.ts` (removing an address from the waiting list), `films.ts` (TMDB), `lists.ts`, `articles.ts`, `stills.ts` + `images.ts` (R2), `notes.ts` (notes on a film: markers), `projects.ts` (projects with episodes), `pages.ts` (the public pages), `validate.ts` |
+| `apps/site/ui` | The pages (Vite, Preact): `index.html` + `src/Teaser.tsx` and `src/teaser.ts` (the front page: the short page until the alpha), `src/Page.tsx` + `src/copy.ts` + `src/Waitlist.tsx` + `src/Requests.tsx` + `src/PersonFields.tsx` (the full page, parked for PR #7), `src/drafts.ts`, `src/turnstile.ts`; `admin/` + `src/admin/`; `read.html` + `me/` + `src/lists/` (film lists: the public page, the author's pages, `Editor.tsx`, `Notes.tsx`, `Projects.tsx`); `privacy.html`; `public/_headers` (CSP) |
 | `apps/specimen` | `make specimen`: the design system's cards and the boards for prototypes, local only. The shell and the cards are **copied from core's `apps/specimen`** by `scripts/sync-design.mjs`; `src/boards`, `src/cards/site`, `main.tsx`, `registry.ts` and `design.ts` are this repository's own (`docs/development.md`) |
 | `apps/site/migrations` | D1 schema, numbered, additive |
 | `apps/site/test` | Route tests (vitest + the Cloudflare plugin, in workerd) |
-| `packages/vocab` | Positions by department, the submission parsers, lists, articles and the article document (`lists.ts`), and markers and the clock of the notes (`notes.ts`): what the page and the Worker must agree on |
+| `packages/vocab` | Positions by department, the submission parsers, lists, articles and the article document (`lists.ts`), markers and the clock of the notes (`notes.ts`), and projects with the YouTube link of an episode (`projects.ts`): what the page and the Worker must agree on |
 | `packages/ui` | The design system: `src/design` is **copied from core's `packages/design`** by `scripts/sync-design.mjs` (see its README), plus this site's own layer (`site.css`, `components.tsx`, `theme.ts`) |
 
 ## Rules of the house
@@ -29,6 +29,7 @@ The owner talks to you in English.
 - **The design system is a copy.** `packages/ui/src/design` comes from core's `packages/design`; change it there and run `node scripts/sync-design.mjs`, never edit it here. `site.css`, `components.tsx` and `theme.ts` beside it are this repository's own (`docs/design.md`).
 - **Shared rules go in `packages/vocab`** and the Worker validates with them.
 - **No registration, no review, no community page** (#33): the site's users are made by the owner in `/admin`; an article is a draft until its author publishes it; nothing on the site links to a list or an article.
+- **Nothing from another origin before the reader asks**: a page loads TMDB's posters and, on the forms, Turnstile; a project's film on YouTube only after a click on play (`youtube-nocookie.com`). A new origin goes into the CSP (`public/_headers`) and the privacy page (`teaser.ts`) in the same commit.
 - **Both forms are anonymous and behind Turnstile.** Nothing is stored before siteverify passed. The waiting list is double opt-in; the form never reveals whether an address is on the list.
 - **Migrations**: production is live (first deploy 2026-11-03) and holds real people's addresses. A new numbered file for every change, never edit an applied one, and ask before anything destructive. Production has `0001` only (checked 2026-12-27); `0002` is what 0002 to 0007 came to before any was deployed.
 - **Film lists**: only the Worker calls TMDB, only for a signed-in author; public pages read our own data. An article body is a document of blocks (`packages/vocab`), never HTML or Markdown from a person. No editor or Markdown library. A list entry's commentary is plain text. Articles and lists do not relate to each other (#34).

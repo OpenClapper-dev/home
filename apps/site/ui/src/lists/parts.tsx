@@ -51,8 +51,9 @@ export function Bar({ children, account }: { children?: ComponentChildren; accou
   );
 }
 
-/** TMDB's terms ask for its logo and this notice wherever its data shows; the logo is theirs, unchanged, and smaller than our own mark. */
-export function Foot() {
+/** TMDB's terms ask for its logo and this notice wherever its data shows; the logo is theirs, unchanged, and smaller than our own mark. A project's page shows none of its data (`tmdb={false}`). */
+export function Foot({ tmdb = true }: { tmdb?: boolean }) {
+  if (!tmdb) return <footer class="foot"><a href="/privacy">Privacy</a></footer>;
   return (
     <footer class="foot">
       <a class="foot__tmdb" href="https://www.themoviedb.org/" rel="noopener"><img src="/icons/tmdb.svg" alt="TMDB" width="77" height="10" /></a>

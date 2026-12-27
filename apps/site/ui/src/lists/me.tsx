@@ -1,6 +1,6 @@
 /**
  * The author's pages, each under its own address: /me/lists and /me/lists/<id>, /me/articles and
- * /me/articles/<id>, /me/stills, /me/notes and /me/notes/<id>, /me/account. One page (route.ts); signed out, every address shows the
+ * /me/articles/<id>, /me/stills, /me/notes and /me/notes/<id>, /me/projects and /me/projects/<id>, /me/account. One page (route.ts); signed out, every address shows the
  * sign-in. /me/password/<token> is where the link in an account mail leads: a password is set there, signed in or not.
  */
 import "@openclapper/home-ui";
@@ -14,6 +14,7 @@ import { api, type ArticleSummary, coverUrl, day, type ListSummary, type User } 
 import { ArticleEditor } from "./ArticleEditor.tsx";
 import { ListEditor } from "./ListEditor.tsx";
 import { NotesEditor, NotesList } from "./Notes.tsx";
+import { ProjectEditor, Projects } from "./Projects.tsx";
 import { Bar, noteAccount } from "./parts.tsx";
 import { ME, navigate, useRoute } from "./route.ts";
 import { Stills } from "./Stills.tsx";
@@ -165,11 +166,11 @@ function Me() {
   const tab = (to: string, label: string) => <a class={page === to ? "is-here" : undefined} aria-current={page === to ? "page" : undefined} href={`${ME}${to}`}>{label}</a>;
   return (
     <div class="l-page">
-      <Bar>{user && <>{tab("lists", "Lists")}{tab("articles", "Articles")}{tab("stills", "Stills")}{tab("notes", "Notes")}{tab("account", user.name)}<button type="button" class="oc-link" onClick={() => void signOut()}>Sign out</button></>}</Bar>
+      <Bar>{user && <>{tab("lists", "Lists")}{tab("articles", "Articles")}{tab("stills", "Stills")}{tab("notes", "Notes")}{tab("projects", "Projects")}{tab("account", user.name)}<button type="button" class="oc-link" onClick={() => void signOut()}>Sign out</button></>}</Bar>
       {page === "password" && id && <SetPassword token={id} onUser={setUser} />}
       {!mailed && user === undefined && <div class="status"><Spinner size={24} /></div>}
       {!mailed && user === null && <SignIn onUser={setUser} />}
-      {!mailed && user && (page === "lists" && id ? <ListEditor key={id} id={id} /> : page === "articles" && id ? <ArticleEditor key={id} id={id} /> : page === "articles" ? <Articles /> : page === "stills" ? <Stills /> : page === "notes" && id ? <NotesEditor key={id} id={id} /> : page === "notes" ? <NotesList /> : page === "account" ? <Account user={user} /> : <Lists />)}
+      {!mailed && user && (page === "lists" && id ? <ListEditor key={id} id={id} /> : page === "articles" && id ? <ArticleEditor key={id} id={id} /> : page === "articles" ? <Articles /> : page === "stills" ? <Stills /> : page === "notes" && id ? <NotesEditor key={id} id={id} /> : page === "notes" ? <NotesList /> : page === "projects" && id ? <ProjectEditor key={id} id={id} /> : page === "projects" ? <Projects /> : page === "account" ? <Account user={user} /> : <Lists />)}
     </div>
   );
 }

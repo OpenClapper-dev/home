@@ -26,6 +26,11 @@ export interface Still { id: string; film_id: number; film_title: string; film_y
 export interface StillInfo { id: string; film_id: number; film_title: string; film_year: number | null; width: number; height: number; caption: string | null; timecode: number | null }
 export interface PublicList { list: { id: string; title: string; intro: string | null; cover: string | null; author: string; published: boolean; published_at: string | null; updated_at: string }; items: Item[] }
 export interface PublicArticle { article: { id: string; title: string; body: Doc; author: string; published: boolean; spoilers: boolean; published_at: string | null; updated_at: string }; films: Film[]; stills: Record<string, StillInfo> }
+/** An episode of a project: `youtube` is the video's id, or null while it is not online. */
+export interface Episode { id: string; name: string; description: string | null; thumb: string | null; youtube: string | null }
+export interface ProjectSummary { id: string; name: string; thumb: string | null; published: boolean; updated_at: string; episodes: number }
+export interface EditableProject { project: { id: string; name: string; description: string | null; thumb: string | null; published: boolean; updated_at: string }; episodes: Episode[] }
+export interface PublicProject { project: { id: string; name: string; description: string | null; thumb: string | null; author: string; published: boolean; published_at: string | null; updated_at: string }; episodes: Episode[] }
 
 /** The editors save by themselves this often, when something changed. */
 export const AUTOSAVE_MS = 60_000;
