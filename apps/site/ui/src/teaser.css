@@ -7,28 +7,6 @@
 .logo { display: block; border-radius: 22%; margin-bottom: var(--space-4); box-shadow: 0 0 0 var(--border-w) var(--border-divider); }
 .ctl { position: absolute; top: var(--space-6); right: var(--space-6); display: flex; align-items: center; gap: var(--space-4); }
 
-/* The front page (doors.tsx): the name, one line, and two doors side by side, each a link as a whole. A door is a card; under the pointer it takes the hover grey and nothing moves. */
-.doors { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); padding-bottom: var(--space-8); text-align: center; }
-.doors .tagline { max-width: 640px; color: var(--text-secondary); }
-.doors__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; gap: var(--space-7); width: 100%; margin-top: var(--space-8); }
-.door { display: flex; flex-direction: column; align-items: center; gap: var(--space-5); padding: var(--space-8) var(--space-7); background: var(--surface); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); color: var(--text); text-decoration: none; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
-.door:hover { background: var(--surface-hover); border-color: var(--border-control); color: var(--text); }
-.door:active { background: var(--surface-pressed); }
-.door:focus-visible { border-radius: var(--radius-card); }
-.door:hover .door__go, .door:focus-visible .door__go { text-decoration-thickness: 2px; }
-.door h2 { font: var(--weight-bold) var(--font-size-3xl)/1.1 var(--font-sans); letter-spacing: -0.01em; }
-.door p { color: var(--text-secondary); text-wrap: balance; }
-.door__go { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); color: var(--accent); font-weight: var(--weight-bold); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-/* The door's picture: one app tile, or three with the Studio in front of the other two. */
-.door__art { display: flex; align-items: center; justify-content: center; height: 128px; margin-bottom: var(--space-4); }
-.door__art img { display: block; width: 112px; height: 112px; border-radius: 22%; box-shadow: 0 0 0 var(--border-w) var(--border-divider); }
-.door__art--apps { position: relative; width: 264px; }
-.door__art--apps img { position: absolute; top: 50%; left: 50%; }
-.door__art--apps img:nth-child(1) { width: 86px; height: 86px; transform: translate(-132px, -43px); }
-.door__art--apps img:nth-child(2) { width: 86px; height: 86px; transform: translate(46px, -43px); }
-.door__art--apps img:nth-child(3) { transform: translate(-50%, -50%); outline: 5px solid var(--surface); outline-offset: 1px; transition: outline-color var(--dur-fast) var(--ease); }
-.door:hover .door__art--apps img:nth-child(3) { outline-color: var(--surface-hover); }
-.door:active .door__art--apps img:nth-child(3) { outline-color: var(--surface-pressed); }
 
 /* The application's page (Teaser.tsx): one centred card. */
 .card { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-6); padding: var(--space-8) var(--space-8) var(--space-7); background: var(--surface); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
@@ -64,7 +42,6 @@
 @media (max-width: 760px) {
   .t { padding: 64px var(--space-6) 0; }
   .card { padding: var(--space-7) var(--space-6) var(--space-6); }
-  .doors__pair { grid-template-columns: minmax(0, 420px); }
   .notify__row { grid-template-columns: 1fr; }
   .notify__row > .oc-btn { width: 100%; margin-top: 0; }
   .pp { padding: var(--space-6) var(--space-6) var(--space-9); }

@@ -1,7 +1,7 @@
 # OpenClapper home — agent guide
 
 The public site at openclapper.org: an introduction page, a tester waiting list (double opt-in) and
-a feature-request form, film lists with articles and stills by signed-in users, plus the owner's admin view. The app itself is in `OpenClapper-dev/core`;
+a feature-request form, the owner's film lists, articles and stills (reached by their links only), plus the owner's admin view. The app itself is in `OpenClapper-dev/core`;
 this is the community space, and later the forum and job board live here too.
 
 The owner talks to you in English.
@@ -16,8 +16,8 @@ The owner talks to you in English.
 
 | Path | What |
 | --- | --- |
-| `apps/site/src` | The Worker: `index.ts` (entry, Access on `/admin`, the cron), `forms.ts` (the two forms + the confirmation link), `admin.ts`, `turnstile.ts`, `mail.ts`, `access.ts` + `http.ts` (copied from core's service-kit); film lists: `auth.ts` + `password.ts` (users, sessions), `signup.ts` (asking for an account), `deletion.ts` (deleting an account or an address), `community.ts`, `films.ts` (TMDB), `lists.ts`, `articles.ts`, `stills.ts` + `images.ts` (R2), `pages.ts` (the public pages), `validate.ts` |
-| `apps/site/ui` | The pages (Vite, Preact): `index.html` + `src/doors.tsx` (the front page: two doors), `app.html` + `src/Teaser.tsx` and `src/teaser.ts` (the application's page at /app: the short page until the alpha), `src/Page.tsx` + `src/copy.ts` + `src/Waitlist.tsx` + `src/Requests.tsx` + `src/PersonFields.tsx` (the full page, parked for PR #7), `src/drafts.ts`, `src/turnstile.ts`; `admin/` + `src/admin/`; `read.html` + `community.html` + `join.html` + `me/` + `src/lists/` (film lists: the public page, the community page, the author's pages, `Editor.tsx`); `privacy.html`; `public/_headers` (CSP) |
+| `apps/site/src` | The Worker: `index.ts` (entry, Access on `/admin`, the cron), `forms.ts` (the two forms + the confirmation link), `admin.ts`, `turnstile.ts`, `mail.ts`, `access.ts` + `http.ts` (copied from core's service-kit); film lists: `auth.ts` + `password.ts` (users, sessions), `deletion.ts` (removing an address from the waiting list), `films.ts` (TMDB), `lists.ts`, `articles.ts`, `stills.ts` + `images.ts` (R2), `pages.ts` (the public pages), `validate.ts` |
+| `apps/site/ui` | The pages (Vite, Preact): `index.html` + `src/Teaser.tsx` and `src/teaser.ts` (the front page: the short page until the alpha), `src/Page.tsx` + `src/copy.ts` + `src/Waitlist.tsx` + `src/Requests.tsx` + `src/PersonFields.tsx` (the full page, parked for PR #7), `src/drafts.ts`, `src/turnstile.ts`; `admin/` + `src/admin/`; `read.html` + `me/` + `src/lists/` (film lists: the public page, the author's pages, `Editor.tsx`); `privacy.html`; `public/_headers` (CSP) |
 | `apps/specimen` | `make specimen`: the design system's cards and the boards for prototypes, local only. The shell and the cards are **copied from core's `apps/specimen`** by `scripts/sync-design.mjs`; `src/boards`, `src/cards/site`, `main.tsx`, `registry.ts` and `design.ts` are this repository's own (`docs/development.md`) |
 | `apps/site/migrations` | D1 schema, numbered, additive |
 | `apps/site/test` | Route tests (vitest + the Cloudflare plugin, in workerd) |
@@ -28,9 +28,9 @@ The owner talks to you in English.
 
 - **The design system is a copy.** `packages/ui/src/design` comes from core's `packages/design`; change it there and run `node scripts/sync-design.mjs`, never edit it here. `site.css`, `components.tsx` and `theme.ts` beside it are this repository's own (`docs/design.md`).
 - **Shared rules go in `packages/vocab`** and the Worker validates with them.
+- **No registration, no review, no community page** (#33): the site's users are made by the owner in `/admin`; an article is a draft until its author publishes it; nothing on the site links to a list or an article.
 - **Both forms are anonymous and behind Turnstile.** Nothing is stored before siteverify passed. The waiting list is double opt-in; the form never reveals whether an address is on the list.
-- **Migrations**: production is live (first deploy 2026-11-03) and holds real people's addresses. A new numbered file for every change, never edit an applied one, and ask before anything destructive.
-- **Articles are reviewed**: nothing an author writes in an article is public before the owner approved it (the approved copy in `live_*`); every public read uses that copy. The one exception is an author the owner marked as trusted (`users.trusted`), whose own publishing approves. Lists are not reviewed.
+- **Migrations**: production is live (first deploy 2026-11-03) and holds real people's addresses. A new numbered file for every change, never edit an applied one, and ask before anything destructive. Production has `0001` only (checked 2026-12-27); `0002` is what 0002 to 0007 came to before any was deployed.
 - **Film lists**: only the Worker calls TMDB, only for a signed-in author; public pages read our own data. An article body is a document of blocks (`packages/vocab`), never HTML or Markdown from a person. No editor or Markdown library.
 - **Match the surrounding code**: terse doc comments on exported functions explaining *why*; plain CSS on the design tokens, never hard-coded colours; both themes (Light and Dark) must stay high contrast. No new dependencies without a reason.
 - **One version** in the root `package.json`.

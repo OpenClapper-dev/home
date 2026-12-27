@@ -1,18 +1,12 @@
 /**
- * The owner's view (apps/site/src/admin.ts, signup.ts, overview.ts, articles.ts), behind Cloudflare
- * Access. One tab per table: the alpha notifications, the accounts (requests for one and users, in
- * one list), every article and every list. Each table is searched, filtered and paged by the Worker,
- * 50 rows a page, so the view holds whatever the site grows to; nothing leaves a table when it is
- * decided, it only changes its state.
+ * The owner's view (apps/site/src/admin.ts), behind Cloudflare Access. Two tabs: the alpha
+ * notifications, searched, filtered and paged by the Worker, 50 rows a page; and the site's users,
+ * whom only the owner makes (there is no registration, #33).
  */
-import { Badge, Banner, Button, Field, Modal, Pagination, SearchInput, Select, Spinner, StateBadge, TextInput, THEME_CYCLE, THEME_ICON, THEME_LABEL, Toast, useTheme } from "@openclapper/home-ui";
-import type { Doc, Film } from "@openclapper/home-vocab";
+import { Banner, Button, Field, Modal, Pagination, SearchInput, Select, Spinner, StateBadge, TextInput, THEME_CYCLE, THEME_ICON, THEME_LABEL, Toast, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { StillInfo } from "../lists/api.ts";
 import "../lists/lists.css";
-import { DocView } from "../lists/parts.tsx";
-import { Thread } from "../lists/Thread.tsx";
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, credentials: "same-origin", headers: { accept: "application/json", ...(init.body ? { "content-type": "application/json" } : {}) } });
@@ -23,11 +17,10 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 const post = <T,>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
-const patch = <T,>(path: string, body: unknown) => api<T>(path, { method: "PATCH", body: JSON.stringify(body) });
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
 
-// ---------- One table, as every tab uses it ----------
+// ---------- One table ----------
 
 interface Page<T> { rows: T[]; total: number; page: number; per: number }
 interface TableState<T> { data: (Page<T> & Record<string, unknown>) | null; error: string | null; reload: () => Promise<void>; q: string; setQ: (q: string) => void; state: string; setState: (s: string) => void; page: number; setPage: (p: number) => void }
@@ -146,13 +139,6 @@ function Notifications() {
   );
 }
 
-// ---------- Accounts: requests and users in one list ----------
-
-type AccountState = "unconfirmed" | "decide" | "rejected" | "invited" | "active" | "blocked";
-interface Account { user_id: string | null; signup_id: string | null; username: string; email: string; background: "industry" | "fan" | null; motivation: string | null; origin: "request" | "internal"; trusted: boolean; at: string; state: AccountState; lists: number; articles: number }
-const ACCOUNT_STATES: Record<AccountState, string> = { decide: "To decide", unconfirmed: "Email unconfirmed", invited: "Invited, no password yet", active: "Active", rejected: "Rejected", blocked: "Blocked" };
-const ACCOUNT_PILL: Record<AccountState, "ok" | "soon" | "later"> = { decide: "soon", unconfirmed: "later", invited: "soon", active: "ok", rejected: "later", blocked: "later" };
-
 /** A new user made by the owner: an email and the name shown as the author. The mail with the link to set a password goes out at once. */
 function NewUser({ open, onClose, onMade }: { open: boolean; onClose: () => void; onMade: (note: string) => void }) {
   const [email, setEmail] = useState("");
@@ -185,230 +171,60 @@ function NewUser({ open, onClose, onMade }: { open: boolean; onClose: () => void
   );
 }
 
-const relation = (a: Account) => (a.background === "industry" ? "works in filmmaking" : a.background === "fan" ? "film lover" : null);
-/** Where an account came from: a request through the sign-up page, or the owner made it. */
-const origin = (a: Account) => (a.origin === "internal" ? "internal" : "sign-up");
+// ---------- Users ----------
 
-interface Action { label: string; hint?: string; run: () => void; disabled?: boolean; danger?: boolean }
+interface User { id: string; email: string; name: string; created_at: string; password_set: boolean; lists: number; articles: number }
 
-/**
- * Requests for an account and users, in one list. A row shows the short of it; a click on it opens
- * the whole (what the person wrote, in full), and the three dots hold what can be done: approve or
- * reject a request, send the link to set a password, trust, block.
- */
-function Accounts({ onChange }: { onChange: () => void }) {
-  const t = useTable<Account>("/admin/api/accounts");
+/** The site's users. An account has no password until its owner set one through the mailed link, which can be sent again. */
+function Users() {
+  const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
-  /** The row whose dialog is open, by its key, so the dialog shows the row as the table has it now. */
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const keyOf = (a: Account) => a.signup_id ?? a.user_id!;
-  const run = async (fn: () => Promise<string | void>) => {
-    try { const said = await fn(); setError(null); if (said) setNote(said); await t.reload(); onChange(); } catch (e) { setError((e as Error).message); }
+  const load = () => api<{ users: User[] }>("/admin/api/users").then((r) => { setUsers(r.users); setError(null); }).catch((e: Error) => setError(e.message));
+  useEffect(() => { void load(); }, []);
+  const send = async (u: User) => {
+    try { await post(`/admin/api/users/${u.id}/password`); setError(null); setNote(u.password_set ? `A link to set a new password was mailed to ${u.email}.` : `The link to set a password was mailed to ${u.email} again.`); } catch (e) { setError((e as Error).message); }
   };
-  // The menu closes on a press outside it, on Escape, and when the page moves under it.
-  useEffect(() => {
-    if (!menu) return;
-    const away = (e: Event) => { if (!pop.current?.contains(e.target as Node)) setMenu(null); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null); };
-    const moved = () => setMenu(null);
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    addEventListener("scroll", moved, { passive: true, capture: true });
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); removeEventListener("scroll", moved, { capture: true }); };
-  }, [menu]);
-
-  /** What can be done with an account in its state; the menu and the dialog offer the same. */
-  const actionsOf = (a: Account): Action[] => {
-    const user = `/admin/api/users/${a.user_id}`, request = `/admin/api/signups/${a.signup_id}`;
-    const out: Action[] = [];
-    if (a.state === "decide" || a.state === "unconfirmed") {
-      out.push({ label: "Approve", hint: a.state === "unconfirmed" ? "The email address is not confirmed yet" : "Makes the account and mails that it is approved, with the link to set a password", disabled: a.state === "unconfirmed", run: () => void run(async () => {
-        if (!confirm(`Approve ${a.username} (${a.email})? They get a mail that the account is approved, with the link to set a password.`)) return;
-        const r = await post<{ mailed: boolean }>(`${request}/approve`);
-        return r.mailed ? `${a.username} is approved, and the mail is on its way.` : `${a.username} is approved, but the mail could not be sent. Send the link again from the row's menu.`;
-      }) });
-      out.push({ label: "Reject", hint: "The username is free again; it can be taken back", run: () => void run(() => patch(request, { status: "rejected" }).then(() => undefined)) });
-    }
-    if (a.state === "rejected") out.push({ label: "Take the rejection back", run: () => void run(() => patch(request, { status: "pending" }).then(() => undefined)) });
-    if (a.state === "invited") out.push({ label: "Send the invitation again", hint: "Mails the link to set a first password", run: () => void run(async () => { await post(`${user}/password`); return `The link to set a password was mailed to ${a.email} again.`; }) });
-    if (a.state === "active") out.push({ label: "Send a password reset link", hint: "Mails a link to set a new password; the current one works until then", run: () => void run(async () => { await post(`${user}/password`); return `A link to set a new password was mailed to ${a.email}.`; }) });
-    if (a.user_id && a.state !== "blocked") out.push(a.trusted
-      ? { label: "Take the trust back", hint: "Articles go through review again; what is public stays", run: () => void run(() => patch(user, { trusted: false }).then(() => undefined)) }
-      : { label: "Mark as trusted", hint: "This author's articles are public without a review", run: () => void run(async () => { if (!confirm(`Trust ${a.username}? Their articles will be public as soon as they publish them, without your review.`)) return; await patch(user, { trusted: true }); return `${a.username} is trusted: their articles need no review any more.`; }) });
-    if (a.user_id) out.push({ label: a.state === "blocked" ? "Unblock" : "Block", hint: a.state === "blocked" ? undefined : "Signs the user out and refuses the sign-in; lists and articles stay", danger: a.state !== "blocked", run: () => void run(() => patch(user, { status: a.state === "blocked" ? "active" : "blocked" }).then(() => undefined)) });
-    if (a.signup_id && !a.user_id) out.push({ label: "Remove the request", hint: "The address can ask again", danger: true, run: () => void run(async () => { if (confirm(`Remove the request of ${a.email}?`)) { await api(request, { method: "DELETE" }); setOpenKey(null); } }) });
-    return out;
-  };
-  const rows = t.data?.rows ?? [];
-  const open = rows.find((a) => keyOf(a) === openKey) ?? null;
-  const menuOf = menu ? rows.find((a) => keyOf(a) === menu.key) ?? null : null;
-  const state = (a: Account) => <><StateBadge kind={ACCOUNT_PILL[a.state]}>{ACCOUNT_STATES[a.state].toLowerCase()}</StateBadge>{a.trusted && <>{" "}<StateBadge kind="accent">trusted</StateBadge></>}</>;
   return (
     <section class="sec-box">
-      <Toolbar t={t} label="by name, email or text" states={ACCOUNT_STATES}><Button variant="primary" size="sm" onClick={() => setMaking(true)}>New user</Button></Toolbar>
+      <div class="tbar"><span class="grow" /><Button variant="primary" size="sm" onClick={() => setMaking(true)}>New user</Button></div>
       <Done text={note} onGone={() => setNote(null)} />
-      <Table head={["Username", "Email", "Relation", "Why", "From", "Date", "State", "Lists", "Articles", ""]} empty={rows.length === 0} error={t.error ?? error} loaded={!!t.data}>
-        {rows.map((a) => (
-          <tr key={keyOf(a)} class="tbl__row" onClick={() => setOpenKey(keyOf(a))}>
-            <td><button type="button" class="tbl__open" onClick={() => setOpenKey(keyOf(a))}>{a.username}</button></td>
-            <td>{a.email}</td>
-            <td>{relation(a) ?? <span class="oc-meta">not asked</span>}</td>
-            <td><span class="tbl__clip">{a.motivation ?? <span class="oc-meta">not asked</span>}</span></td>
-            <td>{origin(a)}</td>
-            <td class="oc-tnum oc-meta tbl__date">{when(a.at)}</td>
-            <td class="tbl__state">{state(a)}</td>
-            <td class="oc-tnum">{a.user_id ? a.lists : ""}</td>
-            <td class="oc-tnum">{a.user_id ? a.articles : ""}</td>
-            <td class="tbl__act" onClick={(e) => e.stopPropagation()}>
-              <Button variant="quiet" size="sm" icon="more" label={`Actions for ${a.username}`} aria-haspopup="menu" aria-expanded={menu?.key === keyOf(a)}
-                onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setMenu(menu?.key === keyOf(a) ? null : { key: keyOf(a), x: Math.max(8, box.right - 280), y: Math.min(box.bottom + 4, innerHeight - 260) }); }} />
-            </td>
+      <Table head={["Name", "Email", "Made", "State", "Lists", "Articles", ""]} empty={users?.length === 0} error={error} loaded={!!users}>
+        {users?.map((u) => (
+          <tr key={u.id}>
+            <td>{u.name}</td>
+            <td>{mail(u.email)}</td>
+            <td class="oc-tnum oc-meta tbl__date">{when(u.created_at)}</td>
+            <td class="tbl__state"><StateBadge kind={u.password_set ? "ok" : "soon"}>{u.password_set ? "active" : "no password yet"}</StateBadge></td>
+            <td class="oc-tnum">{u.lists}</td>
+            <td class="oc-tnum">{u.articles}</td>
+            <td class="tbl__act"><Button size="sm" title={u.password_set ? "Mails a link to set a new password; the current one works until then" : "Mails the link to set a first password"} onClick={() => void send(u)}>Send link</Button></td>
           </tr>
         ))}
       </Table>
-      {menu && menuOf && (
-        <div ref={pop} class="oc-menu amenu" role="menu" aria-label={`Actions for ${menuOf.username}`} style={{ left: `${menu.x}px`, top: `${menu.y}px` }}>
-          {actionsOf(menuOf).map((x) => <button type="button" role="menuitem" key={x.label} class={x.danger ? "oc-menu__item oc-menu__item--danger" : "oc-menu__item"} disabled={x.disabled} title={x.hint} onClick={() => { setMenu(null); x.run(); }}><span class="oc-menu__label">{x.label}</span></button>)}
-        </div>
-      )}
-      <Modal open={!!open} onClose={() => setOpenKey(null)} title={open?.username ?? ""}>
-        {open && (
-          <div class="acct">
-            <dl class="acct__facts">
-              <dt>Email</dt><dd>{mail(open.email)}</dd>
-              <dt>State</dt><dd>{state(open)}</dd>
-              <dt>From</dt><dd>{origin(open) === "internal" ? "internal: you made this account" : "the sign-up page"} · <span class="oc-tnum">{when(open.at)}</span></dd>
-              <dt>Relation to film</dt><dd>{relation(open) ?? <span class="oc-meta">not asked</span>}</dd>
-              {open.user_id && <><dt>On the site</dt><dd class="oc-tnum">{open.lists} {open.lists === 1 ? "list" : "lists"} · {open.articles} {open.articles === 1 ? "article" : "articles"}</dd></>}
-            </dl>
-            <h3>Why they want to join</h3>
-            <p class="acct__why">{open.motivation ?? <span class="oc-meta">Not asked: you made this account.</span>}</p>
-            <div class="acct__actions">{actionsOf(open).map((x) => <Button key={x.label} size="sm" variant={x.label === "Approve" ? "primary" : x.danger ? "danger" : "secondary"} disabled={x.disabled} title={x.hint} onClick={x.run}>{x.label}</Button>)}</div>
-          </div>
-        )}
-      </Modal>
-      <NewUser open={making} onClose={() => setMaking(false)} onMade={(said) => { setNote(said); void t.reload(); }} />
-    </section>
-  );
-}
-
-// ---------- Articles ----------
-
-type ArticleStanding = "review" | "returned" | "public" | "offline" | "draft";
-interface ArticleRow { id: string; title: string; state: ArticleStanding; approved: boolean; unread: boolean; submitted_at: string | null; published_at: string | null; updated_at: string; author: string; author_email: string; films: string[] }
-interface Reading { id: string; title: string; body: Doc; spoilers: boolean; author: string; author_email: string; review: boolean; returned: boolean; approved: boolean; published: boolean; films: Film[]; stills: Record<string, StillInfo> }
-const ARTICLE_STATES: Record<ArticleStanding, string> = { review: "To review", returned: "Sent back, with the author", public: "Public", offline: "Offline", draft: "Draft" };
-const ARTICLE_PILL: Record<ArticleStanding, "ok" | "soon" | "later"> = { review: "soon", returned: "later", public: "ok", offline: "later", draft: "later" };
-
-/**
- * Every article. What waits for review is on top, and is decided here: nothing is public before it
- * was read, the one question being whether a person wrote it. Approving makes the submitted text the
- * public one; sending it back returns it to its author to change and submit again. Next to the text
- * is the conversation with the author, which stays open as long as it takes. A draft that was never
- * submitted shows by its title only.
- */
-function Articles({ onChange }: { onChange: () => void }) {
-  const t = useTable<ArticleRow>("/admin/api/articles");
-  const [open, setOpen] = useState<Reading | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const read = async (r: ArticleRow) => { try { setOpen(await api<Reading>(`/admin/api/articles/${r.id}`)); setError(null); } catch (e) { setError((e as Error).message); } };
-  const decide = async (what: "approve" | "return") => {
-    if (!open) return;
-    try { await post(`/admin/api/reviews/${open.id}/${what}`); setOpen(null); await t.reload(); onChange(); } catch (e) { setError((e as Error).message); }
-  };
-  return (
-    <section class="sec-box">
-      <Toolbar t={t} label="by title or author" states={ARTICLE_STATES} />
-      <Table head={["Title", "Author", "Films", "State", "Changed", ""]} empty={t.data?.rows.length === 0} error={t.error ?? error} loaded={!!t.data}>
-        {t.data?.rows.map((r) => (
-          <tr key={r.id}>
-            <td><b>{r.title || "Untitled"}</b></td>
-            <td>{r.author} · {mail(r.author_email)}</td>
-            <td>{r.films.join(", ") || <span class="oc-meta">none</span>}</td>
-            <td>{r.unread && <><StateBadge kind="soon">new message</StateBadge>{" "}</>}<StateBadge kind={ARTICLE_PILL[r.state]}>{r.state === "review" ? (r.approved ? "to review: a change" : "to review: new") : ARTICLE_STATES[r.state].toLowerCase()}</StateBadge></td>
-            <td class="oc-tnum oc-meta">{r.state === "review" ? `submitted ${when(r.submitted_at)}` : when(r.updated_at)}</td>
-            <td class="tbl__act">
-              {(r.state === "review" || r.state === "returned" || r.approved) && <Button size="sm" variant={r.state === "review" || r.unread ? "primary" : "secondary"} onClick={() => void read(r)}>Read</Button>}
-              {r.state === "public" && <a class="oc-btn oc-btn--quiet oc-btn--sm" href={`/article/${r.id}`} target="_blank" rel="noopener">Page</a>}
-            </td>
-          </tr>
-        ))}
-      </Table>
-      <Modal open={!!open} onClose={() => { setOpen(null); void t.reload(); onChange(); }} title={open ? `By ${open.author}` : ""}>
-        {open && (
-          <div class="rv-read">
-            <h1>{open.title}</h1>
-            <p class="oc-meta">{[open.films.map((f) => `${f.title}${f.year ? ` (${f.year})` : ""}`).join(", "), open.spoilers ? "spoiler alert" : "", open.review ? (open.approved ? "waits for review: replaces the approved version" : "waits for review: first version") : open.returned ? "sent back: with its author, as they left it" : open.published ? "the approved version, public" : "the approved version, offline"].filter(Boolean).join(" · ")}</p>
-            <DocView doc={open.body} stills={open.stills} src={(id, part) => `/admin/api/media/stills/${id}/${part}`} />
-            <h2 class="rv-read__talk">Conversation with {open.author}</h2>
-            <Thread key={open.id} path={`/admin/api/reviews/${open.id}/messages`} me="owner" names={{ owner: "The maintainer", author: open.author }} />
-            <div class="l-actions">
-              <a href={`mailto:${open.author_email}`}>Mail {open.author}</a><span class="l-grow" />
-              {open.review && <span class="oc-meta">It stays in review while you talk.</span>}
-              {open.review && <Button title="Back to the author, to change it and submit it again" onClick={() => void decide("return")}>Send back</Button>}
-              {open.review && <Button variant="primary" icon="check" onClick={() => void decide("approve")}>Approve and publish</Button>}
-            </div>
-          </div>
-        )}
-      </Modal>
-    </section>
-  );
-}
-
-// ---------- Lists ----------
-
-interface ListRow { id: string; title: string; state: "public" | "draft"; updated_at: string; author: string; author_email: string; films: number; articles: number }
-
-/** Every list. Lists are not reviewed; this is the overview of what is there. */
-function Lists() {
-  const t = useTable<ListRow>("/admin/api/lists");
-  return (
-    <section class="sec-box">
-      <Toolbar t={t} label="by title or author" states={{ public: "Public", draft: "Draft" }} />
-      <Table head={["Title", "Author", "Films", "Articles", "State", "Changed", ""]} empty={t.data?.rows.length === 0} error={t.error} loaded={!!t.data}>
-        {t.data?.rows.map((r) => (
-          <tr key={r.id}>
-            <td><b>{r.title}</b></td>
-            <td>{r.author} · {mail(r.author_email)}</td>
-            <td class="oc-tnum">{r.films}</td>
-            <td class="oc-tnum">{r.articles}</td>
-            <td><StateBadge kind={r.state === "public" ? "ok" : "later"}>{r.state}</StateBadge></td>
-            <td class="oc-tnum oc-meta">{when(r.updated_at)}</td>
-            <td class="tbl__act">{r.state === "public" && <a class="oc-btn oc-btn--quiet oc-btn--sm" href={`/list/${r.id}`} target="_blank" rel="noopener">Page</a>}</td>
-          </tr>
-        ))}
-      </Table>
+      <NewUser open={making} onClose={() => setMaking(false)} onMade={(said) => { setNote(said); void load(); }} />
     </section>
   );
 }
 
 // ---------- The view ----------
 
-const TABS = ["notifications", "accounts", "articles", "lists"] as const;
+const TABS = ["notifications", "users"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { notifications: "Alpha notifications", accounts: "Accounts", articles: "Articles", lists: "Lists" };
+const TAB_LABEL: Record<Tab, string> = { notifications: "Alpha notifications", users: "Users" };
 const tabOf = (): Tab => { const h = location.hash.slice(1) as Tab; return TABS.includes(h) ? h : "notifications"; };
 
 export function Admin() {
   const [theme, setTheme] = useTheme();
   const [me, setMe] = useState("");
   const [tab, setTab] = useState<Tab>(tabOf);
-  /** What waits for the owner, shown on the tabs. */
-  const [waits, setWaits] = useState({ decide: 0, review: 0, messages: 0 });
-  const count = () => { void api<{ decide: number; review: number; messages: number }>("/admin/api/overview").then(setWaits).catch(() => null); };
   useEffect(() => {
     void api<{ email: string }>("/admin/api/whoami").then((r) => setMe(r.email)).catch(() => null);
-    count();
     const moved = () => setTab(tabOf());
     addEventListener("hashchange", moved);
     return () => removeEventListener("hashchange", moved);
   }, []);
-  // Articles: what waits to be read, and conversations with an answer not seen yet.
-  const mark: Partial<Record<Tab, number>> = { accounts: waits.decide, articles: waits.review + waits.messages };
   return (
     <div class="admin">
       <header class="admin__head">
@@ -419,12 +235,10 @@ export function Admin() {
         </span>
       </header>
       <nav class="tabs" aria-label="Tables">
-        {TABS.map((t) => <a key={t} href={`#${t}`} aria-current={t === tab ? "page" : undefined}>{TAB_LABEL[t]}{!!mark[t] && <Badge count title="Waiting for you">{mark[t]}</Badge>}</a>)}
+        {TABS.map((t) => <a key={t} href={`#${t}`} aria-current={t === tab ? "page" : undefined}>{TAB_LABEL[t]}</a>)}
       </nav>
       {tab === "notifications" && <Notifications />}
-      {tab === "accounts" && <Accounts onChange={count} />}
-      {tab === "articles" && <Articles onChange={count} />}
-      {tab === "lists" && <Lists />}
+      {tab === "users" && <Users />}
     </div>
   );
 }

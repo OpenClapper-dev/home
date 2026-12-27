@@ -1,6 +1,6 @@
 /** What the public pages and the author's pages share: the bar, a poster, a film's credit line, and a document rendered. */
 import { type Block, type Doc, type Film, formatTimecode, isTextBlock, posterUrl, RATING_MAX, type Span } from "@openclapper/home-vocab";
-import { Button, cx, StateBadge, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
+import { Button, cx, THEME_CYCLE, THEME_ICON, THEME_LABEL, useTheme } from "@openclapper/home-ui";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { stillUrl, type StillInfo } from "./api.ts";
@@ -10,15 +10,15 @@ import { stillUrl, type StillInfo } from "./api.ts";
  * author's pages note the name in localStorage when someone signs in and take it away on signing out.
  * The session itself is an HttpOnly cookie; this is only what the bar shows. When a name is noted the
  * bar asks the Worker once whether the session still holds (it may have run out, or ended elsewhere);
- * a visitor without a note causes no request.
+ * a visitor without a note causes no request and sees no way in: there is no registration (#33).
  */
 const ACCOUNT = "account";
 export function noteAccount(name: string | null) {
-  try { if (name) localStorage.setItem(ACCOUNT, name); else localStorage.removeItem(ACCOUNT); } catch { /* no storage: the bar offers the sign-in */ }
+  try { if (name) localStorage.setItem(ACCOUNT, name); else localStorage.removeItem(ACCOUNT); } catch { /* no storage: the bar shows no account */ }
 }
 const notedAccount = () => { try { return localStorage.getItem(ACCOUNT); } catch { return null; } };
 
-/** The account in the bar: the signed-in name as a pill into the author's pages, or the ways in. */
+/** The account in the bar: the signed-in name as a pill into the author's pages; nothing for a visitor. */
 function AccountLinks() {
   const [name, setName] = useState(notedAccount);
   useEffect(() => {
@@ -31,7 +31,7 @@ function AccountLinks() {
       })
       .catch(() => { /* offline: the note stands */ });
   }, []);
-  if (!name) return <><a href="/me/lists">Sign in</a><a class="oc-btn oc-btn--sm" href="/join">Sign up</a></>;
+  if (!name) return null;
   return (
     <a class="l-account" href="/me/lists" title="Your lists, articles and stills">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c.8-3.400 3.600-5 7-5s6.200 1.600 7 5" /></svg>
@@ -40,50 +40,15 @@ function AccountLinks() {
   );
 }
 
-/** `site`: the public pages name the site's two parts in the bar, with the one the page belongs to marked, and the account. */
-export function Bar({ children, site }: { children?: ComponentChildren; site?: "community" }) {
+/** `account`: on a public page, the bar leads its author back to their pages. */
+export function Bar({ children, account }: { children?: ComponentChildren; account?: boolean }) {
   const [theme, setTheme] = useTheme();
   return (
     <header class="l-top">
       <a class="brand" href="/"><img src="/icons/favicon.svg" alt="" width="22" height="22" />OpenClapper</a>
-      <nav class="l-top__nav">{site && <><a href="/app">Application</a><a class="is-here" aria-current="true" href="/community">Community</a></>}{children}{site && <AccountLinks />}<Button variant="quiet" icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
+      <nav class="l-top__nav">{children}{account && <AccountLinks />}<Button variant="quiet" icon={THEME_ICON[theme]} label={THEME_LABEL[theme]} onClick={() => setTheme(THEME_CYCLE[theme])} /></nav>
     </header>
   );
-}
-
-/** Why everything here is in English, in the owner's words: said where people write. */
-/** Why everything here is in English: bare, for a place that frames it itself. */
-export function EnglishText() {
-  return <p><b>This is an English-language platform.</b> Please write lists and articles in English. I am not a native speaker myself (I am German); English is simply the language most of us share, so everyone here can read everything.</p>;
-}
-export function EnglishNote() {
-  return <div class="l-say"><EnglishText /></div>;
-}
-
-/** What the review of an article is and is not, in the owner's words: bare, for a place that frames it itself. */
-export function ReviewText() {
-  return (
-    <>
-      <p><b>New accounts start as untrusted: I read their articles before they are public.</b> There is one reason: to keep AI slop off this platform. Lists are not reviewed.</p>
-      <p>I will not change your text, and I do not judge your opinions. This is not censorship.</p>
-      <p>I do my best not to turn anything down outright. If I am not sure about something, I write to you and we talk it through.</p>
-      <p>This is not forever. I cannot say after how many articles, but once I see that you are not publishing slop, I mark your account as trusted, and from then on you publish without me looking first.</p>
-    </>
-  );
-}
-/** The same, as a note: said before an article is submitted. */
-export function ReviewNote() {
-  return <div class="l-say"><ReviewText /></div>;
-}
-
-/** An article's state as a pill, the same in the list of articles and in the editor. */
-export function ArticleState({ a, dirty = false }: { a: { approved: boolean; published: boolean; review: boolean; changed: boolean; returned: boolean; unread: boolean }; dirty?: boolean }) {
-  const message = a.unread && <StateBadge kind="soon">New message</StateBadge>;
-  if (a.review) return <>{message}<StateBadge kind="soon">In review</StateBadge></>;
-  if (a.returned) return <>{message}<StateBadge kind="soon">{a.published ? "Public · changes sent back" : "Sent back to you"}</StateBadge></>;
-  if (a.published) return <>{message}<StateBadge kind="ok">{a.changed || dirty ? "Public · changes not reviewed" : "Public"}</StateBadge></>;
-  if (a.approved) return <>{message}<StateBadge kind="later">Offline</StateBadge></>;
-  return <>{message}<StateBadge kind="later">Draft</StateBadge></>;
 }
 
 /** TMDB's terms ask for its logo and this notice wherever its data shows; the logo is theirs, unchanged, and smaller than our own mark. */
@@ -162,7 +127,7 @@ function SpanView({ s }: { s: Span }) {
 }
 const spans = (list: Span[]) => list.map((s, i) => <SpanView key={i} s={s} />);
 
-/** Where an image of a still is read: the public address, or the admin's own for a review. */
+/** Where an image of a still is read: the public address, unless a caller has another. */
 export type StillSrc = (id: string, part: "full" | "thumb") => string;
 
 export function StillFigure({ still, caption, onOpen, src = stillUrl }: { still: StillInfo; caption: string; onOpen?: (id: string) => void; src?: StillSrc }) {

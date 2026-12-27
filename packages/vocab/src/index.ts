@@ -6,4 +6,3 @@
 export * from "./positions.ts";
 export * from "./submissions.ts";
 export * from "./lists.ts";
-export * from "./signup.ts";

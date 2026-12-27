@@ -1,82 +1,48 @@
 # Film lists, articles and stills
 
-The first community feature (issue #16): a signed-in user curates public film lists, writes articles
-and keeps a library of stills. Rules shared by the pages and the Worker are in
-`packages/vocab/src/lists.ts`; the routes are in `docs/api.md`.
+The site's owner keeps public film lists, writes articles and collects stills (issue #16). For now the
+site is its owner's workshop (#33): no registration, no review, no community page. What is published
+is reached by whoever has its address; nothing on the site links to it. Rules shared by the pages and
+the Worker are in `packages/vocab/src/lists.ts`; the routes are in `docs/api.md`.
 
 ## Users
 
 The site's own users, separate from the Studio's: an email, a display name (shown as the author) and
-a password. There is no open registration, to keep bots out: **every account is approved by the owner.**
-
-A person asks for an account at `/join` (`src/signup.ts`, table `signups`, apart from the waiting list):
-email, a username (3 to 30 letters, digits, dots, hyphens, underscores), whether they work or have
-worked in filmmaking or come to it as someone who loves films, and up to 1000 characters on why they
-want to join. The page walks through three notes first, one step at a time (how an account is
-approved, that a new account's articles are reviewed until it is marked trusted, that the platform
-is in English), and shows the form as the fourth step. The form is behind Turnstile and double opt-in like the waiting list: a mail through
-Resend carries a link (7 days), and only a confirmed request counts. Like the waiting list it never
-tells whether an address is known. A username is taken by a user's name and by every request that
-was not rejected, whatever its case; that is said, a username being public anyway.
-
-In the admin view's "Accounts" tab the owner sees requests and users in one list (a request and the
-user made from it are one row; a user the owner made says "internal"), writes to the person himself,
-and approves or rejects. Approving makes the user (the username becomes the display name). A rejected
-request frees its username and can be taken back; a removed one lets the address ask again. The owner
-can also make a user directly ("New user"); the name must be free in the same way as a username at
-sign-up, and the database holds one user per name whatever its case (`users_name`).
+a password. **There is no registration**: the owner makes an account in the admin view ("Users", "New
+user": an email and a name). The database holds one user per name whatever its case (`users_name`).
 
 **Nobody is given a password.** An account starts without one (`password_hash` `!`), and a mail through
-Resend carries a link to `/me/password/<token>` where the person sets it and is signed in: "your
-account is approved" on approval, "an account was made for you" for a user the owner made, and a
-link for a new password when the owner sends one ("Send link"; the current password keeps working
-until a new one is set). A link works once, for 7 days, one per user at a time, stored only as its
-SHA-256 (`password_links`). When a mail fails the account stands and the link can be sent again.
-A user changes the password under their name at `/me/account`, and one who forgot it asks for a link
-on the sign-in page ("Forgot your password?", `POST /api/auth/forgot`): behind Turnstile, at most one
-mail in ten minutes, and the same answer whether the address has an account or not.
+Resend carries a link to `/me/password/<token>` where the person sets it and is signed in: "an account
+was made for you" for a new account, and a link for a new password when the owner sends one ("Send
+link" on the user's row; the current password keeps working until a new one is set). A link works
+once, for 7 days, one per user at a time, stored only as its SHA-256 (`password_links`). When a mail
+fails the account stands and the link can be sent again. A user changes the password under their name
+at `/me/account`. Whoever forgot it has the owner send a link; there is no form for that.
 
-**Deleting an account** (`src/deletion.ts`, issue #22): under `/me/account` a user asks with the
-password, and a mail carries a link to `/me/delete/<token>` (24 hours, one at a time, stored only as its
-SHA-256 in `deletion_links`). The link opens a page that names the account; the button there deletes.
-Opening it deletes nothing, because mail scanners open links on their own. Everything goes: lists with
-their covers, articles with their review conversation, stills, sessions, and the request the account came
-from; the images in R2 first, so a failure leaves a link that can be tried again. The username is free
-afterwards. The alpha notification is a sign-up of its own and stays (docs/forms.md).
-
-**Trusted accounts**: the owner can mark a user as trusted (`users.trusted`, in the row's menu). That
-author's articles need no review: "Publish" approves their working copy at once. Everything else is
-as for anyone: saving publishes nothing, and a change to a published article is public only when
-published. Taking the trust back leaves what is public and sends the next change to review. The
-note on the review says that this is where it leads.
+An account is deleted by the owner, by hand; there is no route for it.
 
 ## The admin view
 
-One tab per table: alpha notifications, accounts, articles, lists. Every table is searched
-(`?q=`), filtered by state (`?state=`) and paged (`?page=`, 50 rows) by the Worker
-(`src/overview.ts`, `tableQuery`), so the view holds whatever the site grows to. Nothing leaves a
-table when it is decided: an approved article or request stays, in its new state. The tabs carry a
-count of what waits for the owner (requests to decide, articles to review). In the accounts table a
-click on a row opens the account in full (what the person wrote is cut to a line in the table), and
-the three dots at its end hold what can be done with it. The articles tab puts
-what waits on top and is where it is read and decided; a draft that was never submitted shows by its
-title only and cannot be read there.
+Two tabs: the alpha notifications (searched by `?q=`, filtered by `?state=`, paged by `?page=`, 50
+rows, all by the Worker: `tableQuery` in `src/admin.ts`) and the users, each with whether a password
+is set yet and how many lists and articles they have.
 
-The public pages' bar shows "Sign in" and "Sign up", or the signed-in name as a pill. It knows the
-name from `localStorage` (`account`, written by the author's pages on sign-in and removed on
-sign-out), so a visitor's page view costs no request; the session itself stays an HttpOnly cookie.
+A public page's bar shows the signed-in name as a pill into the author's pages, and nothing to a
+visitor. It knows the name from `localStorage` (`account`, written by the author's pages on sign-in
+and removed on sign-out), so a visitor's page view costs no request; the session itself stays an
+HttpOnly cookie.
 
 As in core: PBKDF2-SHA-256 at 100 000 iterations (`password.ts`, copied from core's service-kit); a
 session is 32 random bytes in the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax),
 stored only as its SHA-256, valid 30 days and extended while in use (`auth.ts`). Sign-in answers the
 same for a wrong password and an unknown email. A change sent from another site's page is refused
-(`Sec-Fetch-Site`). Blocking a user or resetting the password ends the sessions at once.
+(`Sec-Fetch-Site`). Setting a password through a mailed link ends the sessions at once.
 Failed sign-ins are counted (`login_failures`, `0003_login_failures.sql`): after 10 for one email or 30
 from one address within 15 minutes, sign-in answers `429` with `Retry-After` before any password is
 looked at, for a known and an unknown email alike. The keys are SHA-256 hashes of the email tried and of
 the address, and rows older than the window are deleted with the next failure and by the cron. A
 sign-in clears the email's count, and so does setting a password through a mailed link, so someone
-locked out by a stranger's failures gets in through "Forgot password".
+locked out by a stranger's failures gets in through a link the owner sends.
 
 ## Film data: TMDB
 
@@ -147,8 +113,7 @@ What is added is an unsaved change like any other.
 **What is the author's alone.** A list is also its author's own record, with films still to watch
 beside the ones to show. Three things on an entry are theirs and never public (`list_items`:
 `active`, `watched`, `private_note`; migration 0007): whether it is **on the public list** (a hidden
-entry stays in the editor and is left out of the list's page, also in the author's own "View", and
-of the count and the posters on the community page), whether they have **watched** it, and a
+entry stays in the editor and is left out of the list's page, also in the author's own "View"), whether they have **watched** it, and a
 **private note** beside the note readers see. In the editor a row's ground says the first (a breath
 of the accent when public, grey when hidden) and the bar on its left the second (green when
 watched, amber when still to watch), each also in words (the switch, the badges). Above the entries
@@ -186,40 +151,12 @@ An article related to the list but to none of its films is linked once, under th
 An article's public address is `/article/<id>`. Its page opens with the title and the author; the films
 it is related to and the published lists it is on stand under the article, as a footnote.
 
-### Review
+### Draft and published
 
-Nothing an author writes in an article is public before the owner has read it. The one purpose is to
-keep machine-written filler ("AI slop") off the site; it is no judgement of what an article says, and
-the owner changes nothing in it. The rule is the same for every account, the owner's own included.
-Lists are not reviewed.
-
-An article is therefore two things (`src/articles.ts`): the **working copy** (title, body, spoiler
-flag), which the author edits and saves (autosave included), and the **approved copy** (`live_*`),
-which is what everyone else reads. The steps:
-
-1. The author presses "Submit for review"; a dialog says what the review is and is not. The working
-   copy then waits (`submitted_at`) and cannot be changed, only withdrawn.
-2. The owner reads it in the admin view (the "Articles" tab, what waits on top, longest wait first) and approves it, which
-   makes it the approved copy and public, or sends it back, which returns it to its author to change
-   and submit again.
-3. A change to a published article is saved the same way and submitted again; until it is approved,
-   readers keep the approved copy.
-
-**The conversation** (`src/thread.ts`, `review_messages`, `Thread.tsx`): from its first submission an
-article has a conversation between its author and the owner, shown in the author's editor and next
-to the text in the owner's view. Either can write at any time, the article staying in review
-meanwhile; the steps of the review (submitted, withdrawn, sent back, approved) are lines in it, and
-it stays with the article through every round. Messages are rows in D1, and an open conversation
-asks for new ones every 8 seconds: no socket and no Durable Object, since a review is slow talk,
-often days apart. What matters is that the other one learns of it: the author gets a mail for the
-first message they have not seen (not for each one after it), and when the article is sent back or
-approved; the owner sees a mark on the Articles tab and on the row.
-
-The author can take an approved article offline and put it back without a new review; that changes
-no text. Films and lists an article is related to are not part of the review and take effect on save.
-
-**English**: the site is English-language. The editors, the submit dialog and the sign-up page say so
-in the owner's words (`EnglishNote`, `ReviewNote` in `parts.tsx`).
+An article is a draft, visible to its author only, until the author publishes it ("Publish" in the
+editor; it needs a title). There is no review (#33). Like a list, a published article is saved as it
+is: its changes, autosaved ones included, are public with the next save. "Unpublish" makes it a draft
+again. Films and lists an article is related to take effect on save.
 
 **Spoiler alert**: a flag on the whole article. Its page then shows the title, the films and a
 warning, and the text and stills only after the reader pressed "Show the article"; the answer is not
@@ -265,7 +202,7 @@ the browser supports that; on a still it always does.
 Both editors (list and article) save with the button and **by themselves once a minute** when
 something changed (`AUTOSAVE_MS`); a save keeps what was typed while it ran, the bar says when it
 last saved, and leaving the page with unsaved changes asks first. Autosave saves the state as it is:
-changes to a published list go public with it; an article's go no further than its working copy.
+changes to a published list or article go public with it.
 
 The preview can be hidden ("Hide preview", kept in the browser); the editor is then one centred
 column. Shown, it stays in view and follows the caret: every element of the rendered document
@@ -289,32 +226,22 @@ size (5 MB, 400 KB) and takes the type from the bytes, as core's photo upload do
 The images are in R2 (`MEDIA`, `stills/<id>/full` and `/thumb`), private; the Worker serves them
 under `/media/stills/<id>/<part>` (issue #19):
 
-- to everyone while the approved copy of a published article embeds the still, cached a day (`public, max-age=86400`), so
-  an article taken offline or a still removed from it leaves browsers within a day;
+- to everyone while a published article embeds the still, cached a day (`public, max-age=86400`), so
+  an article made a draft again or a still removed from it leaves browsers within a day;
 - otherwise only to its uploader (session), not cached (`private, no-store`); anyone else gets the
-  `404` of an unknown id. A still added to the working copy stays private until that copy is approved.
-
-The owner's review reads stills under `/admin/api/media/stills/<id>/<part>`, behind Access.
+  `404` of an unknown id.
 
 `article_stills` is rewritten on every save of an article from the stills its body embeds. A still
 in it cannot be deleted.
 
 ## The way in
 
-`openclapper.org` is two doors (`ui/index.html`, `src/doors.tsx`): "The application"
-leads to `/app`, the page that was the front page before (unchanged; the sign-up's confirmation link
-lands there now), "The community" to `/community`. The doors' pictures are core's application marks and the
-community's tile (the people glyph in the board), copied and made by `scripts/sync-design.mjs`
-(`docs/design.md`).
-
-`/community` (`ui/community.html`, `src/lists/community.tsx`) shows what is published, newest first:
-the newest list large, three more lists as cards (the cover, or without one the first posters), six
-articles as rows. `/community/lists` and `/community/articles` are the full sets (at most 60 each, no
-paging yet). Lists and articles of a blocked author are left out. The public pages' bar names both
-parts of the site.
+There is none from the site itself: `openclapper.org` is the application's page (docs/forms.md), and
+no page links to a list or an article. Whoever has the address `/list/<id>` or `/article/<id>` reads
+it; the author signs in at `/me`.
 
 While a public page loads it shows its own shapes drawn as film (`Skeleton.tsx`): a frame of film with
-sprocket holes for the small and many (cards, posters), the projector's countdown leader for a page's
+sprocket holes for the small and many (posters), the projector's countdown leader for a page's
 one large picture. Without motion for whoever asked for less.
 
 ## Pages
@@ -323,4 +250,4 @@ one large picture. Without motion for whoever asked for less.
 | --- | --- |
 | `/list/<id>`, `/article/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id` or `/api/articles/:id`. The Worker serves the page under both paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
 | `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/account` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: my lists and the list editor, my articles and the article editor, the stills library, the password. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
-| `/admin/` | the "Users" section |
+| `/admin/` | the "Users" tab |

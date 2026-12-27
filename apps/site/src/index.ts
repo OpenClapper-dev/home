@@ -1,12 +1,11 @@
 /**
  * openclapper.org in one Worker: the static pages (Workers assets), the forms' API under /api, film
- * lists, articles and stills for signed-in users (issue #16), and the owner's admin view under /admin. /admin, API and page alike, is reachable only through the Cloudflare
+ * lists, articles and stills for a signed-in user (issue #16), and the owner's admin view under /admin. /admin, API and page alike, is reachable only through the Cloudflare
  * Access application on that path: the Worker verifies the Access JWT before it serves anything there.
  */
 import { AccessError, verifyAccessJwt } from "./access.ts";
 import { registerAdmin } from "./admin.ts";
 import { registerArticles } from "./articles.ts";
-import { registerCommunity } from "./community.ts";
 import { crossSiteWrite, purgeExpiredSessions, registerAuth } from "./auth.ts";
 import { purgeDeletionLinks, purgeUnconfirmed, registerDeletion } from "./deletion.ts";
 import { refreshFilms, registerFilms } from "./films.ts";
@@ -14,11 +13,8 @@ import { registerForms } from "./forms.ts";
 import { HttpError, json, Router } from "./http.ts";
 import { registerLists } from "./lists.ts";
 import { mailerFor, type Mailer } from "./mail.ts";
-import { registerOverview } from "./overview.ts";
 import { registerPages } from "./pages.ts";
-import { registerSignup } from "./signup.ts";
 import { registerStills } from "./stills.ts";
-import { registerThread } from "./thread.ts";
 import { FieldError } from "./validate.ts";
 
 export interface Env {
@@ -67,10 +63,6 @@ registerLists(router);
 registerArticles(router);
 registerStills(router);
 registerPages(router);
-registerCommunity(router);
-registerSignup(router);
-registerOverview(router);
-registerThread(router);
 registerDeletion(router);
 
 const isLocal = (url: URL) => url.hostname === "localhost" || url.hostname === "127.0.0.1";
@@ -91,8 +83,6 @@ export default {
       // The author's pages are one static page under every /me/... address; the page reads the path (ui/src/lists/route.ts).
       const reading = request.method === "GET" || request.method === "HEAD";
       if (reading && (url.pathname === "/me" || url.pathname.startsWith("/me/"))) return env.ASSETS.fetch(new Request(new URL("/me/", url), request));
-      // The community page likewise: /community, /community/lists and /community/articles are one static page.
-      if (reading && url.pathname.startsWith("/community/")) return env.ASSETS.fetch(new Request(new URL("/community", url), request));
       let admin = "";
       if (isAdmin) {
         try {
@@ -117,7 +107,7 @@ export default {
     }
   },
 
-  /** Weekly: film snapshots stay younger than TMDB's 6 months, expired sessions, deletion links and unconfirmed sign-ups go. */
+  /** Weekly: film snapshots stay younger than TMDB's 6 months, expired sessions, removal links and unconfirmed sign-ups for the notification go. */
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     await purgeExpiredSessions(env);
     await purgeDeletionLinks(env);

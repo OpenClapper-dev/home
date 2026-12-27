@@ -173,7 +173,7 @@ function Read() {
   }, []);
   return (
     <div class="l-page">
-      <Bar site="community" />
+      <Bar account />
       {missing && <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no published {kind === "article" ? "article" : "list"} at this address.</p></main>}
       {!missing && !data && (kind === "article" ? <ArticleSkeleton /> : <ListSkeleton />)}
       {data && ("list" in data ? <ListPage data={data} /> : <ArticlePage data={data} />)}

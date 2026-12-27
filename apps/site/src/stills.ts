@@ -105,7 +105,7 @@ export function registerStills(router: Router<Ctx>) {
   });
 
   /**
-   * A still's image (issue #19): for everyone once the approved copy of a published article embeds it,
+   * A still's image (issue #19): for everyone while a published article embeds it,
    * otherwise for its uploader alone. Anyone else gets the 404 of an unknown id, so taking an article
    * offline stops its stills being served.
    */
@@ -113,7 +113,7 @@ export function registerStills(router: Router<Ctx>) {
     if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
     const row = await ctx.env.DB.prepare(
       // Only the uploader's own articles can embed a still (checked on save), so only theirs are looked through.
-      `SELECT s.user_id, EXISTS (SELECT 1 FROM articles a, json_each(a.live_body, '$.blocks') b WHERE a.user_id = s.user_id AND a.published_at IS NOT NULL AND a.live_body IS NOT NULL AND json_extract(b.value, '$.type') = 'still' AND json_extract(b.value, '$.id') = s.id) AS public FROM stills s WHERE s.id = ?1`,
+      `SELECT s.user_id, EXISTS (SELECT 1 FROM articles a, json_each(a.body, '$.blocks') b WHERE a.user_id = s.user_id AND a.published_at IS NOT NULL AND json_extract(b.value, '$.type') = 'still' AND json_extract(b.value, '$.id') = s.id) AS public FROM stills s WHERE s.id = ?1`,
     ).bind(id).first<{ user_id: string; public: number }>();
     if (!row) throw new HttpError(404, "not found");
     if (row.public) return serveMedia(ctx, stillKey(id, part as Part), "public");
@@ -121,11 +121,6 @@ export function registerStills(router: Router<Ctx>) {
     return serveMedia(ctx, stillKey(id, part as Part), "private");
   });
 
-  /** Any still, for the owner's review in /admin (behind Access): an article in review is not public yet. */
-  router.on("GET", "/admin/api/media/stills/:id/:part", async (ctx, { id, part }) => {
-    if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
-    return serveMedia(ctx, stillKey(id, part as Part), "private");
-  });
 }
 
 /**
