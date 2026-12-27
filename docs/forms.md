@@ -21,9 +21,9 @@ could test on (`web`, `android`, `ios`; at least one); about you. All required.
 
 Double opt-in: the Worker stores the row unconfirmed with a 48-hex token and sends the confirmation
 link (`/api/waitlist/confirm/<token>`) through Resend. The link confirms once and lands on
-`/app?confirmed=yes#waitlist` (a banner on the page). The token stays on the row: the same link opened again
-lands on `/app?confirmed=already#waitlist` ("you are already on the list"; whoever has the link got the mail).
-An unknown or older than 7-day link lands on `/app?confirmed=no#waitlist`. Signing up again with a confirmed
+`/?confirmed=yes#waitlist` (a banner on the page). The token stays on the row: the same link opened again
+lands on `/?confirmed=already#waitlist` ("you are already on the list"; whoever has the link got the mail).
+An unknown or older than 7-day link lands on `/?confirmed=no#waitlist`. Signing up again with a confirmed
 address, or within 10 minutes of the last mail, stores and sends nothing; the page answers as for a new
 address either way, so the form never tells whether an address is on the list.
 
@@ -53,27 +53,26 @@ means no draft.
 
 ## The short page's form (until the alpha)
 
-Until the alpha starts, the application's page (`openclapper.org/app`; the front page is the two doors, docs/lists.md) is a short page
+Until the alpha starts, the front page (`openclapper.org`) is a short page
 (`apps/site/ui/src/Teaser.tsx`, strings in `teaser.ts`) with one form: an **email**
 to get one mail when the alpha starts.
 `POST /api/notify` validates it with `parseNotify`, stores it on the waiting list as an updates-only
 row with an empty about-you block, and runs the same double opt-in as the sign-up, through Resend
-(issue #14). The two full forms above stay in the tree, unused, for PR #7. The admin view shows only this list: email, signed up,
+(issue #14). The two full forms above stay in the tree, unused, for PR #7. The admin view shows this list: email, signed up,
 confirmed, remove, and the CSV of the confirmed addresses (issue #10); it grows with the forms.
 
 ## Unconfirmed sign-ups
 
-The weekly cron deletes waiting-list rows and requests for an account whose email was not confirmed within
+The weekly cron deletes waiting-list rows whose email was not confirmed within
 the 7 days their link works (`purgeUnconfirmed`, `src/deletion.ts`), so they are gone after at most two
 weeks. A repeated sign-up sends a new link and starts the time anew.
 
 ## Removing an address
 
 The privacy page ends with a form (`POST /api/remove`, behind Turnstile, issue #22) that takes an address
-off the waiting list, and with it a request for an account that did not become one. A stored address gets
+off the waiting list. A stored address gets
 a mail with a link to `/privacy?remove=<token>`, where a button removes it; opening the link removes
-nothing, because mail scanners open links on their own. The form answers the same for any address. An
-account is deleted on its own page instead (docs/lists.md).
+nothing, because mail scanners open links on their own. The form answers the same for any address.
 
 ## Turnstile
 

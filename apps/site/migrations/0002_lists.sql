@@ -1,37 +1,18 @@
--- Film lists, articles and stills (issue #16). The site's own users: separate from the Studio's,
--- created by the owner in /admin, email and password as in core.
+-- Film lists, articles and stills (issues #16, #33). The site's own users: separate from the Studio's,
+-- made by the owner in /admin, email and password as in core. This file is what migrations 0002 to
+-- 0007 came to before any of them reached production (it held 0001 only), without what #33 removed.
 
 CREATE TABLE users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL COLLATE NOCASE UNIQUE,
   name TEXT NOT NULL,                      -- shown as the author of lists and articles
   password_hash TEXT NOT NULL,             -- pbkdf2-sha256$<iterations>$<salt>$<hash> (src/password.ts); "!" until the user set one
-  status TEXT NOT NULL DEFAULT 'active',   -- active | blocked
-  trusted INTEGER NOT NULL DEFAULT 0,      -- set by the owner: this author's articles are public without a review
   created_at TEXT NOT NULL
 );
 -- A name is one user's alone, whatever its case: it is who an author is on the site.
 CREATE UNIQUE INDEX users_name ON users(lower(name));
 
--- A request for an account (src/signup.ts): the email is confirmed through a link (as on the waiting
--- list), then the owner decides. Apart from the waiting list. The username stays taken while the
--- request is not rejected; approving makes the user with the username as its name.
-CREATE TABLE signups (
-  id TEXT PRIMARY KEY,
-  email TEXT NOT NULL COLLATE NOCASE UNIQUE,
-  username TEXT NOT NULL COLLATE NOCASE,
-  motivation TEXT NOT NULL,                -- in the person's words, at most 1000 characters
-  background TEXT NOT NULL,                -- industry | fan
-  status TEXT NOT NULL DEFAULT 'pending',  -- pending | approved | rejected
-  created_at TEXT NOT NULL,
-  confirmed_at TEXT,
-  token TEXT UNIQUE,                       -- confirmation token; kept after confirming (a used link says so)
-  token_sent_at TEXT,
-  decided_at TEXT
-);
-CREATE INDEX signups_username ON signups(username);
-
--- The link in a mail through which a user sets a password (a new account, or a forgotten password).
+-- The link in a mail through which a user sets a password (a new account, or a new password the owner sends the link for).
 -- One per user at a time, used once, 7 days; only the SHA-256 of its token is stored.
 CREATE TABLE password_links (
   id TEXT PRIMARY KEY,
@@ -62,6 +43,8 @@ CREATE TABLE films (
   runtime INTEGER,                         -- minutes
   poster_path TEXT,                        -- TMDB's path; the page loads it from image.tmdb.org
   imdb_id TEXT,
+  crew TEXT NOT NULL DEFAULT '{}',         -- JSON: role -> list of names; a role nobody is named for is absent
+  cast TEXT NOT NULL DEFAULT '[]',         -- JSON list of { name, character }, in billing order
   fetched_at TEXT NOT NULL
 );
 
@@ -84,29 +67,24 @@ CREATE TABLE list_items (
   note TEXT,
   rating INTEGER,                          -- the author's own, 1 to 10
   tags TEXT NOT NULL DEFAULT '[]',         -- JSON list of free tags
+  -- The author's alone, never public:
+  active INTEGER NOT NULL DEFAULT 1,       -- 0: kept on the list, left out of everything public
+  watched INTEGER NOT NULL DEFAULT 0,      -- the author's own tracking
+  private_note TEXT,                       -- beside `note`, which readers see
   PRIMARY KEY (list_id, film_id)
 );
 CREATE INDEX list_items_film ON list_items(film_id);
 
 -- An article is a document of blocks (packages/vocab/src/lists.ts, Doc), stored as JSON. It is
 -- related to any number of films and lists through the two tables below, or to none.
--- Nothing is public before the owner has read it (src/articles.ts): title, body and spoilers are the
--- author's working copy; the live_* columns are the approved copy, which is what everyone else reads.
+-- A draft, visible to its author only, until published; saved whole, like a list (src/articles.ts).
 CREATE TABLE articles (
   id TEXT PRIMARY KEY,                     -- short random id, the public URL: /article/<id>
   user_id TEXT NOT NULL REFERENCES users(id),
   title TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL DEFAULT '{"blocks":[]}',
-  published_at TEXT,                       -- public since; NULL: not public (never approved, or taken offline)
+  published_at TEXT,                       -- NULL: a draft, visible to its author only
   spoilers INTEGER NOT NULL DEFAULT 0,     -- the reader confirms before the article shows
-  live_title TEXT,                         -- the approved copy; live_body is NULL until the first approval
-  live_body TEXT,
-  live_spoilers INTEGER NOT NULL DEFAULT 0,
-  submitted_at TEXT,                       -- the working copy waits for the owner since
-  returned_at TEXT,                        -- sent back since: with its author, until it is submitted again
-  reviewed_at TEXT,
-  author_seen_at TEXT,                     -- when each side last read the conversation (review_messages)
-  owner_seen_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -125,17 +103,6 @@ CREATE TABLE article_lists (
   PRIMARY KEY (article_id, list_id)
 );
 CREATE INDEX article_lists_list ON article_lists(list_id);
-
--- The conversation about an article in review, between its author and the owner (src/thread.ts). The
--- steps of the review (submitted, sent back, approved) are lines in it, written by "system".
-CREATE TABLE review_messages (
-  id TEXT PRIMARY KEY,
-  article_id TEXT NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
-  author TEXT NOT NULL,                    -- owner | author | system
-  text TEXT NOT NULL,
-  created_at TEXT NOT NULL
-);
-CREATE INDEX review_messages_article ON review_messages(article_id, created_at);
 
 -- The stills library. Every still belongs to one film; the images are in R2 (MEDIA) under
 -- stills/<id>/full and stills/<id>/thumb, a type column is NULL until that image arrived.
@@ -162,3 +129,21 @@ CREATE TABLE article_stills (
   PRIMARY KEY (article_id, still_id)
 );
 CREATE INDEX article_stills_still ON article_stills(still_id);
+
+-- Failed sign-ins (src/auth.ts), to slow down guessing a password: one row per failure and per key,
+-- counted over 15 minutes and deleted after that. No address is stored as it is.
+CREATE TABLE login_failures (
+  key TEXT NOT NULL,   -- "e:" + SHA-256 of the email that was tried, or "i:" + SHA-256 of the address the try came from
+  at TEXT NOT NULL
+);
+CREATE INDEX login_failures_key ON login_failures(key, at);
+
+-- The link in a mail through which a person confirms that their address goes from the notification
+-- list (src/deletion.ts). Used once, 24 hours; only the SHA-256 of its token is stored.
+CREATE TABLE deletion_links (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL COLLATE NOCASE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX deletion_links_email ON deletion_links(email);

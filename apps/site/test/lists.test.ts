@@ -48,9 +48,6 @@ async function signedIn(email = "andrea@example.test", name = "Andrea") {
   return { id: made.user.id as string, password, cookie: cookie.match(new RegExp(`${COOKIE}=([^;]+)`))![1] };
 }
 
-/** What the stubbed Turnstile siteverify answers (the "forgot password" form is behind it). */
-let siteverify: Record<string, unknown> = { success: true, action: "forgot", hostname: "openclapper.example" };
-
 // ---------- TMDB, stubbed ----------
 const tmdbCalls: string[] = [];
 let tmdbStatus = 200;
@@ -62,7 +59,6 @@ beforeAll(() => {
   const real = globalThis.fetch;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.href === "https://challenges.cloudflare.com/turnstile/v0/siteverify") return Response.json(siteverify);
     if (url.hostname !== "api.themoviedb.org") return real(input, init);
     tmdbCalls.push(`${url.pathname}${url.search}`.replace(/[?&]api_key=[0-9a-f]+/, ""));
     const bearer = new Headers(init?.headers).get("authorization");
@@ -78,14 +74,9 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["review_messages", "article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["article_stills", "article_lists", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
-/** An article becomes public the only way there is: its author submits it, the owner approves it. */
-async function publish(cookie: string, id: string) {
-  await json(call("POST", `/api/me/articles/${id}/submit`, { cookie }), 200);
-  await json(admin("POST", `/admin/api/reviews/${id}/approve`), 200);
-}
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4, 5]);
@@ -103,7 +94,7 @@ describe("users and sessions", () => {
     expect((await json(admin("POST", "/admin/api/users", { email: "a@example.test", name: " " }), 400)).field).toBe("name");
     const me = await signedIn();
     // No password is made or shown: the mail carries a link, which worked once.
-    expect([sent[0].to, sent[0].subject]).toEqual(["andrea@example.test", "An account in the OpenClapper community was made for you"]);
+    expect([sent[0].to, sent[0].subject]).toEqual(["andrea@example.test", "An account at openclapper.org was made for you"]);
     const used = linkToken("andrea@example.test");
     await json(call("GET", `/api/auth/password-link/${used}`), 404);
     await json(call("POST", `/api/auth/password-link/${used}`, { body: { password: "another-long-password" } }), 404);
@@ -118,9 +109,7 @@ describe("users and sessions", () => {
     const broken: Env = { ...base, MAILER: { async send() { throw new Error("quota"); } } };
     expect((await json(call("POST", "/admin/api/users", { body: { email: "late@example.test", name: "Late" }, host: "localhost:8790", env: broken }), 201)).mailed).toBe(false);
     await json(call("POST", `/admin/api/users/${made.user.id}/password`, { host: "localhost:8790", env: broken }), 502);
-    const accounts = (await json(admin("GET", "/admin/api/accounts"), 200)).accounts;
-    expect(accounts.map((a: any) => [a.email, a.state, a.origin]).sort()).toEqual([["andrea@example.test", "active", "internal"], ["late@example.test", "invited", "internal"], ["new@example.test", "invited", "internal"]]);
-    await json(call("GET", "/admin/api/accounts"), 401);
+    expect((await json(admin("GET", "/admin/api/users"), 200)).users.map((u: any) => [u.email, u.password_set]).sort()).toEqual([["andrea@example.test", true], ["late@example.test", false], ["new@example.test", false]]);
     await env.DB.prepare("DELETE FROM users WHERE email != 'andrea@example.test'").run();
     expect((await json(admin("POST", "/admin/api/users", { email: "ANDREA@example.test", name: "Twice" }), 409)).field).toBe("email");
     // A name is one user's alone, whatever its case.
@@ -135,7 +124,7 @@ describe("users and sessions", () => {
     // Only the hash of the token is stored.
     expect((await env.DB.prepare("SELECT id FROM sessions").first<{ id: string }>())!.id).not.toBe(me.cookie);
     const users = await json(admin("GET", "/admin/api/users"), 200);
-    expect(users.users.map((u: any) => [u.email, u.status, u.lists, u.password_hash])).toEqual([["andrea@example.test", "active", 0, undefined]]);
+    expect(users.users.map((u: any) => [u.email, u.lists, u.password_hash])).toEqual([["andrea@example.test", 0, undefined]]);
   });
   test("changing the password needs the current one and ends the other sessions; signing out ends this one", async () => {
     const me = await signedIn();
@@ -151,10 +140,10 @@ describe("users and sessions", () => {
     expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
     await json(call("GET", "/api/me", { cookie: me.cookie }), 401);
   });
-  test("a new password comes through a mailed link, the old one working until then; a blocked user is signed out and refused", async () => {
+  test("a new password comes through a mailed link, the old one working until then; a link works once and for seven days", async () => {
     const me = await signedIn();
     await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
-    expect(sent[sent.length - 1].subject).toBe("Set a new password for your OpenClapper community account");
+    expect(sent[sent.length - 1].subject).toBe("Set a new password for your OpenClapper account");
     await json(admin("POST", "/admin/api/users/nobody/password"), 404);
     await json(call("GET", "/api/me", { cookie: me.cookie }), 200); // nothing ends before the new password is set
     const first = linkToken("andrea@example.test");
@@ -164,39 +153,11 @@ describe("users and sessions", () => {
     const again = set.headers.get("set-cookie")!.match(new RegExp(`${COOKIE}=([^;]+)`))![1];
     await json(call("GET", "/api/me", { cookie: me.cookie }), 401);
     await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: me.password } }), 401);
-    await env.DB.prepare("UPDATE password_links SET expires_at = ?1").bind(new Date(Date.now() - 1000).toISOString()).run();
-    await json(admin("PATCH", `/admin/api/users/${me.id}`, { status: "nope" }), 400);
-    await json(admin("PATCH", `/admin/api/users/${me.id}`, { status: "blocked" }), 200);
-    await json(call("GET", "/api/me", { cookie: again }), 401);
-    await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: "the-new-long-password" } }), 403);
-    // A blocked user's link sets nothing.
+    await json(call("GET", "/api/me", { cookie: again }), 200);
+    // A link past its seven days sets nothing.
     await json(admin("POST", `/admin/api/users/${me.id}/password`), 200);
-    await json(call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "yet-another-long-password" } }), 403);
-    await json(admin("PATCH", "/admin/api/users/nobody", { status: "active" }), 404);
-  });
-  test("a forgotten password: a mailed link, behind the bot check, at most one in ten minutes, and the same answer for any address", async () => {
-    const me = await signedIn();
-    sent.length = 0;
-    const forgot = (email: unknown, turnstile: unknown = "tok") => call("POST", "/api/auth/forgot", { body: { email, turnstile } });
-    expect((await json(forgot(""), 400)).field).toBe("email");
-    await json(forgot("andrea@example.test", null), 403);
-    siteverify = { success: true, action: "signup", hostname: "openclapper.example" };
-    await json(forgot("andrea@example.test"), 403);
-    siteverify = { success: true, action: "forgot", hostname: "openclapper.example" };
-    expect(sent).toHaveLength(0);
-    expect(await json(forgot("nobody@example.test"), 200)).toEqual(await json(forgot("ANDREA@example.test"), 200));
-    expect(sent.map((m) => [m.to, m.subject])).toEqual([["andrea@example.test", "Set a new password for your OpenClapper community account"]]);
-    await json(forgot("andrea@example.test"), 200);
-    expect(sent).toHaveLength(1); // inside ten minutes: no second mail
-    await json(call("GET", "/api/me", { cookie: me.cookie }), 200); // asking changes nothing
-    const set = await call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "remembered-this-time" } });
-    expect(set.status).toBe(200);
-    await set.text();
-    await json(call("POST", "/api/auth/login", { body: { email: "andrea@example.test", password: "remembered-this-time" } }), 200);
-    // A blocked account gets nothing.
-    await json(admin("PATCH", `/admin/api/users/${me.id}`, { status: "blocked" }), 200);
-    await json(forgot("andrea@example.test"), 200);
-    expect(sent).toHaveLength(1);
+    await env.DB.prepare("UPDATE password_links SET expires_at = ?1").bind(new Date(Date.now() - 1000).toISOString()).run();
+    await json(call("POST", `/api/auth/password-link/${linkToken("andrea@example.test")}`, { body: { password: "yet-another-long-password" } }), 404);
   });
   test("failed sign-ins are counted per email and per address; past the limit nothing is tried for 15 minutes, and the mailed link still lets the owner in", async () => {
     const me = await signedIn();
@@ -333,8 +294,6 @@ describe("lists", () => {
       expect(Object.keys(seen.items[0]).sort()).toEqual(["articles", "film", "note", "rating", "tags"]);
       expect(JSON.stringify(seen)).not.toMatch(/lend the disc|still to watch/);
     }
-    const hub = (await json(call("GET", "/api/community/lists"), 200)).lists.find((l: any) => l.id === id);
-    expect([hub.films, hub.posters]).toEqual([1, ["/west.jpg"]]);
 
     await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/api/lists/${id}`), 404);
@@ -420,13 +379,6 @@ describe("stills", () => {
     expect(thumb.headers.get("content-type")).toBe("image/webp");
     await thumb.arrayBuffer();
     expect((await call("GET", `/media/stills/${id}/full`, { cookie: me.cookie, headers: { "if-none-match": img.headers.get("etag")! } })).status).toBe(304);
-    // The owner's review reads any still, behind Access.
-    const review = await admin("GET", `/admin/api/media/stills/${id}/full`);
-    expect([review.status, review.headers.get("cache-control")]).toEqual([200, "private, no-store"]);
-    await review.arrayBuffer();
-    await json(call("GET", `/admin/api/media/stills/${id}/full`), 401);
-    await json(admin("GET", "/admin/api/media/stills/aaaaaaaaaaaaaaaa/full"), 404);
-    await json(admin("GET", `/admin/api/media/stills/${id}/poster`), 404);
     await json(call("GET", "/media/stills/aaaaaaaaaaaaaaaa/full"), 404);
     await json(call("GET", `/media/stills/${id}/poster`), 404);
 
@@ -444,7 +396,7 @@ describe("stills", () => {
     await json(call("DELETE", `/api/me/stills/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/media/stills/${id}/full`, { cookie: me.cookie }), 404);
   });
-  test("a still is public while the approved copy of a published article embeds it, and stops being so with the article", async () => {
+  test("a still is public while a published article embeds it, and stops being so with the article", async () => {
     const me = await signedIn();
     await addFilm(me.cookie, 3114);
     const [shown, later] = [await addStill(me.cookie, 3114), await addStill(me.cookie, 3114)];
@@ -453,15 +405,12 @@ describe("stills", () => {
     const anyone = async (still: string) => { const r = await call("GET", `/media/stills/${still}/thumb`); await r.arrayBuffer(); return [r.status, r.headers.get("cache-control")]; };
     await save([shown]);
     expect(await anyone(shown)).toEqual([404, "no-store"]); // a draft: nobody else
-    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
-    expect(await anyone(shown)).toEqual([404, "no-store"]); // in review: still nobody else
-    await json(admin("POST", `/admin/api/reviews/${id}/approve`), 200);
+    await save([shown], true);
     expect(await anyone(shown)).toEqual([200, "public, max-age=86400"]);
-    // A still added to the working copy waits for the next approval; the approved copy keeps the first public.
+    expect(await anyone(later)).toEqual([404, "no-store"]); // in the library only
     await save([shown, later], true);
-    expect(await anyone(later)).toEqual([404, "no-store"]);
-    expect(await anyone(shown)).toEqual([200, "public, max-age=86400"]);
-    // Offline, the article's stills are its author's alone again.
+    expect(await anyone(later)).toEqual([200, "public, max-age=86400"]);
+    // A draft again, the article's stills are its author's alone again.
     await save([shown, later], false);
     expect(await anyone(shown)).toEqual([404, "no-store"]);
     expect((await call("GET", `/media/stills/${shown}/thumb`, { cookie: me.cookie })).status).toBe(200);
@@ -491,10 +440,10 @@ describe("articles", () => {
     expect((await json(put({ body: { blocks: [{ type: "p", spans: [{ text: "x", href: "javascript:alert(1)" }] }] } }), 400)).field).toBe("body.0");
     await json(put({}, stranger.cookie), 404);
     const saved = await json(put({}), 200);
-    expect(saved.article).toMatchObject({ id, title: "The doorway, twice", published: false, approved: false, review: false, changed: true, spoilers: false, body });
+    expect(saved.article).toMatchObject({ id, title: "The doorway, twice", published: false, spoilers: false, body });
     expect([saved.films.map((f: any) => f.id), [...saved.lists].sort()]).toEqual([[3114], [list.id, draftList.id].sort()]);
     expect(await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).toEqual(saved);
-    expect((await json(call("GET", "/api/me/articles", { cookie: me.cookie }), 200)).articles).toMatchObject([{ id, published: false, review: false, films: [{ id: 3114, title: "The Searchers", year: 1956 }], lists: 2, stills: 1 }]);
+    expect((await json(call("GET", "/api/me/articles", { cookie: me.cookie }), 200)).articles).toMatchObject([{ id, published: false, films: [{ id: 3114, title: "The Searchers", year: 1956 }], lists: 2, stills: 1 }]);
     expect((await json(call("GET", "/api/me/stills", { cookie: me.cookie }), 200)).stills[0].used).toBe(1);
 
     // A draft: not on the list's page, not readable by others.
@@ -502,10 +451,10 @@ describe("articles", () => {
     await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 200);
     expect((await json(call("GET", `/api/lists/${list.id}`), 200)).items[0].articles).toEqual([]);
 
-    // Saving with "published" makes nothing public: only the owner's approval does.
-    await json(put({ published: true, spoilers: true }), 200);
+    // Publishing is the author's own; an article without a title stays a draft.
+    expect((await json(put({ published: true, title: " " }), 400)).field).toBe("title");
     await json(call("GET", `/api/articles/${id}`), 404);
-    await publish(me.cookie, id);
+    expect((await json(put({ published: true, spoilers: true }), 200)).article.published).toBe(true);
     const pub = await json(call("GET", `/api/articles/${id}`), 200);
     expect(pub.article).toMatchObject({ title: "The doorway, twice", author: "Andrea", published: true, spoilers: true });
     expect(pub.films.map((f: any) => f.title)).toEqual(["The Searchers"]);
@@ -517,228 +466,23 @@ describe("articles", () => {
 
     // A second article about the same film, and one about no film of the list.
     const second = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${second.id}`, { cookie: me.cookie, body: { title: "Ford's weather", films: [3114, 335], lists: [list.id] } }), 200);
-    await publish(me.cookie, second.id);
+    await json(call("PUT", `/api/me/articles/${second.id}`, { cookie: me.cookie, body: { title: "Ford's weather", published: true, films: [3114, 335], lists: [list.id] } }), 200);
     const third = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${third.id}`, { cookie: me.cookie, body: { title: "On Leone", films: [335], lists: [list.id] } }), 200);
-    await publish(me.cookie, third.id);
+    await json(call("PUT", `/api/me/articles/${third.id}`, { cookie: me.cookie, body: { title: "On Leone", published: true, films: [335], lists: [list.id] } }), 200);
     const fourth = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${fourth.id}`, { cookie: me.cookie, body: { title: "Elsewhere", films: [3114] } }), 200);
-    await publish(me.cookie, fourth.id);
+    await json(call("PUT", `/api/me/articles/${fourth.id}`, { cookie: me.cookie, body: { title: "Elsewhere", published: true, films: [3114] } }), 200);
     const full = await json(call("GET", `/api/lists/${list.id}`), 200);
     expect(full.items[0].articles.map((a: any) => a.title)).toEqual(["The doorway, twice", "Ford's weather"]);
     expect(full.articles.map((a: any) => a.title)).toEqual(["On Leone"]);
+    // A draft again: gone from the list's page and from everyone but its author.
+    await json(put({ published: false }), 200);
+    await json(call("GET", `/api/articles/${id}`), 404);
+    expect((await json(call("GET", `/api/lists/${list.id}`), 200)).items[0].articles.map((a: any) => a.title)).toEqual(["Ford's weather"]);
 
     await json(call("DELETE", `/api/me/articles/${id}`, { cookie: stranger.cookie }), 404);
     await json(call("DELETE", `/api/me/articles/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/api/articles/${id}`), 404);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM article_stills").first<{ n: number }>())!.n).toBe(0);
-  });
-});
-
-describe("the review of articles", () => {
-  test("nothing is public before the owner approved it; a change to a published article waits the same way; the rule is one for every account", async () => {
-    const me = await signedIn();
-    const stranger = await signedIn("other@example.test", "Other");
-    const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    const text = (t: string) => ({ blocks: [{ type: "p", spans: [{ text: t }] }] });
-    const put = (over: Record<string, unknown>) => call("PUT", `/api/me/articles/${id}`, { cookie: me.cookie, body: { title: "First", body: text("one"), ...over } });
-    const waiting = async () => (await json(admin("GET", "/admin/api/articles?state=review"), 200)).rows;
-    await json(call("GET", "/admin/api/articles"), 401);
-    await json(call("GET", `/admin/api/articles/${id}`), 401);
-    await json(admin("GET", `/admin/api/articles/${id}`), 404); // a draft that was not submitted is its author's alone
-    expect((await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 400)).field).toBe("title");
-    await json(put({}), 200);
-    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: stranger.cookie }), 404);
-    await json(call("POST", `/api/me/articles/${id}/submit`), 401);
-    expect((await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: true, published: false, approved: false });
-    // Waiting: the text is fixed, relations and an unchanged save are not; still not public.
-    await json(put({ body: text("changed while waiting") }), 409);
-    await json(put({}), 200);
-    await json(call("GET", `/api/articles/${id}`), 404);
-    expect(await waiting()).toMatchObject([{ id, title: "First", author: "Andrea", author_email: "andrea@example.test", state: "review", approved: false }]);
-    expect(await json(admin("GET", `/admin/api/articles/${id}`), 200)).toMatchObject({ id, title: "First", review: true, approved: false, published: false, body: text("one") });
-    expect(await json(admin("GET", "/admin/api/overview"), 200)).toEqual({ decide: 0, review: 1, messages: 0 });
-    // The two talk in the article's conversation, where the steps of the review are lines too.
-    const author = (method: string, body?: unknown) => call(method, `/api/me/articles/${id}/messages`, { cookie: me.cookie, body });
-    const owner = (method: string, body?: unknown) => admin(method, `/admin/api/reviews/${id}/messages`, body);
-    const lines = (r: any) => r.messages.map((m: any) => [m.from, m.text]);
-    expect(lines(await json(author("GET"), 200))).toEqual([["system", "Submitted for review."]]);
-    await json(call("GET", `/api/me/articles/${id}/messages`, { cookie: stranger.cookie }), 404);
-    await json(call("GET", `/admin/api/reviews/${id}/messages`), 401);
-    await json(owner("POST", { text: " " }), 400);
-    sent.length = 0;
-    await json(owner("POST", { text: "Is the second half yours, or a summary?" }), 201);
-    await json(owner("POST", { text: "I ask because it reads differently." }), 201);
-    // One mail for what the author has not seen, not one per message.
-    expect(sent.map((m) => [m.to, m.subject])).toEqual([["andrea@example.test", 'A message about your article "First"']]);
-    expect(sent[0].text).toContain(`https://openclapper.example/me/articles/${id}`);
-    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ thread: true, unread: true });
-    expect(lines(await json(author("POST", { text: "All mine. I wrote it on a train." }), 201)).slice(-1)).toEqual([["author", "All mine. I wrote it on a train."]]);
-    await json(author("GET"), 200);
-    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article.unread).toBe(false);
-    // The owner sees that an answer waits, until he read it.
-    expect((await json(admin("GET", "/admin/api/overview"), 200)).messages).toBe(1);
-    expect((await waiting())[0].unread).toBe(true);
-    await json(owner("GET"), 200);
-    expect((await json(admin("GET", "/admin/api/overview"), 200)).messages).toBe(0);
-    await json(owner("POST", { text: "Thank you." }), 201);
-    expect(sent).toHaveLength(2); // the author had read: a new mail
-
-    // Sent back with a word: out of the queue, with its author, changeable again; the word is in the conversation.
-    sent.length = 0;
-    await json(admin("POST", `/admin/api/reviews/${id}/return`, { note: " Let us talk about the second half. " }), 200);
-    expect(sent.map((m) => m.subject)).toEqual(['Your article "First" is back with you']);
-    expect(lines(await json(author("GET"), 200)).slice(-2)).toEqual([["owner", "Let us talk about the second half."], ["system", "Sent back to the author."]]);
-    expect((await json(admin("GET", "/admin/api/articles?state=returned"), 200)).rows).toMatchObject([{ id, state: "returned" }]);
-    expect(await json(admin("GET", `/admin/api/articles/${id}`), 200)).toMatchObject({ review: false, returned: true, body: text("one") });
-    expect(await waiting()).toEqual([]);
-    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, returned: true, published: false });
-    await json(admin("POST", `/admin/api/reviews/${id}/return`, {}), 404);
-    await json(admin("POST", `/admin/api/reviews/${id}/approve`), 404);
-    // Withdrawing works like that from the author's side.
-    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
-    await json(call("POST", `/api/me/articles/${id}/withdraw`, { cookie: stranger.cookie }), 404);
-    expect((await json(call("POST", `/api/me/articles/${id}/withdraw`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: false, returned: false });
-    expect(lines(await json(author("GET"), 200)).slice(-2)).toEqual([["system", "Submitted again for review."], ["system", "Withdrawn by the author."]]);
-    await json(put({ body: text("two") }), 200);
-    sent.length = 0;
-    await publish(me.cookie, id);
-    expect(sent.map((m) => [m.subject, m.text.includes(`https://openclapper.example/article/${id}`)])).toEqual([['Your article "First" is public', true]]);
-    expect(lines(await json(author("GET"), 200)).slice(-1)).toEqual([["system", "Approved and published."]]);
-    // An article that was never submitted has no conversation to write in.
-    const quiet = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("POST", `/api/me/articles/${quiet.id}/messages`, { cookie: me.cookie, body: { text: "Hello?" } }), 409);
-    await json(admin("POST", `/admin/api/reviews/${quiet.id}/messages`, { text: "Hello?" }), 409);
-    await json(admin("GET", "/admin/api/reviews/aaaaaaaaaaaa/messages"), 404);
-    await json(call("DELETE", `/api/me/articles/${quiet.id}`, { cookie: me.cookie }), 200);
-    expect((await json(call("GET", `/api/articles/${id}`), 200)).article).toMatchObject({ title: "First", body: text("two"), published: true });
-    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ approved: true, published: true, review: false, changed: false });
-    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 409); // nothing new to read
-
-    // A change to the published article: saved, but the public keeps the approved copy until the owner approved the new one.
-    expect((await json(put({ title: "Second", body: text("three"), spoilers: true, published: true }), 200)).article).toMatchObject({ changed: true, published: true });
-    expect((await json(call("GET", `/api/articles/${id}`), 200)).article).toMatchObject({ title: "First", body: text("two"), spoilers: false });
-    expect((await json(call("GET", "/api/community/articles"), 200)).articles).toMatchObject([{ id, title: "First", spoilers: false }]);
-    expect(await (await call("GET", `/article/${id}`)).text()).toContain("<title>First · OpenClapper</title>");
-    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
-    expect(await waiting()).toMatchObject([{ id, title: "Second", state: "review", approved: true }]);
-    expect(await json(admin("GET", `/admin/api/articles/${id}`), 200)).toMatchObject({ title: "Second", review: true, approved: true, published: true });
-    await json(admin("POST", `/admin/api/reviews/${id}/approve`), 200);
-    expect((await json(call("GET", `/api/articles/${id}`), 200)).article).toMatchObject({ title: "Second", body: text("three"), spoilers: true });
-
-    // Approved, the owner still finds it and reads the approved copy.
-    expect((await json(admin("GET", "/admin/api/articles?q=SECOND"), 200)).rows).toMatchObject([{ id, state: "public", films: [] }]);
-    expect(await json(admin("GET", `/admin/api/articles/${id}`), 200)).toMatchObject({ title: "Second", review: false, published: true, body: text("three") });
-
-    // The author can take an approved article offline and put it back without a new review; that changes no text.
-    await json(put({ title: "Second", body: text("three"), spoilers: true, published: false }), 200);
-    await json(call("GET", `/api/articles/${id}`), 404);
-    expect((await json(call("GET", `/api/articles/${id}`, { cookie: me.cookie }), 200)).article.published).toBe(false);
-    await json(put({ title: "Second", body: text("three"), spoilers: true, published: true }), 200);
-    await json(call("GET", `/api/articles/${id}`), 200);
-  });
-});
-
-describe("a trusted account", () => {
-  test("the owner marks an author as trusted: their articles are public when they publish, without a review; the mark can be taken back", async () => {
-    const me = await signedIn();
-    const text = (t: string) => ({ blocks: [{ type: "p", spans: [{ text: t }] }] });
-    const { id } = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    const put = (body: Record<string, unknown>) => call("PUT", `/api/me/articles/${id}`, { cookie: me.cookie, body: { title: "On trust", ...body } });
-    expect((await json(put({ body: text("one") }), 200)).article.trusted).toBe(false);
-    await json(admin("PATCH", `/admin/api/users/${me.id}`, {}), 400);
-    await json(admin("PATCH", `/admin/api/users/${me.id}`, { trusted: "yes" }), 400);
-    await json(admin("PATCH", `/admin/api/users/${me.id}`, { trusted: true }), 200);
-    expect((await json(admin("GET", "/admin/api/accounts"), 200)).rows[0]).toMatchObject({ trusted: true, state: "active" });
-    // Saving still publishes nothing; publishing is on purpose, and immediate.
-    expect((await json(call("GET", `/api/me/articles/${id}`, { cookie: me.cookie }), 200)).article).toMatchObject({ trusted: true, published: false });
-    await json(call("GET", `/api/articles/${id}`), 404);
-    sent.length = 0;
-    const out = await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
-    expect(out.article).toMatchObject({ published: true, approved: true, review: false, changed: false, thread: false });
-    expect(typeof out.article.approved_at).toBe("string");
-    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("one"));
-    expect([sent.length, (await json(admin("GET", "/admin/api/overview"), 200)).review]).toEqual([0, 0]);
-    // A change waits for the author's own "publish", not for the owner.
-    await json(put({ body: text("two"), published: true }), 200);
-    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("one"));
-    await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200);
-    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("two"));
-    // Trust taken back: what is public stays, the next change goes to review.
-    await json(admin("PATCH", `/admin/api/users/${me.id}`, { trusted: false }), 200);
-    await json(put({ body: text("three"), published: true }), 200);
-    expect((await json(call("POST", `/api/me/articles/${id}/submit`, { cookie: me.cookie }), 200)).article).toMatchObject({ review: true, trusted: false });
-    expect((await json(call("GET", `/api/articles/${id}`), 200)).article.body).toEqual(text("two"));
-  });
-});
-
-describe("the owner's tables", () => {
-  test("articles and lists of every state, searched and paged on the server, 50 a page", async () => {
-    const me = await signedIn();
-    const other = await signedIn("other@example.test", "Other");
-    await json(call("GET", "/admin/api/lists"), 401);
-    for (let i = 0; i < 52; i++) await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: `List ${String(i).padStart(2, "0")}` } }), 201);
-    const theirs = await json(call("POST", "/api/me/lists", { cookie: other.cookie, body: { title: "Night shoots" } }), 201);
-    await json(call("PUT", `/api/me/lists/${theirs.id}`, { cookie: other.cookie, body: { title: "Night shoots", published: true } }), 200);
-    const first = await json(admin("GET", "/admin/api/lists"), 200);
-    expect([first.rows.length, first.total, first.page, first.per]).toEqual([50, 53, 1, 50]);
-    expect(first.rows[0]).toMatchObject({ id: theirs.id, title: "Night shoots", state: "public", author: "Other", author_email: "other@example.test", films: 0 });
-    expect((await json(admin("GET", "/admin/api/lists?page=2"), 200)).rows).toHaveLength(3);
-    expect((await json(admin("GET", "/admin/api/lists?q=list%200"), 200)).total).toBe(10);
-    expect((await json(admin("GET", "/admin/api/lists?q=OTHER@example"), 200)).rows.map((r: any) => r.title)).toEqual(["Night shoots"]);
-    expect([(await json(admin("GET", "/admin/api/lists?state=public"), 200)).total, (await json(admin("GET", "/admin/api/lists?state=draft"), 200)).total]).toEqual([1, 52]);
-
-    const draft = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${draft.id}`, { cookie: me.cookie, body: { title: "Still writing" } }), 200);
-    const waits = await json(call("POST", "/api/me/articles", { cookie: other.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${waits.id}`, { cookie: other.cookie, body: { title: "Please read" } }), 200);
-    await json(call("POST", `/api/me/articles/${waits.id}/submit`, { cookie: other.cookie }), 200);
-    const live = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${live.id}`, { cookie: me.cookie, body: { title: "Out there" } }), 200);
-    await publish(me.cookie, live.id);
-    // What waits comes first; then the latest changed.
-    expect((await json(admin("GET", "/admin/api/articles"), 200)).rows.map((r: any) => [r.title, r.state, r.author])).toEqual([["Please read", "review", "Other"], ["Out there", "public", "Andrea"], ["Still writing", "draft", "Andrea"]]);
-    expect((await json(admin("GET", "/admin/api/articles?state=draft"), 200)).rows.map((r: any) => r.title)).toEqual(["Still writing"]);
-    expect((await json(admin("GET", "/admin/api/articles?q=andrea&state=public"), 200)).total).toBe(1);
-
-    // The accounts and the waiting list are searched and paged the same way.
-    const accounts = await json(admin("GET", "/admin/api/accounts?q=OTHER"), 200);
-    expect([accounts.total, accounts.rows.map((a: any) => a.email)]).toEqual([1, ["other@example.test"]]);
-    expect((await json(admin("GET", "/admin/api/accounts?state=invited"), 200)).total).toBe(0);
-    expect((await json(admin("GET", "/admin/api/accounts?state=active"), 200)).total).toBe(2);
-    await env.DB.batch(["b@example.test", "a@example.test"].map((e, i) => env.DB.prepare("INSERT INTO waitlist (id, email, tester, updates, created_at, confirmed_at) VALUES (?1, ?2, 0, 1, ?3, ?4)").bind(crypto.randomUUID(), e, new Date(Date.now() - i * 1000).toISOString(), i ? new Date().toISOString() : null)));
-    expect(await json(admin("GET", "/admin/api/waitlist?state=confirmed"), 200)).toMatchObject({ total: 1, confirmed: 1, everyone: 2, waitlist: [{ email: "a@example.test" }] });
-    expect((await json(admin("GET", "/admin/api/waitlist?q=B@"), 200)).waitlist.map((w: any) => w.email)).toEqual(["b@example.test"]);
-    await env.DB.prepare("DELETE FROM waitlist").run();
-  });
-});
-
-describe("the community page", () => {
-  test("what is published, newest first, with what a card and a row show; drafts and blocked authors stay out", async () => {
-    const me = await signedIn();
-    const other = await signedIn("other@example.test", "Other");
-    await addFilm(me.cookie, 3114);
-    await addFilm(me.cookie, 335);
-    const list = async (cookie: string, title: string, body: Record<string, unknown>) => { const { id } = await json(call("POST", "/api/me/lists", { cookie, body: { title } }), 201); await json(call("PUT", `/api/me/lists/${id}`, { cookie, body: { title, ...body } }), 200); return id as string; };
-    const westerns = await list(me.cookie, "Westerns", { intro: "In order.", published: true, items: [{ film_id: 335 }, { film_id: 3114 }] });
-    await list(me.cookie, "Not yet", { items: [{ film_id: 3114 }] });
-    const theirs = await list(other.cookie, "Theirs", { published: true });
-    const { cover } = await json(call("PUT", `/api/me/lists/${theirs}/cover`, { cookie: other.cookie, raw: PNG }), 201);
-    const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
-    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway", spoilers: true, films: [3114] } }), 200);
-    await publish(me.cookie, article.id);
-    await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201); // a draft
-
-    const lists = (await json(call("GET", "/api/community/lists"), 200)).lists;
-    expect(lists.map((l: any) => [l.id, l.title, l.author, l.films, l.cover, l.posters])).toEqual([[theirs, "Theirs", "Other", 0, cover, []], [westerns, "Westerns", "Andrea", 2, null, ["/west.jpg", "/searchers.jpg"]]]);
-    expect(lists[1].intro).toBe("In order.");
-    const articles = (await json(call("GET", "/api/community/articles"), 200)).articles;
-    expect(articles).toMatchObject([{ id: article.id, title: "The doorway", author: "Andrea", spoilers: true, films: ["The Searchers"] }]);
-
-    await json(admin("PATCH", `/admin/api/users/${other.id}`, { status: "blocked" }), 200);
-    expect((await json(call("GET", "/api/community/lists"), 200)).lists.map((l: any) => l.title)).toEqual(["Westerns"]);
-    for (const path of ["/community/lists", "/community/articles"]) expect((await call("GET", path)).status).toBe(200);
   });
 });
 
@@ -770,7 +514,8 @@ describe("the public pages", () => {
     const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
     expect((await call("GET", `/article/${article.id}`)).status).toBe(404);
     await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway" } }), 200);
-    await publish(me.cookie, article.id);
+    expect((await call("GET", `/article/${article.id}`)).status).toBe(404); // a draft
+    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "The doorway", published: true } }), 200);
     expect(await (await call("GET", `/article/${article.id}`)).text()).toContain("<title>The doorway · OpenClapper</title>");
   });
 });

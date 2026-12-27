@@ -18,9 +18,7 @@ node scripts/sync-design.mjs --check   # fail when a copied file differs from co
 ```
 
 The same script copies the site's marks from core's `assets/marks` into
-`apps/site/ui/public/icons` (the favicons, the web icons, the social preview and the three
-application marks on the front page) and makes the one file that is the site's own,
-`community.svg`: core's Studio mark with the people glyph cut from the board.
+`apps/site/ui/public/icons` (the favicons, the web icons and the social preview).
 
 It also copies the specimen app's shell and cards from core's `apps/specimen` into `apps/specimen`
 (`docs/development.md`, "The specimen app"). Copy from a core checkout at one commit: the design

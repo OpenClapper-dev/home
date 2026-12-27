@@ -14,22 +14,7 @@ const Leader = () => <span class="sk-leader"><b /></span>;
 /** Screen readers hear one "Loading" for the whole skeleton, not its parts. */
 const Loading = ({ class: c, children }: { class: string; children: ComponentChildren }) => <div class={c} role="status" aria-label="Loading" aria-busy="true">{children}</div>;
 
-const Card = () => <div class="c-card"><Frame /><Line w={78} size="title" /><Line w={40} /></div>;
-const Row = () => <div class="c-art"><Line w={70} size="title" /><Line w={52} /></div>;
 const times = (n: number, of: () => ComponentChildren) => Array.from({ length: n }, (_, i) => <span class="sk-each" key={i}>{of()}</span>);
-
-/** The community page: the newest list large, then cards and rows; or one full set on its tab. */
-export function CommunitySkeleton({ tab }: { tab: string }) {
-  if (tab === "lists") return <Loading class="c-cards">{times(6, Card)}</Loading>;
-  if (tab === "articles") return <Loading class="c-arts">{times(6, Row)}</Loading>;
-  return (
-    <Loading class="sk-stack">
-      <div class="c-lead"><Leader /><div class="sk-text"><Line w={28} /><Line w={90} size="big" /><Line w={84} /><Line w={56} /></div></div>
-      <div class="c-cards">{times(3, Card)}</div>
-      <div class="c-arts">{times(4, Row)}</div>
-    </Loading>
-  );
-}
 
 /** A list: its title, then the films, each a poster and a few lines. */
 export function ListSkeleton() {

@@ -261,7 +261,7 @@ export interface ArticleInput {
 export function parseArticle(v: unknown): ArticleInput {
   if (!isRecord(v)) throw new SubmissionError("body", "expected an object");
   const title = text(v.title, "title", LIST_LIMITS.title) ?? "";
-  // Whether an approved article is public; an article gets approved through review, not through this.
+  // Public, or a draft: the author's own choice, as for a list.
   const published = v.published === true;
   const films: number[] = [];
   const rawFilms = v.films === undefined || v.films === null ? [] : v.films;

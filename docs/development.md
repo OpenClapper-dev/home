@@ -17,6 +17,10 @@ in `apps/site/.dev.vars` the film search answers from eight sample films (withou
 Stills go to the local R2 that `wrangler dev` simulates (`.wrangler/state`). After pulling a new migration:
 `pnpm -C apps/site exec wrangler d1 migrations apply DB --local` (`make init` does it too).
 
+A checkout from before #33 has migrations 0002 to 0007 applied locally, which are one file now: delete
+`apps/site/.wrangler/state` and run `make init` (the local lists, users and stills go with it; `make seed`
+brings the westerns back).
+
 ## The specimen app
 
 `make specimen` (`apps/specimen`, <http://localhost:5185>, no Worker needed) is two things, as in core:

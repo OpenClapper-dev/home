@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
-import { EnglishNote, Poster, StarInput } from "./parts.tsx";
+import { Poster, StarInput } from "./parts.tsx";
 import { Import } from "./Import.tsx";
 import { Reorder } from "./Reorder.tsx";
 import { ME, navigate } from "./route.ts";
@@ -253,7 +253,6 @@ export function ListEditor({ id }: { id: string }) {
                 mark={cx(drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} />
             ))}
           </div>
-          <EnglishNote />
           <p class="oc-meta">An article shows under a film here once it is related to both this list and that film; that is set in the article. <button type="button" class="oc-link" onClick={() => void remove()}>Delete this list</button></p>
         </div>
         <aside class="l-panel">

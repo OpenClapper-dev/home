@@ -1,13 +1,12 @@
-/* The admin view: the board's layout on the design tokens, at the application's density. The table, the menu, the toast and the controls are the design system's. */
+/* The admin view: the board's layout on the design tokens, at the application's density. The table, the toast and the controls are the design system's. */
 .admin { max-width: 1360px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-8); display: flex; flex-direction: column; gap: var(--space-6); }
 .admin__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); flex-wrap: wrap; }
 .admin__who { display: flex; align-items: center; gap: var(--space-5); }
 /* One table in a card: its toolbar, then its rows. */
 .sec-box { background: var(--surface); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
 .scroll { overflow-x: auto; }
-/* The rows here hold links and buttons, not a selection: only a row that opens takes the pointer. */
+/* The rows here hold links and buttons, not a selection. */
 .oc-table tbody tr { cursor: default; }
-.oc-table tbody tr.tbl__row { cursor: pointer; }
 .oc-table td, .oc-table th { padding: var(--space-3) var(--space-5); }
 .oc-table tr:last-child td { border-bottom: 0; }
 /* The actions stay a table cell (a flex cell would leave the row's line), its buttons side by side on the right. */
@@ -19,22 +18,5 @@
 .tbar .grow { flex: 1; }
 .tbar__state { min-width: 200px; }
 .sec-box > .oc-banner { margin: var(--space-6); }
-.signup__why { min-width: 260px; max-width: 460px; white-space: pre-line; overflow-wrap: anywhere; }
-.rv-read__talk { margin-top: var(--space-6); padding-top: var(--space-6); border-top: var(--border-w) solid var(--border-divider); font: var(--weight-bold) var(--font-size-lg)/var(--leading-ui) var(--font-sans); }
-/* A row that opens: the whole row takes the click, the name is the button for the keyboard. */
-.tbl__open { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: var(--weight-bold); text-align: left; cursor: pointer; }
-.tbl__open:hover { text-decoration: underline; }
-/* Long text in a cell: one line, cut; the row's dialog has all of it. */
-.tbl__clip { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* What can be done with a row, behind its three dots: the design system's menu, placed at the button. */
-.amenu { position: fixed; z-index: var(--z-menu); width: 272px; animation: oc-pop-in var(--dur) var(--ease) both; }
-.amenu .oc-menu__item { cursor: pointer; }
-/* An account in full. */
-.acct { display: flex; flex-direction: column; gap: var(--space-5); }
-.acct__facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-4) var(--space-6); margin: 0; }
-.acct__facts dt { color: var(--text-secondary); }
-.acct__facts dd { margin: 0; overflow-wrap: anywhere; }
-.acct__why { white-space: pre-line; overflow-wrap: anywhere; padding: var(--space-5) var(--space-6); background: var(--surface-sunken); border-radius: var(--radius-control); }
-.acct__actions { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-5); border-top: var(--border-w) solid var(--border-divider); }
 /* Toasts: a popover in the top layer, so above an open dialog too, at the bottom of the window. */
 .toasts { position: fixed; inset: auto 0 var(--space-7) 0; width: fit-content; max-width: calc(100vw - 2 * var(--space-6)); margin: 0 auto; padding: 0; border: 0; background: none; overflow: visible; }
