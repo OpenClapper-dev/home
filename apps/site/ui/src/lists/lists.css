@@ -389,7 +389,6 @@ a.l-row__t1:hover { text-decoration: underline; }
   .l-top { position: relative; flex-wrap: wrap; row-gap: var(--space-4); }
   .l-top__nav { flex-basis: 100%; justify-content: flex-start; gap: var(--space-4) var(--space-5); }
   .l-top__nav > .oc-btn--icon { position: absolute; top: var(--space-4); right: var(--space-5); }
-  .l-top__nav a.is-here + a { margin-left: auto; }
 }
 @media (max-width: 360px) {
   .l-top__nav { gap: var(--space-4); font-size: var(--font-size-2xs); }
@@ -441,3 +440,10 @@ button.p-ep__pic:hover { border-color: var(--border-control); }
 @media (max-width: 700px) { .p-ep { grid-template-columns: minmax(0, 1fr); } }
 /* The project editor: one panel an episode. */
 .p-edit { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-6); }
+
+/* The overview of what is public (Overview.tsx): one row a page, its address to read and to copy. */
+.o-kind { font: var(--weight-bold) var(--font-size-md)/var(--leading-ui) var(--font-sans); margin-top: var(--space-4); }
+.o-link { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.o-drafts a { margin-right: var(--space-4); }
+/* Said to a screen reader when a link was copied; the button shows it to the eye. */
+.o-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
