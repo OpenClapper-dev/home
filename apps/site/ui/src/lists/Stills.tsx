@@ -26,13 +26,15 @@ export async function scaled(bitmap: ImageBitmap, side: number, quality: number)
   return { blob, width, height };
 }
 
-async function upload(file: File, filmId: number): Promise<void> {
+/** One picture into the library, under its film: the row, then the two images. `about`: what is known of it already (a marker's time and title, Notes.tsx). Answers the still's id. */
+export async function uploadStill(file: File, filmId: number, about: { timecode?: number | null; caption?: string | null } = {}): Promise<string> {
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error(`${file.name} is not an image this browser can read`); });
   const full = await scaled(bitmap, FULL_SIDE, 0.88), thumb = await scaled(bitmap, THUMB_SIDE, 0.8);
   bitmap.close();
-  const { id } = await api<{ id: string }>("POST", "/api/me/stills", { film_id: filmId, width: full.width, height: full.height });
+  const { id } = await api<{ id: string }>("POST", "/api/me/stills", { film_id: filmId, width: full.width, height: full.height, timecode: about.timecode ?? undefined, caption: about.caption?.slice(0, LIST_LIMITS.caption) ?? undefined });
   await api("PUT", `/api/me/stills/${id}/full`, full.blob);
   await api("PUT", `/api/me/stills/${id}/thumb`, thumb.blob);
+  return id;
 }
 
 function Drop({ film, onDone }: { film: { id: number; title: string }; onDone: () => void }) {
@@ -45,7 +47,7 @@ function Drop({ film, onDone }: { film: { id: number; title: string }; onDone: (
     if (list.length === 0) return;
     setError(null);
     try {
-      for (const [i, f] of list.entries()) { setBusy(`Uploading ${i + 1} of ${list.length}`); await upload(f, film.id); }
+      for (const [i, f] of list.entries()) { setBusy(`Uploading ${i + 1} of ${list.length}`); await uploadStill(f, film.id); }
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); onDone(); }
   };
   return (

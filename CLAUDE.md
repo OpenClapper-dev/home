@@ -10,18 +10,18 @@ The owner talks to you in English.
 
 - `docs/README.md`: the docs index. `docs/architecture.md` first.
 - Before changing a form, read `docs/forms.md`; update it (and `docs/api.md`) in the same commit when behaviour changes.
-- Before changing film lists, articles, stills or sign-in, read `docs/lists.md`; same rule.
+- Before changing film lists, articles, stills, notes or sign-in, read `docs/lists.md`; same rule.
 
 ## Map
 
 | Path | What |
 | --- | --- |
-| `apps/site/src` | The Worker: `index.ts` (entry, Access on `/admin`, the cron), `forms.ts` (the two forms + the confirmation link), `admin.ts`, `turnstile.ts`, `mail.ts`, `access.ts` + `http.ts` (copied from core's service-kit); film lists: `auth.ts` + `password.ts` (users, sessions), `deletion.ts` (removing an address from the waiting list), `films.ts` (TMDB), `lists.ts`, `articles.ts`, `stills.ts` + `images.ts` (R2), `pages.ts` (the public pages), `validate.ts` |
-| `apps/site/ui` | The pages (Vite, Preact): `index.html` + `src/Teaser.tsx` and `src/teaser.ts` (the front page: the short page until the alpha), `src/Page.tsx` + `src/copy.ts` + `src/Waitlist.tsx` + `src/Requests.tsx` + `src/PersonFields.tsx` (the full page, parked for PR #7), `src/drafts.ts`, `src/turnstile.ts`; `admin/` + `src/admin/`; `read.html` + `me/` + `src/lists/` (film lists: the public page, the author's pages, `Editor.tsx`); `privacy.html`; `public/_headers` (CSP) |
+| `apps/site/src` | The Worker: `index.ts` (entry, Access on `/admin`, the cron), `forms.ts` (the two forms + the confirmation link), `admin.ts`, `turnstile.ts`, `mail.ts`, `access.ts` + `http.ts` (copied from core's service-kit); film lists: `auth.ts` + `password.ts` (users, sessions), `deletion.ts` (removing an address from the waiting list), `films.ts` (TMDB), `lists.ts`, `articles.ts`, `stills.ts` + `images.ts` (R2), `notes.ts` (notes on a film: markers), `pages.ts` (the public pages), `validate.ts` |
+| `apps/site/ui` | The pages (Vite, Preact): `index.html` + `src/Teaser.tsx` and `src/teaser.ts` (the front page: the short page until the alpha), `src/Page.tsx` + `src/copy.ts` + `src/Waitlist.tsx` + `src/Requests.tsx` + `src/PersonFields.tsx` (the full page, parked for PR #7), `src/drafts.ts`, `src/turnstile.ts`; `admin/` + `src/admin/`; `read.html` + `me/` + `src/lists/` (film lists: the public page, the author's pages, `Editor.tsx`, `Notes.tsx`); `privacy.html`; `public/_headers` (CSP) |
 | `apps/specimen` | `make specimen`: the design system's cards and the boards for prototypes, local only. The shell and the cards are **copied from core's `apps/specimen`** by `scripts/sync-design.mjs`; `src/boards`, `src/cards/site`, `main.tsx`, `registry.ts` and `design.ts` are this repository's own (`docs/development.md`) |
 | `apps/site/migrations` | D1 schema, numbered, additive |
 | `apps/site/test` | Route tests (vitest + the Cloudflare plugin, in workerd) |
-| `packages/vocab` | Positions by department, the submission parsers, and lists, articles and the article document (`lists.ts`): what the page and the Worker must agree on |
+| `packages/vocab` | Positions by department, the submission parsers, lists, articles and the article document (`lists.ts`), and markers and the clock of the notes (`notes.ts`): what the page and the Worker must agree on |
 | `packages/ui` | The design system: `src/design` is **copied from core's `packages/design`** by `scripts/sync-design.mjs` (see its README), plus this site's own layer (`site.css`, `components.tsx`, `theme.ts`) |
 
 ## Rules of the house

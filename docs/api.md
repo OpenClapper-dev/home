@@ -39,7 +39,7 @@ Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure,
 | `GET /api/auth/password-link/:token` | | `{ name, email }`: whom the link in an account mail is for; `404` once used or after 7 days |
 | `POST /api/auth/password-link/:token` | `{ password }` (10 to 200 characters) | `200 { user }` and the cookie: the password is set, the link used up, other sessions ended; `400` with `field`; `404` |
 
-Signed in (`401` without a session; someone else's list, article or still answers `404`). A film is `{ id (TMDB's), title, original_title, year, directors, crew, cast, runtime, poster_path }`: `crew` is `{ role: [names] }` for the roles TMDB names someone for (`CREW_ROLES`), `cast` the first billed actors as `[{ name, character }]`; both best effort.
+Signed in (`401` without a session; someone else's list, article, still or notes answer `404`). A film is `{ id (TMDB's), title, original_title, year, directors, crew, cast, runtime, poster_path }`: `crew` is `{ role: [names] }` for the roles TMDB names someone for (`CREW_ROLES`), `cast` the first billed actors as `[{ name, character }]`; both best effort.
 
 | Route | Body | Answer |
 | --- | --- | --- |
@@ -61,7 +61,14 @@ Signed in (`401` without a session; someone else's list, article or still answer
 | `POST /api/me/stills` | `{ film_id, width, height, caption?, timecode? }` | `201 { id }` |
 | `PUT /api/me/stills/:id/:part` | the image itself (`full` up to 5 MB, `thumb` up to 400 KB; JPEG, PNG or WebP by its bytes) | `201`; `200 { already: true }` when stored; `413`, `415` |
 | `PATCH /api/me/stills/:id` | `{ caption?, timecode? }`, each changed only when sent; `timecode` is seconds or `"1:23:45"`, `null` clears it | `{ ok, caption, timecode }`; `400` with `field` |
-| `DELETE /api/me/stills/:id` | | `409` while an article embeds it |
+| `DELETE /api/me/stills/:id` | | `409` while an article embeds it; a marker it was uploaded for is left without it |
+| `GET /api/me/notes` | | `{ notes: [{ id, updated_at, film: { id, title, year, poster_path }, markers, stills_due (markers that want a still and have none) }] }`, last worked on first |
+| `POST /api/me/notes` | `{ film_id }` | `201 { id }`: the notes on that film; `200 { id }` when there are some already; `400` with `field` for an unknown film |
+| `GET /api/me/notes/:id` | | `{ notes: { id, film, updated_at }, markers: [{ id, at (seconds), title, text, still (one is wanted), still_id }] }`, in the film's order |
+| `DELETE /api/me/notes/:id` | | the markers go, stills stay |
+| `POST /api/me/notes/:id/markers` | `{ at }` (seconds, or `"1:23:45"`) | `201 { marker }`, empty but for its time; `400` with `field`; `409` past 2000 markers |
+| `PATCH /api/me/notes/:id/markers/:marker` | `{ at?, title? (at most 160 characters), text? (at most 4000), still?, still_id? }`, each changed only when sent; `still_id` is a still of the author's library for this film, `null` lets go of it | `{ marker }`; `400` with `field` |
+| `DELETE /api/me/notes/:id/markers/:marker` | | its still stays |
 
 ## Admin (behind Access)
 

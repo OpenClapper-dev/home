@@ -74,7 +74,7 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["markers", "film_notes", "article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "password_links", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
@@ -481,9 +481,81 @@ describe("articles", () => {
   });
 });
 
+describe("notes", () => {
+  test("one set of notes per film; a marker is stored at once with its time and filled in later; all of it is the author's alone", async () => {
+    const me = await signedIn();
+    const stranger = await signedIn("other@example.test", "Other");
+    await addFilm(me.cookie, 335);
+    await addFilm(me.cookie, 3114);
+    await json(call("POST", "/api/me/notes", { body: { film_id: 335 } }), 401);
+    expect((await json(call("POST", "/api/me/notes", { cookie: me.cookie, body: { film_id: 42 } }), 400)).field).toBe("film_id");
+    const { id } = await json(call("POST", "/api/me/notes", { cookie: me.cookie, body: { film_id: 335 } }), 201);
+    // The same film again leads to the same notes; another author has their own.
+    expect(await json(call("POST", "/api/me/notes", { cookie: me.cookie, body: { film_id: 335 } }), 200)).toEqual({ id });
+    const theirs = await json(call("POST", "/api/me/notes", { cookie: stranger.cookie, body: { film_id: 335 } }), 201);
+    expect(theirs.id).not.toBe(id);
+
+    const mark = (at: unknown, cookie = me.cookie) => call("POST", `/api/me/notes/${id}/markers`, { cookie, body: { at } });
+    expect((await json(mark(null), 400)).field).toBe("at");
+    expect((await json(mark(-3), 400)).field).toBe("at");
+    await json(mark(10, stranger.cookie), 404);
+    await json(call("POST", `/api/me/notes/${id}/markers`, { body: { at: 10 } }), 401);
+    const late = (await json(mark(2910), 201)).marker;
+    expect(late).toEqual({ id: late.id, at: 2910, title: null, text: null, still: false, still_id: null });
+    const early = (await json(mark("4:12"), 201)).marker;
+    expect(early.at).toBe(252);
+
+    // Filled in later, one thing at a time; what is not sent stays.
+    const patch = (marker: string, body: unknown, cookie = me.cookie) => call("PATCH", `/api/me/notes/${id}/markers/${marker}`, { cookie, body });
+    expect((await json(patch(early.id, { title: " The fly " }), 200)).marker).toMatchObject({ at: 252, title: "The fly", text: null, still: false });
+    expect((await json(patch(early.id, { text: "Sound only.", still: true }), 200)).marker).toMatchObject({ title: "The fly", text: "Sound only.", still: true });
+    expect((await json(patch(early.id, { at: "4:20" }), 200)).marker).toMatchObject({ at: 260, title: "The fly" });
+    expect((await json(patch(early.id, { title: "x".repeat(161) }), 400)).field).toBe("title");
+    expect((await json(patch(early.id, { at: "nope" }), 400)).field).toBe("at");
+    await json(patch(early.id, { title: "Mine" }, stranger.cookie), 404);
+    await json(patch("aaaaaaaaaaaa", { title: "x" }), 404);
+    await json(call("PATCH", `/api/me/notes/${theirs.id}/markers/${early.id}`, { cookie: stranger.cookie, body: { title: "x" } }), 404); // a marker of other notes
+
+    // The still uploaded for a marker: the author's own, of this film.
+    const still = await addStill(me.cookie, 335);
+    const otherFilm = await addStill(me.cookie, 3114);
+    const foreign = await addStill(stranger.cookie, 335);
+    expect((await json(patch(early.id, { still_id: otherFilm }), 400)).field).toBe("still_id");
+    expect((await json(patch(early.id, { still_id: foreign }), 400)).field).toBe("still_id");
+    expect((await json(patch(early.id, { still_id: still }), 200)).marker.still_id).toBe(still);
+
+    const got = await json(call("GET", `/api/me/notes/${id}`, { cookie: me.cookie }), 200);
+    expect(got.notes).toMatchObject({ id, film: { id: 335, title: "Once Upon a Time in the West" } });
+    expect(got.markers.map((m: any) => [m.at, m.title, m.still, m.still_id])).toEqual([[260, "The fly", true, still], [2910, null, false, null]]); // in the film's order
+    await json(call("GET", `/api/me/notes/${id}`, { cookie: stranger.cookie }), 404);
+    await json(call("GET", `/api/me/notes/${id}`), 401);
+    expect((await json(call("GET", "/api/me/notes", { cookie: me.cookie }), 200)).notes).toMatchObject([{ id, film: { id: 335, title: "Once Upon a Time in the West", year: 1968 }, markers: 2, stills_due: 0 }]);
+    await json(patch(late.id, { still: true }), 200);
+    expect((await json(call("GET", "/api/me/notes", { cookie: me.cookie }), 200)).notes[0].stills_due).toBe(1);
+
+    // Deleting the still leaves the marker, without it; deleting a marker leaves its still.
+    await json(call("DELETE", `/api/me/stills/${still}`, { cookie: me.cookie }), 200);
+    expect((await json(call("GET", `/api/me/notes/${id}`, { cookie: me.cookie }), 200)).markers[0]).toMatchObject({ title: "The fly", still_id: null });
+    await json(patch(late.id, { still_id: (await addStill(me.cookie, 335)) }), 200);
+    await json(call("DELETE", `/api/me/notes/${id}/markers/${late.id}`, { cookie: stranger.cookie }), 404);
+    await json(call("DELETE", `/api/me/notes/${id}/markers/${late.id}`, { cookie: me.cookie }), 200);
+    await json(call("DELETE", `/api/me/notes/${id}/markers/${late.id}`, { cookie: me.cookie }), 404);
+    expect((await json(call("GET", "/api/me/stills", { cookie: me.cookie }), 200)).stills.filter((x: any) => x.film_id === 335)).toHaveLength(1);
+
+    // A film with notes is kept by the cron, whatever else refers to it.
+    await refreshFilms(base);
+    await json(call("GET", `/api/me/notes/${id}`, { cookie: me.cookie }), 200);
+    await json(call("DELETE", `/api/me/notes/${id}`, { cookie: stranger.cookie }), 404);
+    await json(call("DELETE", `/api/me/notes/${id}`, { cookie: me.cookie }), 200);
+    await json(call("GET", `/api/me/notes/${id}`, { cookie: me.cookie }), 404);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM markers").first<{ n: number }>())!.n).toBe(0);
+    expect((await json(call("GET", "/api/me/notes", { cookie: stranger.cookie }), 200)).notes).toHaveLength(1);
+  });
+});
+
 describe("the author's pages", () => {
   test("one page under every /me/... address, signed in or not (the page asks for the sign-in)", async () => {
-    for (const path of ["/me", "/me/", "/me/lists", "/me/articles/abcdefgh2345", "/me/stills"]) {
+    for (const path of ["/me", "/me/", "/me/lists", "/me/articles/abcdefgh2345", "/me/stills", "/me/notes/abcdefgh2345"]) {
       const res = await call("GET", path);
       expect([path, res.status, (await res.text()).includes("<title>OpenClapper</title>")]).toEqual([path, 200, true]);
     }

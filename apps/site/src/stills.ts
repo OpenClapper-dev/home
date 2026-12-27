@@ -100,7 +100,8 @@ export function registerStills(router: Router<Ctx>) {
     const used = await ctx.env.DB.prepare("SELECT count(*) AS n FROM article_stills WHERE still_id = ?1").bind(id).first<{ n: number }>();
     if (used!.n > 0) throw new HttpError(409, "an article embeds this still; remove it there first");
     await ctx.env.MEDIA.delete(PARTS.map((p) => stillKey(id, p)));
-    await ctx.env.DB.prepare("DELETE FROM stills WHERE id = ?1").bind(id).run();
+    // A marker it was uploaded for (notes.ts) is without its still again.
+    await ctx.env.DB.batch([ctx.env.DB.prepare("UPDATE markers SET still_id = NULL WHERE still_id = ?1").bind(id), ctx.env.DB.prepare("DELETE FROM stills WHERE id = ?1").bind(id)]);
     return json({ ok: true });
   });
 
