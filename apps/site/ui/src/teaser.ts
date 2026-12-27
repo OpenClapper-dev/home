@@ -68,6 +68,6 @@ export const t = {
     removeSentTitle: "Check your mail", removeSent: "If the address is stored here, a confirmation link is on its way to it. It works for 24 hours. No mail? Check the spam folder, then try again in ten minutes.",
     removeAsk: "Your address is deleted from the alpha notification list.", removeYes: "Remove my address",
     removedTitle: "Your address is removed", removed: "Nothing about it is kept on the list.",
-    responsible: "Responsible for this site: the maintainer of OpenClapper. Last updated 2026-12-27.",
+    responsible: "Responsible for this site: Samuil Berenzon, the maintainer of OpenClapper. Last updated 2026-12-27.",
   },
 };
