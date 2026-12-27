@@ -40,13 +40,14 @@ export const t = {
       { h: "The alpha notification", p: [
         "Stored: your email address, when you signed up and confirmed, and the code of the confirmation link. You get one mail to confirm the address and, if you did, one mail when the alpha starts. The address is used for nothing else.",
         "The link in the mail works for seven days. An address that is not confirmed by then is deleted by the next weekly clean-up. A confirmed one stays until you remove it with the form at the end of this page or I delete it.",
+        "When you ask to be removed, the address and a code for the link in the mail are kept until you confirm, at the longest until the weekly clean-up after the link's 24 hours.",
       ] },
       { h: "With an account", p: [
         "There is no registration. I make an account for someone myself, with its password, and pass that on to them.",
         "Stored: your email address, your display name, your password as a hash that cannot be turned back into the password, and everything you make here: film lists with your notes, ratings and tags, articles, stills and cover pictures, your notes on films, and projects with their episodes. Pictures are scaled and saved anew in your browser before they are sent, so details a camera wrote into the file, such as a place, do not come along.",
-        "What you publish is public under your display name; your email address is never shown. Drafts are not public.",
+        "What you publish is public under your display name; your email address is never shown. Drafts are not public, and your notes on films never are.",
         "When you search for a film, this site asks TMDB for it. TMDB gets the search words, not who is searching.",
-        "Signing in stores a session: a code, of which only a hash is kept, and when it was last used. It ends when you sign out or after 30 days without a visit. A failed sign-in is counted for 15 minutes to slow down password guessing, under a hash of the email address tried and a hash of your IP address. Expired sessions and old counts are cleared out at the latest by a weekly clean-up.",
+        "Signing in stores a session: a code, of which only a hash is kept, and when it was last used. It ends when you sign out, after 30 days without a visit, or when I set a new password for the account. A failed sign-in is counted for 15 minutes to slow down password guessing, under a hash of the email address tried and a hash of your IP address. Expired sessions and old counts are cleared out at the latest by a weekly clean-up.",
       ] },
       { h: "Mails", p: [
         "Mails from this site go through Resend (Resend, Inc.), which gets your email address and the text of the mail to deliver it. There are mails to confirm an address, and to confirm that an address is removed. If you write to me, your mail is in my mailbox.",
