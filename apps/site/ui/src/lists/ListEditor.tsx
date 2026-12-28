@@ -7,7 +7,7 @@
 import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Segmented, Select, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
 import { Component } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
 import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
@@ -17,19 +17,49 @@ import { Reorder } from "./Reorder.tsx";
 import { ME, navigate } from "./route.ts";
 import { scaled } from "./Stills.tsx";
 
-/** Tags are typed into one field; Enter or a comma adds what was typed. */
-function Tags({ tags, onChange, label }: { tags: string[]; onChange: (t: string[]) => void; label: string }) {
+/**
+ * Tags as a combo box (#48). What is typed is looked up among the tags the list has, whatever the
+ * casing; picking one takes it as it is written there, so a list keeps one spelling per tag. Only a
+ * text no tag matches is offered as a new one. Enter or a comma takes the marked option.
+ */
+function Tags({ tags, known, onChange, label }: { tags: string[]; known: Map<string, number>; onChange: (t: string[]) => void; label: string }) {
   const [text, setText] = useState("");
-  const add = () => {
-    const t = text.trim().replace(/^#+/, "");
-    if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase()) && tags.length < LIST_LIMITS.tags) onChange([...tags, t]);
-    setText("");
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const q = text.trim().replace(/^#+/, "").replace(/\s+/g, " "), lower = q.toLowerCase();
+  const has = (t: string) => tags.some((x) => x.toLowerCase() === t.toLowerCase());
+  const full = tags.length >= LIST_LIMITS.tags;
+  const found = full ? [] : [...known].filter(([t]) => !has(t) && t.toLowerCase().includes(lower))
+    .sort((a, b) => Number(b[0].toLowerCase().startsWith(lower)) - Number(a[0].toLowerCase().startsWith(lower)) || b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 6).map(([tag, n]) => ({ tag, n, fresh: false }));
+  const options = q && !full && !has(q) && ![...known.keys()].some((t) => t.toLowerCase() === lower) ? [...found, { tag: q, n: 0, fresh: true }] : found;
+  const pick = (t: string) => { onChange([...tags, t]); setText(""); setAt(0); input.current?.focus(); };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setAt((n) => Math.min(options.length - 1, n + 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setAt((n) => Math.max(0, n - 1)); }
+    else if (e.key === "Enter" || e.key === ",") { e.preventDefault(); if (q && options[at]) pick(options[at].tag); }
+    else if (e.key === "Escape" && open) { e.preventDefault(); setOpen(false); }
+    else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1));
   };
+  const shown = open && options.length > 0;
   return (
-    <div class="l-tags l-tags--edit">
-      {tags.map((t) => <Chip key={t} title={`The tag ${t}`} onRemove={() => onChange(tags.filter((x) => x !== t))}>{t}</Chip>)}
-      <input class="l-tags__in" aria-label={label} placeholder="Add a tag" maxLength={LIST_LIMITS.tag} value={text} onInput={(e) => setText(e.currentTarget.value)} onBlur={add}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1)); }} />
+    <div class="l-tagbox">
+      <div class="l-tags l-tags--edit">
+        {tags.map((t) => <Chip key={t} title={`The tag ${t}`} onRemove={() => onChange(tags.filter((x) => x !== t))}>{t}</Chip>)}
+        <input ref={input} class="l-tags__in" role="combobox" aria-expanded={shown} aria-autocomplete="list" aria-label={label} placeholder={full ? "No more tags" : "Add a tag"} disabled={full && !text} maxLength={LIST_LIMITS.tag} value={text}
+          onInput={(e) => { setText(e.currentTarget.value); setOpen(true); setAt(0); }} onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setText(""); }} onKeyDown={key} />
+      </div>
+      {shown && (
+        <ul class="l-tagbox__menu" role="listbox">
+          {options.map((o, i) => (
+            // mousedown, so the field keeps the focus and the list stays open for the next tag
+            <li key={o.tag} role="option" aria-selected={i === at} class={cx("l-tagbox__opt", i === at && "is-at")} onMouseDown={(e) => { e.preventDefault(); pick(o.tag); }} onMouseEnter={() => setAt(i)}>
+              {o.fresh ? <><Icon name="plus" size={12} /><span>New tag <b>{o.tag}</b></span></> : <><Icon name="tag" size={12} /><span>{o.tag}</span><span class="oc-meta oc-tnum">{o.n} {o.n === 1 ? "film" : "films"}</span></>}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -80,7 +110,7 @@ interface Actions {
   grab(i: number): void;
   release(): void;
 }
-interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mark: string; act: Actions }
+interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mark: string; act: Actions; /** The list's tags with how many entries carry each. */ known: Map<string, number> }
 
 /**
  * One entry of the list in the editor. A list has a hundred of them and a keystroke in one changes
@@ -90,9 +120,9 @@ interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mar
 class Entry extends Component<EntryProps> {
   shouldComponentUpdate(next: EntryProps) {
     const now = this.props;
-    return next.it !== now.it || next.i !== now.i || next.last !== now.last || next.free !== now.free || next.mark !== now.mark;
+    return next.it !== now.it || next.i !== now.i || next.last !== now.last || next.free !== now.free || next.mark !== now.mark || next.known !== now.known;
   }
-  render({ it, i, last, free, mark, act }: EntryProps) {
+  render({ it, i, last, free, mark, act, known }: EntryProps) {
     return (
       <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.watched ? "is-watched" : "is-towatch", mark)} onDragOver={(e) => act.over(e, i)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
         <span class={cx("l-grip", !free && "is-off")} draggable={free} title={free ? "Drag to move" : undefined} aria-hidden="true"
@@ -108,7 +138,7 @@ class Entry extends Component<EntryProps> {
           </div>
           <div class="l-rate">
             <StarInput value={it.rating} onChange={(rating) => act.item(i, { rating })} label={`My rating of ${it.film.title}`} />
-            <Tags tags={it.tags} onChange={(tags) => act.item(i, { tags })} label={`Tags for ${it.film.title}`} />
+            <Tags tags={it.tags} known={known} onChange={(tags) => act.item(i, { tags })} label={`Tags for ${it.film.title}`} />
           </div>
           <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note readers see (optional)" rows={2} maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => act.item(i, { note: e.currentTarget.value })} />
           <label class="l-private l-private--open"><span class="l-private__label"><Icon name="note" size={12} />Commentary: readers open it on this entry; an empty line starts a paragraph</span>
@@ -177,6 +207,9 @@ export function ListEditor({ id }: { id: string }) {
     return () => removeEventListener("beforeunload", warn);
   }, [dirty]);
   useEffect(() => { api<EditableList>("GET", `/api/me/lists/${id}`).then(setData).catch((e: Error) => setError(e.message)); }, [id]);
+  // The tags of the list with their counts; made anew only when a tag changed, so typing a note does not redraw every entry.
+  const tagKey = (data?.items ?? []).map((it) => it.tags.join("\u0001")).join("\u0002");
+  const known = useMemo(() => { const m = new Map<string, number>(); for (const it of data?.items ?? []) for (const t of it.tags) m.set(t, (m.get(t) ?? 0) + 1); return m; }, [tagKey]);
   if (!data) return error ? <Banner tone="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size={24} /></div>;
 
   const { list, items } = data;
@@ -253,7 +286,7 @@ export function ListEditor({ id }: { id: string }) {
             {items.length === 0 && <p class="oc-meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.length > 0 && !items.some(SHOW[show].keep) && <p class="oc-meta l-results__none">No film under "{SHOW[show].label}".</p>}
             {sorted.map((i) => SHOW[show].keep(items[i]) && (
-              <Entry key={items[i].film.id} it={items[i]} i={i} last={i === items.length - 1} free={free} act={act}
+              <Entry key={items[i].film.id} known={known} it={items[i]} i={i} last={i === items.length - 1} free={free} act={act}
                 mark={cx(drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} />
             ))}
           </div>

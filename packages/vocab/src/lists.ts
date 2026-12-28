@@ -223,6 +223,18 @@ export function parseTags(v: unknown, field: string): string[] {
   return out;
 }
 
+/**
+ * One spelling per tag in a list (#48): a tag that differs only in casing from one an earlier entry
+ * carries takes that entry's spelling. Tags belong to their list, so nothing is compared across lists.
+ */
+export function unifyTags<T extends { tags: string[] }>(items: T[]): T[] {
+  const spelling = new Map<string, string>();
+  return items.map((it) => {
+    const tags = it.tags.map((t) => { const k = t.toLowerCase(); if (!spelling.has(k)) spelling.set(k, t); return spelling.get(k)!; });
+    return tags.every((t, i) => t === it.tags[i]) ? it : { ...it, tags };
+  });
+}
+
 export function parseList(v: unknown): ListInput {
   if (!isRecord(v)) throw new SubmissionError("body", "expected an object");
   const title = text(v.title, "title", LIST_LIMITS.title);
@@ -244,7 +256,7 @@ export function parseList(v: unknown): ListInput {
     }
     return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), commentary: text(it.commentary, `${f}.commentary`, LIST_LIMITS.commentary), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
-  return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items };
+  return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items: unifyTags(items) };
 }
 
 // ---------- An article ----------

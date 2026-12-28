@@ -84,3 +84,8 @@ test("import matching: one film by title and year is it; anything less sure is o
   assert.deepEqual(matchImport({ title: "True Grit", year: 1969 }, [hits[1], { ...hits[1], id: 9 }]).kind, "choose");
   assert.deepEqual(matchImport({ title: "Nothing", year: 1950 }, []), { kind: "none" });
 });
+
+test("a list keeps one spelling per tag: the first one", () => {
+  const l = parseList({ title: "T", items: [{ film_id: 1, tags: ["Snow", "noir"] }, { film_id: 2, tags: ["SNOW", "Noir", "new"] }, { film_id: 3, tags: ["snow"] }] });
+  assert.deepEqual(l.items.map((i) => i.tags), [["Snow", "noir"], ["Snow", "noir", "new"], ["Snow"]]);
+});
