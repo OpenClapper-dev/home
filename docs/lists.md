@@ -80,6 +80,11 @@ and the Worker gives a tag that differs only in casing the spelling of the first
 and can be on any number of lists. A list is a draft, visible to its author only, until published;
 its public address is `/list/<id>`.
 
+**Many entries at once** (#49): every entry has a tick (Shift takes the range from the one ticked
+before; "Tick all shown" goes by the Show filter). A bar that stays at the top then sets "on the public
+list" or "watched" for all ticked entries that are shown. It is the editor's alone: the list is saved
+whole as before.
+
 **The commentary** (#34) is what the author has to say about a film on this list, longer than the
 note: plain text of up to 6000 characters, an empty line starting a paragraph; never HTML or Markdown.
 It belongs to the entry (`list_items.commentary`, migration 0003): the same film on another list has

@@ -1,6 +1,6 @@
 /**
  * One list as its author edits it: title, introduction, the films in order with an optional note, a
- * rating and free tags. Saved whole. A film is moved by dragging its handle onto another row (the
+ * rating and free tags. Saved whole. Entries can be ticked to change "on the public list" or "watched" for many at once. A film is moved by dragging its handle onto another row (the
  * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
  * Saved by the button and by itself once a minute.
  */
@@ -109,8 +109,10 @@ interface Actions {
   drop(): void;
   grab(i: number): void;
   release(): void;
+  /** Ticks or unticks an entry for a change to many (#49); with `range`, every entry shown between it and the one ticked before. */
+  tick(i: number, on: boolean, range: boolean): void;
 }
-interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mark: string; act: Actions; /** The list's tags with how many entries carry each. */ known: Map<string, number> }
+interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mark: string; act: Actions; /** The list's tags with how many entries carry each. */ known: Map<string, number>; ticked: boolean }
 
 /**
  * One entry of the list in the editor. A list has a hundred of them and a keystroke in one changes
@@ -120,11 +122,13 @@ interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mar
 class Entry extends Component<EntryProps> {
   shouldComponentUpdate(next: EntryProps) {
     const now = this.props;
-    return next.it !== now.it || next.i !== now.i || next.last !== now.last || next.free !== now.free || next.mark !== now.mark || next.known !== now.known;
+    return next.it !== now.it || next.i !== now.i || next.last !== now.last || next.free !== now.free || next.mark !== now.mark || next.known !== now.known || next.ticked !== now.ticked;
   }
-  render({ it, i, last, free, mark, act, known }: EntryProps) {
+  render({ it, i, last, free, mark, act, known, ticked }: EntryProps) {
     return (
-      <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.watched ? "is-watched" : "is-towatch", mark)} onDragOver={(e) => act.over(e, i)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
+      <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.watched ? "is-watched" : "is-towatch", ticked && "is-ticked", mark)} onDragOver={(e) => act.over(e, i)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
+        {/* A click with Shift takes the range; the tick itself is then set by `tick`, not by the box. */}
+        <span class="l-tick" onClick={(e) => { if (e.shiftKey) { e.preventDefault(); act.tick(i, !ticked, true); } }}><Checkbox checked={ticked} aria-label={`Tick ${it.film.title}`} onChange={(on) => act.tick(i, on, false)} /></span>
         <span class={cx("l-grip", !free && "is-off")} draggable={free} title={free ? "Drag to move" : undefined} aria-hidden="true"
           onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); e.dataTransfer!.setDragImage(e.currentTarget.parentElement!, 16, 16); act.grab(i); }}
           onDragEnd={() => act.release()}><Icon name="grip" /></span>
@@ -183,6 +187,9 @@ export function ListEditor({ id }: { id: string }) {
   const [show, setShow] = useState<Show>("all");
   const [ordering, setOrdering] = useState(false);
   const [importing, setImporting] = useState(false);
+  /** The entries ticked for a change to many, by film; and the one ticked last, where a Shift range starts. */
+  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
+  const lastTick = useRef<number | null>(null);
   /** The order the editor shows the entries in. Anything but the list's own is only a way to look at it: nothing is moved. */
   const [view, setView] = useState<View>("mine");
   /** Changes are counted, so a save knows whether more came in while it ran. */
@@ -194,7 +201,7 @@ export function ListEditor({ id }: { id: string }) {
   const live = useRef<Actions | null>(null);
   const act = useRef<Actions>({
     item: (i, next) => live.current?.item(i, next), move: (i, step) => live.current?.move(i, step), remove: (i) => live.current?.remove(i),
-    over: (e, i) => live.current?.over(e, i), drop: () => live.current?.drop(), grab: (i) => live.current?.grab(i), release: () => live.current?.release(),
+    over: (e, i) => live.current?.over(e, i), drop: () => live.current?.drop(), grab: (i) => live.current?.grab(i), release: () => live.current?.release(), tick: (i, on, range) => live.current?.tick(i, on, range),
   }).current;
   useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
   // Leaving the editor inside the page (another tab of it) does not unload anything: what is unsaved is saved then.
@@ -221,6 +228,18 @@ export function ListEditor({ id }: { id: string }) {
   /** The places of the entries, in the order they are shown. */
   const by = VIEW[view].by;
   const sorted = items.map((_, i) => i).sort((a, b) => (by ? by(items[a], items[b]) : 0) || a - b);
+  /** The entries as they are shown now: what "Tick all" and a Shift range go by. */
+  const shown = sorted.filter((i) => SHOW[show].keep(items[i]));
+  const chosen = shown.filter((i) => picked.has(items[i].film.id));
+  const tick = (i: number, on: boolean, range: boolean) => {
+    const next = new Set(picked);
+    const a = shown.indexOf(items.findIndex((it) => it.film.id === lastTick.current)), b = shown.indexOf(i);
+    for (const k of range && a >= 0 && b >= 0 ? shown.slice(Math.min(a, b), Math.max(a, b) + 1) : [i]) { if (on) next.add(items[k].film.id); else next.delete(items[k].film.id); }
+    lastTick.current = items[i].film.id;
+    setPicked(next);
+  };
+  /** One change for every ticked entry that is shown. */
+  const bulk = (next: Partial<OwnItem>) => { const ids = new Set(chosen.map((i) => items[i].film.id)); change({}, items.map((it) => (ids.has(it.film.id) ? { ...it, ...next } : it))); };
   /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
   const drop = () => {
     if (drag && drag.gap !== drag.from && drag.gap !== drag.from + 1) {
@@ -256,7 +275,7 @@ export function ListEditor({ id }: { id: string }) {
     try { await api("DELETE", `/api/me/lists/${id}`); navigate(`${ME}lists`); } catch (e) { setError((e as Error).message); }
   };
 
-  live.current = { item, move, remove: (i) => change({}, items.filter((_, k) => k !== i)), over, drop, grab: (i) => setDrag({ from: i, gap: i }), release: () => setDrag(null) };
+  live.current = { item, move, remove: (i) => change({}, items.filter((_, k) => k !== i)), over, drop, grab: (i) => setDrag({ from: i, gap: i }), release: () => setDrag(null), tick };
   return (
     <main class="l-wide l-wide--list">
       <div class="l-actions">
@@ -282,11 +301,23 @@ export function ListEditor({ id }: { id: string }) {
               <Reorder open={ordering} onClose={() => setOrdering(false)} items={items} onChange={(next) => change({}, next)} />
             </div>
           )}
+          {items.length > 1 && (
+            <div class={cx("l-bulk", chosen.length > 0 && "is-on")} role="toolbar" aria-label="Change the ticked entries">
+              <Checkbox checked={shown.length > 0 && chosen.length === shown.length} indeterminate={chosen.length > 0 && chosen.length < shown.length} onChange={(on) => setPicked(on ? new Set(shown.map((i) => items[i].film.id)) : new Set())}>{chosen.length ? <b class="oc-tnum">{chosen.length} ticked</b> : <>Tick all <span class="oc-tnum">{shown.length}</span> shown</>}</Checkbox>
+              {chosen.length > 0 ? (
+                <>
+                  <span class="l-bulk__set"><span>Public list</span><Button size="sm" icon="eye" onClick={() => bulk({ active: true })}>Show</Button><Button size="sm" icon="eye-off" onClick={() => bulk({ active: false })}>Hide</Button></span>
+                  <span class="l-bulk__set"><span>Watched</span><Button size="sm" icon="check" onClick={() => bulk({ watched: true })}>Watched</Button><Button size="sm" icon="clock" onClick={() => bulk({ watched: false })}>To watch</Button></span>
+                  <Button variant="quiet" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
+                </>
+              ) : <span class="oc-meta">Tick entries to change "on the public list" or "watched" for all of them at once. Shift takes a range.</span>}
+            </div>
+          )}
           <div class="l-rows">
             {items.length === 0 && <p class="oc-meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.length > 0 && !items.some(SHOW[show].keep) && <p class="oc-meta l-results__none">No film under "{SHOW[show].label}".</p>}
             {sorted.map((i) => SHOW[show].keep(items[i]) && (
-              <Entry key={items[i].film.id} known={known} it={items[i]} i={i} last={i === items.length - 1} free={free} act={act}
+              <Entry key={items[i].film.id} known={known} ticked={picked.has(items[i].film.id)} it={items[i]} i={i} last={i === items.length - 1} free={free} act={act}
                 mark={cx(drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} />
             ))}
           </div>
