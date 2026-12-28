@@ -1,0 +1,88 @@
+/* The board "Commentary from notes". Prefix cm-. */
+.cm { background: var(--surface); color: var(--text); min-height: 100%; }
+.cm-pad { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-7); }
+.cm-box { border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); }
+
+/* A marker's time: one mark everywhere. */
+.cm-time { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3); border-radius: var(--radius-xs); background: var(--accent); color: var(--text-on-accent); font: var(--weight-bold) var(--font-size-sm)/1.4 var(--font-mono); white-space: nowrap; }
+
+/* On the entry. */
+.cm-start { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5) var(--space-6); border: var(--border-w) dashed var(--border-control); border-radius: var(--radius-control); background: var(--surface); }
+.cm-start .oc-meta { display: flex; align-items: center; gap: var(--space-2); }
+.cm-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-5) var(--space-6); border: var(--border-w) solid var(--border-control); border-left: 4px solid var(--accent); border-radius: var(--radius-control); background: var(--surface); }
+.cm-card__text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* Copying from the notes. */
+.cm-pick { display: flex; flex-direction: column; gap: var(--space-5); }
+.cm-pick__rows { display: flex; flex-direction: column; border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-control); max-height: 46vh; overflow: auto; }
+.cm-pick__row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) 96px; align-items: start; gap: var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: var(--border-w) solid var(--border-divider); cursor: pointer; }
+.cm-pick__row:last-child { border-bottom: 0; }
+.cm-pick__text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.cm-pick__still { width: 96px; aspect-ratio: 2.35; border-radius: var(--radius-xs); overflow: hidden; }
+
+/* The editor: parts, and the gaps between them where one is added. */
+.cm-parts { display: flex; flex-direction: column; }
+.cm-slot { display: flex; flex-direction: column; }
+.cm-gap { display: flex; justify-content: center; gap: var(--space-2); height: var(--control-h); align-items: center; opacity: 0.55; transition: opacity var(--dur-fast) var(--ease); }
+.cm-gap:hover, .cm-gap:focus-within { opacity: 1; }
+.cm-part { display: grid; gap: var(--space-4); align-items: start; padding: var(--space-4); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-control); background: var(--surface); }
+.cm-part--marker { grid-template-columns: 9.5em minmax(0, 1fr) 160px auto; border-left: 4px solid var(--accent); }
+.cm-part--text { grid-template-columns: minmax(0, 1fr) auto; background: var(--surface-sunken); border-style: dashed; }
+.cm-part__time { display: flex; align-items: center; gap: var(--space-2); color: var(--accent); }
+.cm-part__time .oc-input__el { font: var(--weight-bold) var(--font-size-md) var(--font-mono); font-variant-numeric: tabular-nums; }
+.cm-part__fields { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.cm-part__fields .oc-textarea { field-sizing: content; }
+.cm-part__still { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.cm-part__pic { display: block; width: 160px; aspect-ratio: 2.35; border-radius: var(--radius-xs); overflow: hidden; }
+.cm-part__ctl { display: flex; flex-direction: column; }
+.cm-text { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.cm-text__bar { display: flex; gap: var(--space-1); }
+.cm-text__bar button { display: grid; place-items: center; width: var(--control-h-sm); height: var(--control-h-sm); border: var(--border-w) solid var(--border-control); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: var(--font-size-md)/1 var(--font-sans); cursor: pointer; }
+.cm-text__bar button:hover { background: var(--surface-hover); }
+.cm-text__body { min-height: 3em; padding: var(--space-4) var(--space-5); border: var(--border-w) solid var(--border-control); border-radius: var(--radius-control); background: var(--field, var(--surface)); outline: 0; }
+.cm-text__body:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 0 0 4px var(--focus-ring); }
+
+/* Text of a commentary, in the editor and for readers. */
+.cm-prose { display: flex; flex-direction: column; gap: var(--space-4); max-width: 68ch; line-height: var(--leading-body); text-wrap: pretty; overflow-wrap: anywhere; }
+.cm-prose blockquote { margin: 0; padding-left: var(--space-5); border-left: 3px solid var(--border-control); color: var(--text-secondary); font-style: italic; }
+.cm-prose ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* For readers. */
+.cm-abstract { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); text-wrap: pretty; }
+.cm .l-film { content-visibility: visible; }
+.cm-read { grid-column: 1 / -1; padding: var(--space-7); border-radius: var(--radius-card); background: var(--surface-sunken); }
+.cm-line { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-7); }
+.cm-at { position: relative; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.cm-at > .cm-time { justify-self: start; position: relative; z-index: 1; }
+/* The line the markers hang on: from one time down to the next part. */
+.cm-at::before { content: ""; position: absolute; left: 1.2em; top: 0; bottom: calc(-1 * var(--space-7)); width: var(--border-w-strong); background: var(--border-control); }
+.cm-line > :last-child::before { display: none; }
+.cm-at__body { display: flex; flex-direction: column; gap: var(--space-3); max-width: 68ch; }
+.cm-at__body h3 { font: var(--weight-bold) var(--font-size-lg)/var(--leading-ui) var(--font-sans); }
+.cm-at__still { display: block; width: 100%; max-width: 440px; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.cm-between { position: relative; padding-left: calc(7.5em + var(--space-6)); max-width: calc(68ch + 7.5em + var(--space-6)); }
+.cm-between::before { content: ""; position: absolute; left: 1.2em; top: 0; bottom: calc(-1 * var(--space-7)); width: var(--border-w-strong); background: var(--border-control); }
+@media (max-width: 700px) {
+  .cm-read { padding: var(--space-6) var(--space-5); }
+  .cm-at { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .cm-at::before, .cm-between::before { display: none; }
+  .cm-between { padding-left: 0; }
+  .cm-part--marker { grid-template-columns: minmax(0, 1fr) auto; }
+  .cm-part--marker > .cm-part__fields, .cm-part--marker > .cm-part__still { grid-column: 1 / -1; grid-row: auto; }
+}
+
+/* The stills library and the question. */
+.cm-stills { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-5); }
+.cm-stills__item { display: flex; flex-direction: column; gap: var(--space-2); }
+.cm-uses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.cm-uses li { display: flex; gap: var(--space-3); align-items: flex-start; }
+
+/* On the list a long commentary shows its beginning; the rest comes by "Show more". */
+.cm-read__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
+.cm-read__body.is-cut { overflow: hidden; mask-image: linear-gradient(to bottom, var(--over-ink) calc(100% - 96px), transparent); }
+.cm-read__more { display: flex; justify-content: center; gap: var(--space-3); padding-top: var(--space-4); }
+/* The commentary on its own page. */
+.cm-own__back { display: inline-flex; align-items: center; gap: var(--space-2); }
+.cm-own__head { display: flex; align-items: center; gap: var(--space-5); }
+.cm-own__film { font: var(--weight-bold) var(--font-size-lg)/var(--leading-ui) var(--font-sans); }
+.cm-read--page { grid-column: auto; padding: var(--space-7) 0 0; border-radius: 0; background: none; border-top: var(--border-w) solid var(--border-divider); }
