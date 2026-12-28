@@ -3,14 +3,19 @@
  * project has a name, a thumbnail and a description; an episode the same and a link to its film on
  * YouTube. "Add an episode" makes the episode at once (so a thumbnail can be stored for it); the rest
  * is saved with the button, the episodes in the order shown. Thumbnails are stored when chosen.
+ *
+ * An episode has two galleries (#52): stills from the film and photos from behind the scenes. A
+ * picture is uploaded at once, several files at a time; its order and its caption are saved with
+ * the project, and a picture taken out is deleted by that save.
  */
-import { Banner, Button, Field, Spinner, StateBadge, TextArea, TextInput } from "@openclapper/home-ui";
-import { PROJECT_LIMITS, youtubeId } from "@openclapper/home-vocab";
-import { useEffect, useState } from "preact/hooks";
+import { Banner, Button, Field, Icon, Spinner, StateBadge, TextArea, TextInput } from "@openclapper/home-ui";
+import { type Gallery, GALLERY_LABEL, PROJECT_LIMITS, youtubeId } from "@openclapper/home-vocab";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
-import { api, coverUrl, day, type EditableProject, type Episode, type ProjectSummary } from "./api.ts";
+import { api, coverUrl, day, type EditableProject, type Episode, type Picture, type ProjectSummary } from "./api.ts";
 import { Cover } from "./ListEditor.tsx";
 import { ME, navigate } from "./route.ts";
+import { scaled } from "./Stills.tsx";
 
 const state = (published: boolean) => <StateBadge kind={published ? "ok" : "soon"}>{published ? "Public" : "Draft"}</StateBadge>;
 
@@ -39,6 +44,61 @@ export function Projects() {
         ))}
       </div>
     </main>
+  );
+}
+
+const GALLERY_HINT: Record<Gallery, string> = {
+  stills: "Frames from the finished film. Readers turn through them one at a time.",
+  bts: "Photos from the shoot, any shape. The caption says who or what.",
+};
+
+/**
+ * One gallery of an episode in the editor: the pictures in their order, a caption under each, and a
+ * tile that adds more. A picture is scaled in the browser (1920 px on its long edge) and stored at once.
+ */
+function GalleryEdit({ path, kind, pictures, onChange, onAdded }: { path: string; kind: Gallery; pictures: Picture[]; onChange: (next: Picture[]) => void; onAdded: (picture: Picture) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const room = PROJECT_LIMITS.pictures - pictures.length;
+  const take = async (files: File[]) => {
+    setError(null);
+    const some = files.slice(0, room);
+    if (some.length < files.length) setError(`A gallery holds ${PROJECT_LIMITS.pictures} pictures: ${files.length - some.length} of these were left out.`);
+    setBusy(some.length);
+    for (const file of some) {
+      try {
+        const bitmap = await createImageBitmap(file).catch(() => { throw new Error(`${file.name} is not an image this browser can read`); });
+        const { blob, width, height } = await scaled(bitmap, 1920, 0.86);
+        bitmap.close();
+        onAdded((await api<{ picture: Picture }>("POST", `${path}?gallery=${kind}&w=${width}&h=${height}`, blob)).picture);
+      } catch (e) { setError((e as Error).message); }
+      setBusy((n) => n - 1);
+    }
+  };
+  const move = (i: number, d: -1 | 1) => { const n = [...pictures]; [n[i], n[i + d]] = [n[i + d], n[i]]; onChange(n); };
+  return (
+    <section class="p-gal">
+      <h4><Icon name={kind === "stills" ? "frame" : "camera"} size={16} />{GALLERY_LABEL[kind]} <span class="oc-meta oc-tnum">{pictures.length} of {PROJECT_LIMITS.pictures}</span></h4>
+      <p class="oc-meta">{GALLERY_HINT[kind]}</p>
+      {error && <div class="oc-field__error" role="alert"><Icon name="warning" size={12} />{error}</div>}
+      <div class="p-gal__grid">
+        {pictures.map((x, i) => (
+          <div class="p-gal__item" key={x.id}>
+            <img class="p-gal__pic" src={coverUrl(x.id)} alt={x.caption ?? ""} loading="lazy" />
+            <TextInput size="sm" aria-label="Caption" placeholder="Caption (optional)" maxLength={PROJECT_LIMITS.caption} value={x.caption ?? ""} onInput={(e) => onChange(pictures.map((y) => (y.id === x.id ? { ...y, caption: e.currentTarget.value } : y)))} />
+            <div class="p-gal__ctl">
+              <Button variant="quiet" size="sm" icon="arrow-left" label="Move earlier" disabled={i === 0} onClick={() => move(i, -1)} />
+              <Button variant="quiet" size="sm" icon="arrow-right" label="Move later" disabled={i === pictures.length - 1} onClick={() => move(i, 1)} />
+              <span class="l-grow" />
+              <Button variant="quiet" size="sm" icon="trash" label="Remove the picture (deleted with the next save)" onClick={() => onChange(pictures.filter((y) => y.id !== x.id))} />
+            </div>
+          </div>
+        ))}
+        {room > 0 && <button type="button" class="p-gal__add" disabled={busy > 0} onClick={() => input.current?.click()}>{busy > 0 ? <><Spinner size={20} />{busy} to go</> : <><Icon name="upload" size={20} />Add pictures<small>several at once</small></>}</button>}
+      </div>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ""; if (files.length) void take(files); }} />
+    </section>
   );
 }
 
@@ -76,7 +136,7 @@ export function ProjectEditor({ id }: { id: string }) {
   const save = async (published = project.published): Promise<boolean> => {
     setBusy(true);
     try {
-      take(await api<EditableProject>("PUT", `/api/me/projects/${id}`, { name: project.name, description: project.description, published, episodes: episodes.map((e) => ({ id: e.id, name: e.name, description: e.description, youtube: e.link })) }));
+      take(await api<EditableProject>("PUT", `/api/me/projects/${id}`, { name: project.name, description: project.description, published, episodes: episodes.map((e) => ({ id: e.id, name: e.name, description: e.description, youtube: e.link, stills: e.stills.map(({ id: x, caption }) => ({ id: x, caption })), bts: e.bts.map(({ id: x, caption }) => ({ id: x, caption })) })) }));
       setDirty(false);
       setError(null);
       setField(null);
@@ -88,7 +148,7 @@ export function ProjectEditor({ id }: { id: string }) {
     try { const { episode } = await api<{ episode: Episode }>("POST", `/api/me/projects/${id}/episodes`); setEpisodes([...episodes, draftOf(episode)]); setDirty(true); setError(null); } catch (e) { setError((e as Error).message); }
   };
   const drop = (i: number) => {
-    if (!confirm(`Remove the episode "${episodes[i].name}"? It is deleted with the next save.`)) return;
+    if (!confirm(`Remove the episode "${episodes[i].name}"? It is deleted with the next save, with its pictures.`)) return;
     setEpisodes(episodes.filter((_, k) => k !== i));
     setDirty(true);
   };
@@ -129,6 +189,13 @@ export function ProjectEditor({ id }: { id: string }) {
               <Field label="Description">{(fid) => <TextArea id={fid} rows={3} maxLength={PROJECT_LIMITS.description} value={e.description ?? ""} onInput={(ev) => changeEpisode(i, { description: ev.currentTarget.value })} />}</Field>
               <Field label="Film on YouTube" error={wrong(`${f}.youtube`) ?? (e.link.trim() && !known ? "This is not the address of a video on YouTube." : undefined)} help="The address of the video, as YouTube gives it under Share. Without one the episode shows as not online yet.">{(fid, invalid) => <TextInput id={fid} invalid={invalid} type="url" inputMode="url" placeholder="https://youtu.be/…" value={e.link} onInput={(ev) => changeEpisode(i, { link: ev.currentTarget.value })} />}</Field>
               <Cover path={`/api/me/projects/${id}/episodes/${e.id}/thumb`} name="thumb" cover={e.thumb} hint="The picture readers press to play: 16:9 works best. The film's own picture on YouTube is not used, so nothing is asked of YouTube before a reader plays." onChange={(thumb) => setEpisodes((list) => list.map((x) => (x.id === e.id ? { ...x, thumb } : x)))} />
+              {(Object.keys(GALLERY_LABEL) as Gallery[]).map((g) => (
+                <GalleryEdit key={g} kind={g} path={`/api/me/projects/${id}/episodes/${e.id}/pictures`} pictures={e[g]}
+                  onChange={(next) => changeEpisode(i, { [g]: next })}
+                  // Stored already: added to what is shown without marking the project unsaved; several arrive one after another.
+                  onAdded={(picture) => setEpisodes((list) => list.map((x) => (x.id === e.id ? { ...x, [g]: [...x[g], picture] } : x)))} />
+              ))}
+              <p class="oc-meta">Readers find the galleries on the episode's own page: <a href={`/project/${id}/${e.id}`} target="_blank" rel="noopener">/project/{id}/{e.id}</a></p>
             </li>
           );
         })}

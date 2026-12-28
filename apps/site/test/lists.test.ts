@@ -71,7 +71,7 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "commentary_stills", "stills", "user_films", "list_items", "lists", "films", "sessions", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["episode_pictures", "episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "commentary_stills", "stills", "user_films", "list_items", "lists", "films", "sessions", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 /** The author's lists without the one that is always there ("watched", #50). */
@@ -677,7 +677,7 @@ describe("projects", () => {
     const saved = await json(put({ description: " Places people have left. ", episodes: eps }), 200);
     expect(saved.project).toMatchObject({ id, name: "Ruinenlust", description: "Places people have left.", thumb: null, published: false });
     // The order is the order sent; what is stored of a film is its id, whatever address was pasted.
-    expect(saved.episodes).toEqual([
+    expect(saved.episodes.map(({ stills: _s, bts: _b, ...e }: any) => e)).toEqual([
       { id: b.id, name: "Brickworks", description: null, thumb: null, youtube: "dQw4w9WgXcQ" },
       { id: a.id, name: "The spa hotel", description: "Closed in 1994.", thumb: null, youtube: "aqz-KE-bpKQ" },
       { id: c.id, name: "Depot", description: null, thumb: null, youtube: null },
@@ -741,6 +741,63 @@ describe("projects", () => {
     await json(call("GET", `/api/projects/${id}`, { cookie: me.cookie }), 404);
     expect(await env.MEDIA.head(`covers/${last}`)).toBeNull();
     expect((await env.DB.prepare("SELECT count(*) AS n FROM episodes").first<{ n: number }>())!.n).toBe(0);
+  });
+});
+
+describe("an episode's galleries", () => {
+  test("pictures are uploaded for an episode, ordered and captioned with the project, public with it, and gone with what they belong to; an episode has a page (#52)", async () => {
+    const me = await signedIn();
+    const other = await signedIn("other@example.test", "Other");
+    const { id } = await json(call("POST", "/api/me/projects", { cookie: me.cookie, body: { name: "Ruinenlust" } }), 201);
+    const ep = (await json(call("POST", `/api/me/projects/${id}/episodes`, { cookie: me.cookie }), 201)).episode;
+    expect(ep).toMatchObject({ stills: [], bts: [] });
+    const add = async (gallery: string, cookie = me.cookie, query = "&w=1600&h=670") => call("POST", `/api/me/projects/${id}/episodes/${ep.id}/pictures?gallery=${gallery}${query}`, { cookie, raw: PNG });
+    await json(add("stills", other.cookie), 404);
+    await json(call("POST", `/api/me/projects/${id}/episodes/${ep.id}/pictures?gallery=stills&w=1600&h=670`, { raw: PNG }), 401);
+    expect((await json(add("posters"), 400)).field).toBe("gallery");
+    expect((await json(add("stills", me.cookie, ""), 400)).field).toBe("w");
+    expect((await call("POST", `/api/me/projects/${id}/episodes/${ep.id}/pictures?gallery=stills&w=10&h=10`, { cookie: me.cookie, raw: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) })).status).toBe(415);
+    const a = (await json(add("stills"), 201)).picture, b = (await json(add("stills"), 201)).picture, c = (await json(add("bts", me.cookie, "&w=800&h=1200"), 201)).picture;
+    expect(a).toEqual({ id: a.id, caption: null, width: 1600, height: 670 });
+    const read = async () => (await json(call("GET", `/api/me/projects/${id}`, { cookie: me.cookie }), 200)).episodes[0];
+    expect([(await read()).stills.map((x: any) => x.id), (await read()).bts.map((x: any) => x.id)]).toEqual([[a.id, b.id], [c.id]]);
+    // A draft's pictures are its author's alone.
+    expect((await call("GET", `/media/covers/${a.id}`)).status).toBe(404);
+    const own = await call("GET", `/media/covers/${a.id}`, { cookie: me.cookie });
+    expect([own.status, own.headers.get("cache-control")]).toEqual([200, "private, no-store"]);
+    await own.arrayBuffer();
+
+    // Saved with the project: order, captions, and from one gallery to the other. A picture that is not the episode's is refused.
+    const put = (episodes: unknown[], published = true) => call("PUT", `/api/me/projects/${id}`, { cookie: me.cookie, body: { name: "Ruinenlust", published, episodes } });
+    expect((await json(put([{ id: ep.id, name: "The spa hotel", stills: [{ id: "aaaaaaaaaaaaaaaa" }] }]), 400)).field).toBe("episodes.0.stills.0");
+    expect((await json(put([{ id: ep.id, name: "The spa hotel", stills: [{ id: a.id }, { id: a.id }] }]), 400)).field).toBe("episodes.0.stills.1");
+    const saved = (await json(put([{ id: ep.id, name: "The spa hotel", stills: [{ id: b.id, caption: " The pool " }], bts: [{ id: c.id }, { id: a.id, caption: "Setting the slider" }] }]), 200)).episodes[0];
+    expect([saved.stills, saved.bts.map((x: any) => [x.id, x.caption])]).toEqual([[{ id: b.id, caption: "The pool", width: 1600, height: 670 }], [[c.id, null], [a.id, "Setting the slider"]]]);
+    // A save that says nothing of the galleries leaves them.
+    expect((await json(put([{ id: ep.id, name: "The spa hotel" }]), 200)).episodes[0].bts).toHaveLength(2);
+    // Published: for everyone, on the project's data and as images.
+    const pub = await json(call("GET", `/api/projects/${id}`), 200);
+    expect(pub.episodes[0]).toMatchObject({ name: "The spa hotel", stills: [{ id: b.id, caption: "The pool" }], bts: [{ id: c.id }, { id: a.id }] });
+    const img = await call("GET", `/media/covers/${b.id}`);
+    expect([img.status, img.headers.get("cache-control")]).toEqual([200, "public, max-age=86400"]);
+    await img.arrayBuffer();
+
+    // The episode's own page: its name and the project's in the title.
+    const page = await call("GET", `/project/${id}/${ep.id}`);
+    expect([page.status, (await page.text()).includes("<title>The spa hotel · Ruinenlust · OpenClapper</title>")]).toEqual([200, true]);
+    for (const path of [`/project/${id}/aaaaaaaaaaaa`, `/project/${id}/x`, `/project/aaaaaaaaaaaa/${ep.id}`]) { const r = await call("GET", path); expect(r.status, path).toBe(404); await r.text(); }
+
+    // A picture left out of its gallery is deleted, image and all; so are an episode's when it goes, and a project's.
+    await json(put([{ id: ep.id, name: "The spa hotel", stills: [], bts: [{ id: a.id }] }]), 200);
+    expect([(await call("GET", `/media/covers/${b.id}`)).status, (await call("GET", `/media/covers/${c.id}`)).status, await env.MEDIA.head(`covers/${b.id}`)]).toEqual([404, 404, null]);
+    const second = (await json(call("POST", `/api/me/projects/${id}/episodes`, { cookie: me.cookie }), 201)).episode;
+    const d = (await json(call("POST", `/api/me/projects/${id}/episodes/${second.id}/pictures?gallery=bts&w=10&h=10`, { cookie: me.cookie, raw: PNG }), 201)).picture;
+    // A picture belongs to its episode: another episode cannot take it.
+    expect((await json(put([{ id: ep.id, name: "The spa hotel", bts: [{ id: d.id }] }, { id: second.id, name: "Two" }]), 400)).field).toBe("episodes.0.bts.0");
+    await json(put([{ id: ep.id, name: "The spa hotel" }]), 200);
+    expect(await env.MEDIA.head(`covers/${d.id}`)).toBeNull();
+    await json(call("DELETE", `/api/me/projects/${id}`, { cookie: me.cookie }), 200);
+    expect([await env.MEDIA.head(`covers/${a.id}`), (await env.DB.prepare("SELECT count(*) AS n FROM episode_pictures").first<{ n: number }>())!.n]).toEqual([null, 0]);
   });
 });
 

@@ -10,7 +10,17 @@ export const PROJECT_LIMITS = {
   name: 160,
   description: 4000,
   episodes: 200,
+  /** Pictures in one gallery of an episode. */
+  pictures: 40,
+  caption: 300,
 } as const;
+
+/** The two galleries of an episode (#52): stills from the film, and photos from behind the scenes. */
+export const GALLERIES = ["stills", "bts"] as const;
+export type Gallery = (typeof GALLERIES)[number];
+export const GALLERY_LABEL: Record<Gallery, string> = { stills: "Stills", bts: "Behind the scenes" };
+/** A picture of a gallery as it is saved with its project: which one, and its caption. Its image was uploaded before. */
+export interface PictureInput { id: string; caption: string | null }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"];
@@ -46,6 +56,9 @@ export interface EpisodeInput {
   description: string | null;
   /** The video's id on YouTube, or null: not online yet. */
   youtube: string | null;
+  /** The galleries, each in order; a picture that is left out is deleted. Null: not sent, the gallery stays as it is. */
+  stills: PictureInput[] | null;
+  bts: PictureInput[] | null;
 }
 export interface ProjectInput {
   name: string;
@@ -63,6 +76,18 @@ function text(v: unknown, field: string, max: number): string | null {
   const t = v.trim();
   if (t.length > max) throw new SubmissionError(field, `longer than ${max} characters`);
   return t || null;
+}
+
+function pictures(v: unknown, field: string, taken: Set<string>): PictureInput[] | null {
+  if (v === undefined || v === null) return null;
+  if (!Array.isArray(v)) throw new SubmissionError(field, "a gallery is a list of pictures");
+  if (v.length > PROJECT_LIMITS.pictures) throw new SubmissionError(field, `at most ${PROJECT_LIMITS.pictures} pictures in a gallery`);
+  return v.map((p: unknown, i: number): PictureInput => {
+    const f = `${field}.${i}`;
+    if (!isRecord(p) || typeof p.id !== "string" || !SHORT_ID.test(p.id) || taken.has(p.id)) throw new SubmissionError(f, "unknown picture");
+    taken.add(p.id);
+    return { id: p.id, caption: text(p.caption, `${f}.caption`, PROJECT_LIMITS.caption) };
+  });
 }
 
 export function parseProject(v: unknown): ProjectInput {
@@ -85,7 +110,8 @@ export function parseProject(v: unknown): ProjectInput {
       youtube = typeof e.youtube === "string" ? youtubeId(e.youtube) : null;
       if (!youtube) throw new SubmissionError(`${f}.youtube`, "this is not the address of a video on YouTube");
     }
-    return { id: e.id, name: epName, description: text(e.description, `${f}.description`, PROJECT_LIMITS.description), youtube };
+    const taken = new Set<string>();
+    return { id: e.id, name: epName, description: text(e.description, `${f}.description`, PROJECT_LIMITS.description), youtube, stills: pictures(e.stills, `${f}.stills`, taken), bts: pictures(e.bts, `${f}.bts`, taken) };
   });
   return { name, description: text(v.description, "description", PROJECT_LIMITS.description), published: v.published === true, episodes };
 }

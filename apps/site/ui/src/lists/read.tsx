@@ -5,12 +5,12 @@
  */
 import "@openclapper/home-ui";
 import { Banner, Button, Chip, cx, Icon, Modal, Select, StateBadge, TextInput } from "@openclapper/home-ui";
-import { type Commentary, commentaryMarkers, CREW_LABEL, CREW_LEAD, CREW_ROLES, filmUrl, stillIds, youtubeEmbedUrl, youtubeWatchUrl } from "@openclapper/home-vocab";
+import { type Commentary, commentaryMarkers, CREW_LABEL, CREW_LEAD, CREW_ROLES, filmUrl, GALLERIES, type Gallery, GALLERY_LABEL, stillIds, youtubeEmbedUrl, youtubeWatchUrl } from "@openclapper/home-vocab";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import "../site.css";
 import "./lists.css";
-import { api, coverUrl, day, type PublicArticle, type PublicList, type PublicProject, type StillInfo, stillUrl } from "./api.ts";
+import { api, coverUrl, day, type Episode, type Picture, type PublicArticle, type PublicList, type PublicProject, type StillInfo, stillUrl } from "./api.ts";
 import { CommentaryView } from "./Commentary.tsx";
 import { Bar, DocView, Foot, Poster, Stars } from "./parts.tsx";
 import { Cast, Credits, crewOf, isPicked, namesOf, PeoplePicker, type PersonPick, ROLE_LABEL } from "./People.tsx";
@@ -225,15 +225,30 @@ function ArticlePage({ data }: { data: PublicArticle }) {
   );
 }
 
+const paragraphs = (text: string) => text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>);
+const GALLERY_ICON = { stills: "frame", bts: "camera" } as const;
+const episodeUrl = (project: string, episode: string) => `/project/${project}/${episode}`;
+
 /**
- * A project and its episodes (#36). An episode's film is on YouTube: its picture is ours, and the
- * player is loaded only when the reader presses play on it, so nothing is asked of YouTube before.
- * The player then takes the picture's place.
+ * An episode's film. It is on YouTube: its picture is ours, and the player is loaded only when the
+ * reader presses play on it, so nothing is asked of YouTube before. The player then takes the picture's place.
+ */
+function EpisodeFilm({ e, playing, onPlay }: { e: Episode; playing: boolean; onPlay: () => void }) {
+  if (playing && e.youtube) return <iframe class="p-ep__video" src={youtubeEmbedUrl(e.youtube)} title={e.name} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" />;
+  if (e.youtube) return <button type="button" class="p-ep__pic" onClick={onPlay} aria-label={`Play "${e.name}" (loads the film from YouTube)`}>{e.thumb && <img src={coverUrl(e.thumb)} alt="" loading="lazy" />}<span class="p-ep__play"><Icon name="play" size={24} /></span></button>;
+  return <div class="p-ep__pic p-ep__pic--none">{e.thumb && <img src={coverUrl(e.thumb)} alt="" loading="lazy" />}</div>;
+}
+const EpisodeNote = ({ e, playing }: { e: Episode; playing: boolean }) => (e.youtube ? <p class="p-ep__note">{playing ? <a href={youtubeWatchUrl(e.youtube)} rel="noopener">Watch on YouTube</a> : "Playing loads the film from YouTube."}</p> : <p class="p-ep__note">Not online yet.</p>);
+
+/**
+ * A project and its episodes (#36). The project's page lists the episodes only: picture, film and
+ * text, and "See more" on every one, which leads to the episode's own page with its galleries (#52).
  */
 function ProjectPage({ data }: { data: PublicProject }) {
   const { project, episodes } = data;
   const [playing, setPlaying] = useState<string | null>(null);
-  const paragraphs = (text: string) => text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>);
+  /** What waits behind "See more", beyond the film: "7 stills · 5 behind the scenes". */
+  const more = (e: Episode) => [e.stills.length ? `${e.stills.length} ${e.stills.length === 1 ? "still" : "stills"}` : "", e.bts.length ? `${e.bts.length} behind the scenes` : ""].filter(Boolean).join(" · ");
   return (
     <main class="l-col l-col--project">
       {!project.published && <p><StateBadge kind="soon">Draft: only you can see this page</StateBadge></p>}
@@ -244,16 +259,13 @@ function ProjectPage({ data }: { data: PublicProject }) {
       <ol class="p-eps">
         {episodes.map((e, i) => (
           <li key={e.id} class={cx("p-ep", playing === e.id && "is-playing")}>
-            {playing === e.id && e.youtube
-              ? <iframe class="p-ep__video" src={youtubeEmbedUrl(e.youtube)} title={e.name} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" />
-              : e.youtube
-                ? <button type="button" class="p-ep__pic" onClick={() => setPlaying(e.id)} aria-label={`Play "${e.name}" (loads the film from YouTube)`}>{e.thumb && <img src={coverUrl(e.thumb)} alt="" loading="lazy" />}<span class="p-ep__play"><Icon name="play" size={24} /></span></button>
-                : <div class="p-ep__pic p-ep__pic--none">{e.thumb && <img src={coverUrl(e.thumb)} alt="" loading="lazy" />}</div>}
+            <EpisodeFilm e={e} playing={playing === e.id} onPlay={() => setPlaying(e.id)} />
             <div class="p-ep__body">
               <p class="p-ep__n oc-tnum">Episode {i + 1}</p>
-              <h2>{e.name}</h2>
+              <h2><a href={episodeUrl(project.id, e.id)}>{e.name}</a></h2>
               {e.description && <div class="p-text">{paragraphs(e.description)}</div>}
-              {e.youtube ? <p class="p-ep__note">{playing === e.id ? <a href={youtubeWatchUrl(e.youtube)} rel="noopener">Watch on YouTube</a> : "Playing loads the film from YouTube."}</p> : <p class="p-ep__note">Not online yet.</p>}
+              <EpisodeNote e={e} playing={playing === e.id} />
+              <div class="p-more"><a class="oc-btn" href={episodeUrl(project.id, e.id)}>See more<Icon name="arrow-right" /></a>{more(e) && <span class="oc-meta oc-tnum">{more(e)}</span>}</div>
             </div>
           </li>
         ))}
@@ -263,17 +275,72 @@ function ProjectPage({ data }: { data: PublicProject }) {
   );
 }
 
+/**
+ * One gallery of an episode as a carousel (#52): one picture in the middle, the one before and the one
+ * after dimmed beside it. The arrows, a click on a neighbour and the arrow keys (with the carousel
+ * focused) turn it; it goes round. Only the three pictures in view are asked for.
+ */
+function Carousel({ kind, pictures }: { kind: Gallery; pictures: Picture[] }) {
+  const [i, setI] = useState(0);
+  const n = pictures.length;
+  if (!n) return null;
+  const turn = (d: number) => setI((x) => (x + d + n) % n);
+  const shot = pictures[i], before = pictures[(i - 1 + n) % n], after = pictures[(i + 1) % n];
+  const key = (ev: KeyboardEvent) => { if (ev.key === "ArrowRight") { ev.preventDefault(); turn(1); } else if (ev.key === "ArrowLeft") { ev.preventDefault(); turn(-1); } };
+  return (
+    <section class={`p-car p-car--${kind}`} aria-roledescription="carousel" aria-label={GALLERY_LABEL[kind]} tabIndex={0} onKeyDown={key}>
+      <h2><Icon name={GALLERY_ICON[kind]} size={16} />{GALLERY_LABEL[kind]} <span class="oc-tnum">{n}</span></h2>
+      <div class="p-car__stage">
+        {n > 2 && <button type="button" class="p-car__side p-car__side--before" onClick={() => turn(-1)} aria-label="The picture before" tabIndex={-1}><img src={coverUrl(before.id)} alt="" /></button>}
+        <img key={shot.id} class="p-car__pic" src={coverUrl(shot.id)} width={shot.width} height={shot.height} alt={shot.caption ?? `${GALLERY_LABEL[kind]}, picture ${i + 1}`} />
+        {n > 2 && <button type="button" class="p-car__side p-car__side--after" onClick={() => turn(1)} aria-label="The next picture" tabIndex={-1}><img src={coverUrl(after.id)} alt="" /></button>}
+        {n > 1 && <><Button className="p-car__arrow p-car__arrow--before" icon="chevron-left" label="The picture before" onClick={() => turn(-1)} /><Button className="p-car__arrow p-car__arrow--after" icon="chevron-right" label="The next picture" onClick={() => turn(1)} /></>}
+      </div>
+      <p class="p-car__cap" aria-live="polite"><span>{shot.caption}</span><span class="oc-tnum oc-meta">{i + 1} of {n}</span></p>
+      {n > 1 && <div class="p-car__dots" role="group" aria-label="Pictures">{pictures.map((x, k) => <button type="button" key={x.id} class={cx("p-car__dot", k === i && "is-current")} onClick={() => setI(k)} aria-label={`Picture ${k + 1}${x.caption ? `: ${x.caption}` : ""}`} aria-current={k === i ? "true" : undefined} />)}</div>}
+    </section>
+  );
+}
+
+/** An episode's own page (/project/<id>/<episode>, #52): its film large, its text, and the two galleries. */
+function EpisodePage({ data, episode }: { data: PublicProject; episode: string }) {
+  const { project, episodes } = data;
+  const n = episodes.findIndex((e) => e.id === episode), e = episodes[n];
+  const [playing, setPlaying] = useState(false);
+  if (!e) return <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no episode at this address. <a href={`/project/${project.id}`}>{project.name}</a></p></main>;
+  const before = episodes[n - 1], after = episodes[n + 1];
+  return (
+    <main class="l-col l-col--project p-episode">
+      {!project.published && <p><StateBadge kind="soon">Draft: only you can see this page</StateBadge></p>}
+      <p><a class="p-back" href={`/project/${project.id}`}><Icon name="arrow-left" size={16} />{project.name}</a></p>
+      <p class="p-ep__n oc-tnum">Episode {n + 1} of {episodes.length}</p>
+      <h1>{e.name}</h1>
+      <div class="p-episode__film"><EpisodeFilm e={e} playing={playing} onPlay={() => setPlaying(true)} /></div>
+      <EpisodeNote e={e} playing={playing} />
+      {e.description && <div class="l-intro p-text">{paragraphs(e.description)}</div>}
+      {GALLERIES.map((g) => <Carousel key={g} kind={g} pictures={e[g]} />)}
+      {(before || after) && (
+        <nav class="p-next" aria-label="Episodes">
+          {before ? <a href={episodeUrl(project.id, before.id)}><Icon name="arrow-left" size={16} /><span><small>Episode {n}</small>{before.name}</span></a> : <span />}
+          {after && <a class="p-next__after" href={episodeUrl(project.id, after.id)}><span><small>Episode {n + 2}</small>{after.name}</span><Icon name="arrow-right" size={16} /></a>}
+        </nav>
+      )}
+    </main>
+  );
+}
+
 function Read() {
   const [, kind, id, part] = location.pathname.split("/");
-  /** /list/<id>/<film>: the commentary on that film alone. */
+  /** /list/<id>/<film>: the commentary on that film alone. /project/<id>/<episode>: that episode's own page. */
   const film = kind === "list" && part ? Number(part) : null;
+  const episode = kind === "project" && part ? part : null;
   const [data, setData] = useState<PublicList | PublicArticle | PublicProject | null>(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
     api<PublicList | PublicArticle | PublicProject>("GET", `/api/${kind === "article" ? "articles" : kind === "project" ? "projects" : "lists"}/${encodeURIComponent(id ?? "")}`).then((d) => {
       setData(d);
       const entry = film !== null && "list" in d ? d.items.find((i) => i.film.id === film) : undefined;
-      document.title = `${"list" in d ? (entry ? `${entry.commentary?.title || entry.film.title} · ${d.list.title}` : d.list.title) : "project" in d ? d.project.name : d.article.title || "Untitled"} · OpenClapper`;
+      document.title = `${"list" in d ? (entry ? `${entry.commentary?.title || entry.film.title} · ${d.list.title}` : d.list.title) : "project" in d ? [d.episodes.find((x) => x.id === episode)?.name, d.project.name].filter(Boolean).join(" · ") : d.article.title || "Untitled"} · OpenClapper`;
     }).catch(() => setMissing(true));
   }, []);
   return (
@@ -281,7 +348,7 @@ function Read() {
       <Bar account />
       {missing && <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no published {kind === "article" ? "article" : kind === "project" ? "project" : "list"} at this address.</p></main>}
       {!missing && !data && (kind === "article" ? <ArticleSkeleton /> : <ListSkeleton />)}
-      {data && ("list" in data ? (film !== null ? <CommentaryPage data={data} film={film} /> : <ListPage data={data} />) : "project" in data ? <ProjectPage data={data} /> : <ArticlePage data={data} />)}
+      {data && ("list" in data ? (film !== null ? <CommentaryPage data={data} film={film} /> : <ListPage data={data} />) : "project" in data ? (episode ? <EpisodePage data={data} episode={episode} /> : <ProjectPage data={data} />) : <ArticlePage data={data} />)}
       <Foot tmdb={kind !== "project"} />
     </div>
   );

@@ -1,6 +1,6 @@
 /**
  * The public pages of a list, an article and a project. All are the same static page (ui/read.html), which
- * reads its data from the API; the Worker serves it under /list/<id>, /list/<id>/<film> (a commentary alone), /article/<id> and /project/<id> and writes
+ * reads its data from the API; the Worker serves it under /list/<id>, /list/<id>/<film> (a commentary alone), /article/<id>, /project/<id> and /project/<id>/<episode> and writes
  * the title into it, so a shared link has a name before any script ran. An unknown id, or someone
  * else's draft, gets the page too (it says "not found"), with a 404 status.
  */
@@ -42,4 +42,11 @@ export function registerPages(router: Router<Ctx>) {
   });
   router.on("GET", "/article/:id", async (ctx, { id }) => page(ctx, (await seen(ctx, "articles", id))?.title ?? null));
   router.on("GET", "/project/:id", async (ctx, { id }) => { const row = await seen(ctx, "projects", id); return page(ctx, row?.title ?? null, row?.cover ? `/media/covers/${row.cover}` : null); });
+  /** An episode's own page (#52): the project's page, showing the one episode, with its name in the title and its thumbnail as the picture of a shared link. */
+  router.on("GET", "/project/:id/:episode", async (ctx, { id, episode }) => {
+    const row = SHORT_ID.test(episode) ? await seen(ctx, "projects", id) : null;
+    const ep = row && await ctx.env.DB.prepare("SELECT name, thumb FROM episodes WHERE id = ?1 AND project_id = ?2").bind(episode, id).first<{ name: string; thumb: string | null }>();
+    const picture = ep?.thumb ?? row?.cover;
+    return page(ctx, row && ep ? `${ep.name} · ${row.title}` : null, picture ? `/media/covers/${picture}` : null);
+  });
 }

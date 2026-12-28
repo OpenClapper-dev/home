@@ -68,7 +68,7 @@ export default defineBoard({
   to core's issues, the shell being core's.
 - **When it is decided**, the board is removed.
 
-Board at the moment: `project-galleries` (the prototype for the galleries of an episode). To add one, create `apps/specimen/src/boards/<id>.tsx` as above; it appears in the navigation by itself.
+No board at the moment. To add one, create `apps/specimen/src/boards/<id>.tsx` as above; it appears in the navigation by itself.
 
 ## Checks (run before every commit)
 

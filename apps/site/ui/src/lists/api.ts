@@ -29,8 +29,10 @@ export interface Still { id: string; film_id: number; film_title: string; film_y
 export interface StillInfo { id: string; film_id: number; film_title: string; film_year: number | null; width: number; height: number; caption: string | null; timecode: number | null }
 export interface PublicList { list: { id: string; title: string; intro: string | null; cover: string | null; author: string; published: boolean; published_at: string | null; updated_at: string }; items: Item[]; /** The stills the commentaries show. */ stills: Record<string, StillInfo> }
 export interface PublicArticle { article: { id: string; title: string; body: Doc; author: string; published: boolean; spoilers: boolean; published_at: string | null; updated_at: string }; films: Film[]; stills: Record<string, StillInfo> }
-/** An episode of a project: `youtube` is the video's id, or null while it is not online. */
-export interface Episode { id: string; name: string; description: string | null; thumb: string | null; youtube: string | null }
+/** A picture of an episode's gallery (#52): its image is at coverUrl(id). */
+export interface Picture { id: string; caption: string | null; width: number; height: number }
+/** An episode of a project: `youtube` is the video's id, or null while it is not online; its two galleries, each in order. */
+export interface Episode { id: string; name: string; description: string | null; thumb: string | null; youtube: string | null; stills: Picture[]; bts: Picture[] }
 export interface ProjectSummary { id: string; name: string; thumb: string | null; published: boolean; updated_at: string; episodes: number }
 export interface EditableProject { project: { id: string; name: string; description: string | null; thumb: string | null; published: boolean; updated_at: string }; episodes: Episode[] }
 export interface PublicProject { project: { id: string; name: string; description: string | null; thumb: string | null; author: string; published: boolean; published_at: string | null; updated_at: string }; episodes: Episode[] }

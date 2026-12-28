@@ -186,11 +186,12 @@ export function registerLists(router: Router<Ctx>) {
 
   /**
    * A cover picture (issue #19): for everyone while what it belongs to is published, otherwise for
-   * its author alone. It is a list's cover, or the thumbnail of a project or of an episode (#36).
+   * its author alone. It is a list's cover, the thumbnail of a project or of an episode (#36), or a
+   * picture of an episode's galleries (#52).
    */
   router.on("GET", "/media/covers/:id", async (ctx, { id }) => {
     if (!SHORT_ID.test(id)) throw new HttpError(404, "not found");
-    const row = await ctx.env.DB.prepare("SELECT user_id, published_at FROM lists WHERE cover = ?1 UNION ALL SELECT user_id, published_at FROM projects WHERE thumb = ?1 UNION ALL SELECT p.user_id, p.published_at FROM episodes e JOIN projects p ON p.id = e.project_id WHERE e.thumb = ?1 LIMIT 1").bind(id).first<{ user_id: string; published_at: string | null }>();
+    const row = await ctx.env.DB.prepare("SELECT user_id, published_at FROM lists WHERE cover = ?1 UNION ALL SELECT user_id, published_at FROM projects WHERE thumb = ?1 UNION ALL SELECT p.user_id, p.published_at FROM episodes e JOIN projects p ON p.id = e.project_id WHERE e.thumb = ?1 UNION ALL SELECT p.user_id, p.published_at FROM episode_pictures x JOIN episodes e ON e.id = x.episode_id JOIN projects p ON p.id = e.project_id WHERE x.id = ?1 LIMIT 1").bind(id).first<{ user_id: string; published_at: string | null }>();
     if (!row) throw new HttpError(404, "not found");
     if (row.published_at !== null) return serveMedia(ctx, coverKey(id), "public");
     if ((await currentUser(ctx))?.id !== row.user_id) throw new HttpError(404, "not found");
