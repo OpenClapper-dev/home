@@ -1,6 +1,6 @@
 /**
  * Notes on a film while it runs (#35, apps/site/src/notes.ts). A clock is started with the film and
- * moved by seconds when it has drifted; "Marker" stores a row at once with the clock's time and
+ * moved by seconds, or set by typing the time, when it has drifted; "Marker" stores a row at once with the clock's time and
  * nothing else, so nothing has to be written while the film runs. A row is filled in whenever there
  * is time (a short title, a description, whether a still is to be taken) and saves as it is typed.
  * A still uploaded on a row goes to the library with the film and the time filled in.
@@ -8,8 +8,8 @@
  * The clock is the browser's (packages/vocab, notes.ts): kept in localStorage per film, so it
  * survives a reload and runs on while the page is closed.
  */
-import { Banner, Button, Checkbox, cx, Spinner, TextArea, TextInput } from "@openclapper/home-ui";
-import { type Clock, CLOCK_STEPS, clockAt, clockStep, clockToggle, type Film, formatTimecode, type MarkerPatch, NOTE_LIMITS, parseTimecode } from "@openclapper/home-vocab";
+import { Banner, Button, Checkbox, cx, Icon, Spinner, TextArea, TextInput } from "@openclapper/home-ui";
+import { type Clock, CLOCK_STEPS, clockAt, clockSet, clockStep, clockToggle, type Film, formatTimecode, type MarkerPatch, NOTE_LIMITS, parseTimecode } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, day, stillUrl } from "./api.ts";
 import { FilmSearch } from "./FilmSearch.tsx";
@@ -65,6 +65,32 @@ export function NotesList() {
         ))}
       </div>
     </main>
+  );
+}
+
+/**
+ * The clock's time, large. A click turns it into a field: type where the film is (1:23:45, 83:45 or
+ * seconds), Enter takes it, Escape or leaving the field keeps the clock as it was.
+ */
+function ClockTime({ now, on, onSet }: { now: number; on: boolean; onSet: (seconds: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const leave = () => { setText(null); setBad(false); };
+  const take = () => {
+    let at: number | null = null;
+    try { at = parseTimecode(text ?? ""); } catch { /* not a time */ }
+    if (at === null) { setBad(true); return; }
+    onSet(at);
+    leave();
+  };
+  if (text === null) return <button type="button" class={cx("n-time", !on && "is-paused")} title="Click to type the time" aria-label={`The clock: ${formatTimecode(now)}. Type another time`} onClick={() => setText(formatTimecode(now))}><span>{formatTimecode(now)}</span><Icon name="edit" size={16} /></button>;
+  return (
+    <span class="n-time n-time--edit">
+      <input class={cx("n-time__in", bad && "is-bad")} aria-label="Where the film is" aria-invalid={bad} inputMode="numeric" value={text} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
+        onInput={(e) => { setText(e.currentTarget.value); setBad(false); }} onBlur={leave}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); take(); } else if (e.key === "Escape") { e.preventDefault(); leave(); } }} />
+      <small class={cx(bad && "is-bad")} role={bad ? "alert" : undefined}>{bad ? "A time looks like 1:23:45" : "Enter sets the clock, Esc leaves it"}</small>
+    </span>
   );
 }
 
@@ -198,13 +224,14 @@ export function NotesEditor({ id }: { id: string }) {
       </header>
       {error && <Banner tone="danger" title="That did not work" role="alert">{error}</Banner>}
       <section class="n-clock" aria-label="Clock">
-        <output class={cx("n-clock__time", !on && "is-paused")}>{formatTimecode(Math.floor(now))}</output>
-        <Button icon={on ? "pause" : "play"} onClick={toggle}>{on ? "Pause" : now > 0 ? "Go on" : "Start"}</Button>
-        <div class="n-clock__steps" role="group" aria-label="Move the clock, in seconds">
-          {CLOCK_STEPS.map((d) => <Button key={d} size="sm" onClick={() => setClock(clockStep(clock, d, Date.now()))} aria-label={`${d > 0 ? "Forward" : "Back"} ${Math.abs(d)} ${Math.abs(d) === 1 ? "second" : "seconds"}`}>{d > 0 ? `+${d}` : `−${-d}`}</Button>)}
-          {now > 0 && !on && <Button variant="quiet" size="sm" onClick={() => { if (confirm("Set the clock back to 0:00:00? The markers stay.")) setClock(STOPPED); }}>Reset</Button>}
+        <div class="n-clock__time">
+          <ClockTime now={Math.floor(now)} on={on} onSet={(s) => setClock(clockSet(clock, s, Date.now()))} />
+          <div class="n-clock__steps" role="group" aria-label="Move the clock, in seconds">
+            {CLOCK_STEPS.map((d) => <Button key={d} onClick={() => setClock(clockStep(clock, d, Date.now()))} aria-label={`${d > 0 ? "Forward" : "Back"} ${Math.abs(d)} ${Math.abs(d) === 1 ? "second" : "seconds"}`}>{d > 0 ? `+${d}` : `−${-d}`}</Button>)}
+          </div>
         </div>
-        <div class="n-clock__mark"><Button variant="primary" size="lg" icon="flag" onClick={mark}>Marker</Button><span class="oc-meta">M sets a marker, Space starts and pauses</span></div>
+        <button type="button" class={cx("n-cube", on && "is-on")} onClick={toggle} aria-pressed={on}><Icon name={on ? "pause" : "play"} size={32} /><b>{on ? "Pause" : now > 0 ? "Go on" : "Start"}</b><kbd class="oc-kbd">Space</kbd></button>
+        <button type="button" class="n-cube n-cube--mark" onClick={mark}><Icon name="flag" size={32} /><b>Marker</b><kbd class="oc-kbd">M</kbd></button>
       </section>
       <div class="n-rows">
         {rows.length === 0 && <p class="oc-meta l-results__none">No markers yet. Start the clock with the film and press Marker whenever something is worth coming back to.</p>}
