@@ -7,5 +7,6 @@ export * from "./positions.ts";
 export * from "./submissions.ts";
 export * from "./lists.ts";
 export * from "./commentary.ts";
+export * from "./orders.ts";
 export * from "./notes.ts";
 export * from "./projects.ts";

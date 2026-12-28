@@ -5,6 +5,7 @@
  */
 import { SubmissionError } from "./submissions.ts";
 import { type Commentary, parseCommentary } from "./commentary.ts";
+import { type ListOrder, parseOrders } from "./orders.ts";
 
 export const LIST_LIMITS = {
   title: 160,
@@ -200,6 +201,8 @@ export interface ListInput {
   intro: string | null;
   published: boolean;
   items: ListItemInput[];
+  /** The orders of the list (#60), or null when none were sent: the items are then in the main order as they come. */
+  orders: ListOrder[] | null;
 }
 
 function text(v: unknown, field: string, max: number): string | null {
@@ -270,7 +273,7 @@ export function parseList(v: unknown): ListInput {
     const commentary = parseCommentary(it.commentary, `${f}.commentary`);
     return { film_id, note: commentary ? null : text(it.note, `${f}.note`, LIST_LIMITS.note), commentary, rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: times !== null ? times > 0 : it.watched === true, seen: times, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
-  return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items: unifyTags(items) };
+  return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items: unifyTags(items), orders: parseOrders(v.orders, items.map((it) => it.film_id)) };
 }
 
 // ---------- An article ----------

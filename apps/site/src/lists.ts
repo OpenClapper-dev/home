@@ -8,8 +8,11 @@
  * (#50, the table user_films): a save of any list writes them, and every list reads them. One list
  * per user is of the kind "watched": always there, its name fixed, never deleted, and every film
  * the user has watched is put on it.
+ *
+ * A list has one or more named orders (#60, the table list_orders). The main order is the one
+ * list_items.position holds, so everything that reads a list reads it; the others are the author's.
  */
-import { type Commentary, commentaryFromText, commentaryStills, parseList, SHORT_ID, WATCHED_TITLE } from "@openclapper/home-vocab";
+import { type Commentary, commentaryFromText, commentaryStills, FIRST_ORDER, FIRST_ORDER_ID, type ListOrder, orderFilms, parseList, SHORT_ID, WATCHED_TITLE } from "@openclapper/home-vocab";
 import { currentUser, requireUser, shortId } from "./auth.ts";
 import { FILM_COLUMNS, filmOut, filmsById, type FilmRow } from "./films.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
@@ -86,7 +89,21 @@ async function publicItems(env: Env, id: string) {
   return { items, stills: await stillsOut(env, [...new Set(items.flatMap((i) => commentaryStills(i.commentary)))]) };
 }
 
-const editable = async (env: Env, row: ListRow) => ({ list: { id: row.id, title: row.title, intro: row.intro, cover: row.cover, published: row.published_at !== null, updated_at: row.updated_at, kind: row.kind }, items: await itemsOf(env, row.id) });
+/**
+ * The orders of a list (#60), for films given in the main order. A list without a stored order has one, its main
+ * order. The main order is the entries' own; every other is made to fit the films the list has now, so a film that
+ * came by another way (the list "Watched" fills itself) is at its end.
+ */
+async function ordersOf(env: Env, id: string, films: number[]): Promise<ListOrder[]> {
+  const { results } = await env.DB.prepare("SELECT id, name, main, films FROM list_orders WHERE list_id = ?1 ORDER BY position").bind(id).all<{ id: string; name: string; main: number; films: string }>();
+  if (results.length === 0) return [{ id: FIRST_ORDER_ID, name: FIRST_ORDER, main: true, films }];
+  return results.map((r) => ({ id: r.id, name: r.name, main: r.main === 1, films: r.main === 1 ? films : orderFilms(JSON.parse(r.films) as number[], films) }));
+}
+
+const editable = async (env: Env, row: ListRow) => {
+  const items = await itemsOf(env, row.id);
+  return { list: { id: row.id, title: row.title, intro: row.intro, cover: row.cover, published: row.published_at !== null, updated_at: row.updated_at, kind: row.kind }, items, orders: await ordersOf(env, row.id, items.map((i) => i.film.id)) };
+};
 
 export function registerLists(router: Router<Ctx>) {
   router.on("GET", "/api/me/lists", async (ctx) => {
@@ -122,7 +139,11 @@ export function registerLists(router: Router<Ctx>) {
     return json({ facts: Object.fromEntries(results.map((r) => [r.film_id, { seen: r.seen, rating: r.rating }])) });
   });
 
-  /** The whole list as the editor holds it. Every film must have a snapshot (POST /api/me/films adds one). */
+  /**
+   * The whole list as the editor holds it. Every film must have a snapshot (POST /api/me/films adds one). With
+   * `orders`, the entries are stored in the main one and the orders replace the ones there were; without, the
+   * entries are stored as they come and the other orders stay.
+   */
   router.on("PUT", "/api/me/lists/:id", async (ctx, { id }) => {
     const row = await ownList(ctx, id);
     const body = await readJson<unknown>(ctx.request);
@@ -134,6 +155,8 @@ export function registerLists(router: Router<Ctx>) {
     const mine = await stillsOut(ctx.env, [...new Set(shown.map((x) => x.still))], row.user_id);
     const foreign = l.items.findIndex((it) => commentaryStills(it.commentary).some((still) => !mine[still]));
     if (foreign !== -1) throw new FieldError(`items.${foreign}.commentary`, "the commentary shows a still that is not in your library");
+    const main = l.orders?.find((o) => o.main)?.films ?? l.items.map((i) => i.film_id);
+    const place = new Map(main.map((film, i) => [film, i]));
     const now = new Date().toISOString();
     const watched = row.kind === "watched" ? id : await watchedList(ctx.env, row.user_id);
     const db = ctx.env.DB;
@@ -142,7 +165,8 @@ export function registerLists(router: Router<Ctx>) {
       // Taking a film off "watched" says it was not watched: otherwise it would be put back at once.
       ...(row.kind === "watched" ? [db.prepare(`UPDATE user_films SET seen = 0, updated_at = ?3 WHERE user_id = ?1 AND seen > 0 AND film_id IN (SELECT film_id FROM list_items WHERE list_id = ?2) AND film_id NOT IN (SELECT value FROM json_each(?4))`).bind(row.user_id, id, now, JSON.stringify(l.items.map((i) => i.film_id)))] : []),
       db.prepare("DELETE FROM list_items WHERE list_id = ?1").bind(id),
-      ...l.items.map((it, i) => db.prepare("INSERT INTO list_items (list_id, film_id, position, note, tags, active, private_note, commentary_doc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)").bind(id, it.film_id, i, it.note, JSON.stringify(it.tags), it.active ? 1 : 0, it.private_note, it.commentary ? JSON.stringify(it.commentary) : null)),
+      ...l.items.map((it) => db.prepare("INSERT INTO list_items (list_id, film_id, position, note, tags, active, private_note, commentary_doc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)").bind(id, it.film_id, place.get(it.film_id)!, it.note, JSON.stringify(it.tags), it.active ? 1 : 0, it.private_note, it.commentary ? JSON.stringify(it.commentary) : null)),
+      ...(l.orders ? [db.prepare("DELETE FROM list_orders WHERE list_id = ?1").bind(id), ...l.orders.map((o, i) => db.prepare("INSERT INTO list_orders (list_id, id, name, position, main, films) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(id, o.id, o.name, i, o.main ? 1 : 0, JSON.stringify(o.films)))] : []),
       db.prepare("DELETE FROM commentary_stills WHERE list_id = ?1").bind(id),
       ...shown.map((x) => db.prepare("INSERT INTO commentary_stills (list_id, film_id, still_id) VALUES (?1, ?2, ?3)").bind(id, x.film_id, x.still)),
       // The film's own facts. A count that is not said (an import, an older page) is once at least for "watched", none otherwise.
@@ -159,6 +183,7 @@ export function registerLists(router: Router<Ctx>) {
     if (row.cover) await ctx.env.MEDIA.delete(coverKey(row.cover));
     await ctx.env.DB.batch([
       ctx.env.DB.prepare("DELETE FROM commentary_stills WHERE list_id = ?1").bind(id),
+      ctx.env.DB.prepare("DELETE FROM list_orders WHERE list_id = ?1").bind(id),
       ctx.env.DB.prepare("DELETE FROM list_items WHERE list_id = ?1").bind(id),
       ctx.env.DB.prepare("DELETE FROM lists WHERE id = ?1").bind(id),
     ]);

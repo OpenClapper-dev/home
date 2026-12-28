@@ -171,12 +171,30 @@ entry stays in the editor and is left out of the list's page, also in the author
 **private note** beside the note readers see. In the editor a row's ground says the first (a breath
 of the accent when public, grey when hidden) and the bar on its left the second (green when
 watched, amber when still to watch), each also in words (the switch, the badges). Above the entries
-the author picks which to see: all, public, hidden, watched, to watch, each with its count; the
-order is changed only under "All". Beside it the entries can be sorted for looking at (release year
+the author picks which to see: all, public, hidden, watched, to watch, each with its count; films
+are moved only under "All". Beside it the entries can be sorted for looking at (release year
 either way, title): that moves nothing, each entry keeps the number of its place, and moving is
-off until "My order" is back. For a long list there is **Order** (`Reorder.tsx`): a dialog with one
+off until "As the order is" is back. For a long list there is **Rearrange** (`Reorder.tsx`): a dialog with one
 line a film (title, year, director), where a film is dragged, stepped up or down, sent to the top or
-the bottom, or given its place by typing the number; a field finds a film and brings it into view. `GET /api/lists/:id` answers through `publicItems`
+the bottom, or given its place by typing the number; a field finds a film and brings it into view.
+
+**Orders** (#60; `packages/vocab/src/orders.ts`, `Orders.tsx`, migration 0010). A list has one or more
+orders of its films, each with a name no other order of the list has (whatever the casing). One is
+the **main order**: the one readers get. The others are their author's alone, and their names are
+never public. The editor is in exactly one order at a time: a row of pills above the entries, which
+stays at the top while the list scrolls, has the one it is in filled and the main one marked with a
+star, and a sentence under it says both again. Moving a film (the arrows, dragging, Rearrange) moves
+it in that order and in no other. **New order** makes one from all the films as they are looked at
+now, so "sorted by release year" is kept as an order by sorting and pressing "New order from this";
+what is in it is not compared with the other orders. An order is renamed, deleted (not the main
+one) and made the main order there. A film added to the list goes to the end of every order; a film
+removed leaves all of them. Stored: the entries are in the main order (`list_items.position`), so
+everything that reads a list reads that; every order has a row in `list_orders` with its films as a
+JSON array, which is made to fit the list's films when read (`orderFilms`: a film it does not know
+goes to its end, as on "Watched", which fills itself). A list without a row has one order, "My
+order": every list from before #60. At most 20 orders a list.
+
+`GET /api/lists/:id` answers through `publicItems`
 (`src/lists.ts`), which drops hidden entries and these fields; only `/api/me/lists` carries them.
 
 On the public page a film's title leads to its page on TMDB (`filmUrl`: the id is TMDB's). Under it
@@ -191,8 +209,9 @@ with the chosen tags, and put it in another order: the author's (the default), r
 way, rating, title. All of that happens in the page; the number in front of a film stays its place
 in the author's order.
 
-The editor saves the whole list in one request (`PUT /api/me/lists/:id`), so the stored order is the
-order sent.
+The editor saves the whole list in one request (`PUT /api/me/lists/:id`) with its orders: the entries
+are stored in the main one. A save without `orders` (a script, an import) stores the entries in the
+order sent and leaves the other orders.
 
 ## Articles
 
