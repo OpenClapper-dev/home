@@ -7,7 +7,7 @@ const field = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as Su
 
 test("list: a title is required; note, commentary, rating, tags and what is the author's alone are optional per film; a film is on a list once", () => {
   assert.deepEqual(parseList({ title: " Westerns ", items: [{ film_id: 3114 }, { film_id: 335, note: " twice ", commentary: " One.\n\nTwo. ", rating: 9, tags: ["#Leone", "leone", " wide  screen "], active: false, watched: true, private_note: " lend it " }] }), {
-    title: "Westerns", intro: null, published: false,
+    title: "Westerns", intro: null, published: false, orders: null,
     items: [{ film_id: 3114, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, seen: null, private_note: null }, { film_id: 335, note: null, commentary: { title: null, abstract: null, parts: [{ kind: "text", blocks: [{ type: "p", spans: [{ text: "One." }] }, { type: "p", spans: [{ text: "Two." }] }] }] }, rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, seen: null, private_note: "lend it" }],
   });
   assert.equal(field(() => parseList({ title: " " })), "title");

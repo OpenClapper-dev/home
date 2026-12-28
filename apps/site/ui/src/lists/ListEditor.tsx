@@ -1,11 +1,12 @@
 /**
  * One list as its author edits it: title, introduction, the films in order with an optional note, a
- * rating and free tags. Saved whole. Entries can be ticked to change "on the public list" or "watched" for many at once. A film is moved by dragging its handle onto another row (the
+ * rating and free tags. Saved whole. A list has one or more named orders (#60): the editor is in one of them at a
+ * time, and one is the main order, the one readers get. Entries can be ticked to change "on the public list" or "watched" for many at once. A film is moved by dragging its handle onto another row (the
  * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
  * Saved by the button and by itself once a minute.
  */
 import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Modal, Segmented, Select, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
-import { type Film, LIST_LIMITS, SEEN_MAX } from "@openclapper/home-vocab";
+import { type Film, LIST_LIMITS, type ListOrder, ORDER_LIMITS, orderFilms, SEEN_MAX } from "@openclapper/home-vocab";
 import { Component } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
@@ -14,6 +15,7 @@ import { commentaryCounts, CommentaryEditor, isEmptyCommentary } from "./Comment
 import { FilmSearch } from "./FilmSearch.tsx";
 import { Poster, StarInput } from "./parts.tsx";
 import { Import } from "./Import.tsx";
+import { newOrderId, OrderName } from "./Orders.tsx";
 import { Reorder } from "./Reorder.tsx";
 import { ME, navigate } from "./route.ts";
 import { scaled } from "./Stills.tsx";
@@ -101,14 +103,14 @@ export function Cover({ path, name = "cover", cover, hint, onChange }: { path: s
   );
 }
 
-/** What an entry asks of the editor, by the entry's place in the list. */
+/** What an entry asks of the editor: by the entry's index `i` among the list's entries, or, for moving it, by its place `n` in the order the editor is in. */
 interface Actions {
   item(i: number, next: Partial<OwnItem>): void;
-  move(i: number, step: -1 | 1): void;
+  move(n: number, step: -1 | 1): void;
   remove(i: number): void;
-  over(e: DragEvent, i: number): void;
+  over(e: DragEvent, n: number): void;
   drop(): void;
-  grab(i: number): void;
+  grab(n: number): void;
   release(): void;
   /** Ticks or unticks an entry for a change to many (#49); with `range`, every entry shown between it and the one ticked before. */
   tick(i: number, on: boolean, range: boolean): void;
@@ -150,7 +152,7 @@ function ForReaders({ it, onChange, onEdit }: { it: OwnItem; onChange: (next: Pa
   );
 }
 
-interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mark: string; act: Actions; /** The list's tags with how many entries carry each. */ known: Map<string, number>; ticked: boolean }
+interface EntryProps { it: OwnItem; i: number; /** The entry's place in the order the editor is in. */ n: number; last: boolean; free: boolean; mark: string; act: Actions; /** The list's tags with how many entries carry each. */ known: Map<string, number>; ticked: boolean }
 
 /**
  * One entry of the list in the editor. A list has a hundred of them and a keystroke in one changes
@@ -160,17 +162,17 @@ interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mar
 class Entry extends Component<EntryProps> {
   shouldComponentUpdate(next: EntryProps) {
     const now = this.props;
-    return next.it !== now.it || next.i !== now.i || next.last !== now.last || next.free !== now.free || next.mark !== now.mark || next.known !== now.known || next.ticked !== now.ticked;
+    return next.it !== now.it || next.i !== now.i || next.n !== now.n || next.last !== now.last || next.free !== now.free || next.mark !== now.mark || next.known !== now.known || next.ticked !== now.ticked;
   }
-  render({ it, i, last, free, mark, act, known, ticked }: EntryProps) {
+  render({ it, i, n, last, free, mark, act, known, ticked }: EntryProps) {
     return (
-      <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.seen > 0 ? "is-watched" : "is-towatch", ticked && "is-ticked", mark)} onDragOver={(e) => act.over(e, i)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
+      <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.seen > 0 ? "is-watched" : "is-towatch", ticked && "is-ticked", mark)} onDragOver={(e) => act.over(e, n)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
         {/* A click with Shift takes the range; the tick itself is then set by `tick`, not by the box. */}
         <span class="l-tick" onClick={(e) => { if (e.shiftKey) { e.preventDefault(); act.tick(i, !ticked, true); } }}><Checkbox checked={ticked} aria-label={`Tick ${it.film.title}`} onChange={(on) => act.tick(i, on, false)} /></span>
         <span class={cx("l-grip", !free && "is-off")} draggable={free} title={free ? "Drag to move" : undefined} aria-hidden="true"
-          onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); e.dataTransfer!.setDragImage(e.currentTarget.parentElement!, 16, 16); act.grab(i); }}
+          onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); e.dataTransfer!.setDragImage(e.currentTarget.parentElement!, 16, 16); act.grab(n); }}
           onDragEnd={() => act.release()}><Icon name="grip" /></span>
-        <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0 || !free} onClick={() => act.move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={last || !free} onClick={() => act.move(i, 1)} /></div>
+        <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={n === 0 || !free} onClick={() => act.move(n, -1)} /><span class="oc-tnum oc-meta">{n + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={last || !free} onClick={() => act.move(n, 1)} /></div>
         <Poster film={it.film} size="lg" />
         <div class="l-row__grow l-stack l-stack--tight">
           <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{" "}{it.seen > 0 ? <Badge tone="success" icon="check">Watched{it.seen > 1 && <span class="oc-tnum"> {it.seen}×</span>}</Badge> : <Badge tone="warning" icon="clock">To watch</Badge>}{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
@@ -207,9 +209,9 @@ const SHOW = {
   towatch: { label: "To watch", keep: (it: OwnItem) => it.seen === 0 },
 } as const;
 type Show = keyof typeof SHOW;
-/** The orders to look at a list in. A film without a year goes last. */
+/** Ways to look at the order the editor is in. Anything but the first moves nothing; it can be kept as a new order. A film without a year goes last. */
 const VIEW = {
-  mine: { label: "My order", by: null },
+  mine: { label: "As the order is", by: null },
   oldest: { label: "Release year, oldest first", by: (a: OwnItem, b: OwnItem) => (a.film.year ?? Infinity) - (b.film.year ?? Infinity) },
   newest: { label: "Release year, newest first", by: (a: OwnItem, b: OwnItem) => (b.film.year ?? -Infinity) - (a.film.year ?? -Infinity) },
   title: { label: "Title, A to Z", by: (a: OwnItem, b: OwnItem) => a.film.title.localeCompare(b.film.title) },
@@ -226,6 +228,10 @@ export function ListEditor({ id }: { id: string }) {
   /** Which entries the editor shows. Anything but all of them is a look at a part of the list: its order is not changed there. */
   const [show, setShow] = useState<Show>("all");
   const [ordering, setOrdering] = useState(false);
+  /** The order the editor is in (#60), by its id; the main order until another is chosen. */
+  const [current, setCurrent] = useState<string | null>(null);
+  const [naming, setNaming] = useState<"new" | "rename" | null>(null);
+  const pills = useRef<HTMLDivElement>(null);
   const [importing, setImporting] = useState(false);
   /** The entries ticked for a change to many, by film; and the one ticked last, where a Shift range starts. */
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
@@ -233,7 +239,7 @@ export function ListEditor({ id }: { id: string }) {
   /** The entry whose commentary is open in its editor (#51), by film; the stills library is asked for when the first one opens. */
   const [commenting, setCommenting] = useState<{ film: number; pick: boolean } | null>(null);
   const [library, setLibrary] = useState<Still[] | null>(null);
-  /** The order the editor shows the entries in. Anything but the list's own is only a way to look at it: nothing is moved. */
+  /** How the editor shows the order it is in. Anything but as it is is only a way to look at it: nothing is moved. */
   const [view, setView] = useState<View>("mine");
   /** Changes are counted, so a save knows whether more came in while it ran. */
   const version = useRef(0);
@@ -260,17 +266,48 @@ export function ListEditor({ id }: { id: string }) {
   // The tags of the list with their counts; made anew only when a tag changed, so typing a note does not redraw every entry.
   const tagKey = (data?.items ?? []).map((it) => it.tags.join("\u0001")).join("\u0002");
   const known = useMemo(() => { const m = new Map<string, number>(); for (const it of data?.items ?? []) for (const t of it.tags) m.set(t, (m.get(t) ?? 0) + 1); return m; }, [tagKey]);
+  // The row of orders stays at the top while the list scrolls; the bar for ticked entries stays under it, however tall the row is.
+  const some = (data?.items.length ?? 0) > 0;
+  useEffect(() => {
+    const el = pills.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => el.parentElement?.style.setProperty("--l-orders-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [some]);
   if (!data) return error ? <Banner tone="danger" title="Could not load the list" role="alert">{error}</Banner> : <div class="status"><Spinner size={24} /></div>;
 
-  const { list, items } = data;
-  const change = (next: Partial<EditableList["list"]>, nextItems: OwnItem[] = items) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems }); setDirty(true); };
+  const { list, items, orders } = data;
+  const change = (next: Partial<EditableList["list"]>, nextItems: OwnItem[] = items, nextOrders: ListOrder[] = orders) => { version.current++; setData({ list: { ...list, ...next }, items: nextItems, orders: nextOrders }); setDirty(true); };
   const item = (i: number, next: Partial<OwnItem>) => change({}, items.map((it, k) => (k === i ? { ...it, ...next } : it)));
-  const move = (i: number, step: -1 | 1) => { const next = [...items]; [next[i], next[i + step]] = [next[i + step], next[i]]; change({}, next); };
-  /** Entries are moved only where the whole list is shown in its own order. */
+  const mainOrder = orders.find((o) => o.main) ?? orders[0];
+  const order = orders.find((o) => o.id === current) ?? mainOrder;
+  const isMain = order.id === mainOrder.id;
+  /** The films of the order the editor is in, and where each entry is: its index among the entries by its film, its place in the order by its index. */
+  const films = orderFilms(order.films, items.map((it) => it.film.id));
+  const at = new Map(items.map((it, i) => [it.film.id, i]));
+  const place = new Map(films.map((f, n) => [at.get(f)!, n]));
+  const setFilms = (next: number[]) => change({}, items, orders.map((o) => (o.id === order.id ? { ...o, films: next } : o)));
+  const move = (n: number, step: -1 | 1) => { const next = [...films]; [next[n], next[n + step]] = [next[n + step], next[n]]; setFilms(next); };
+  /** Entries are moved only where the whole order is shown as it is. */
   const free = show === "all" && view === "mine";
-  /** The places of the entries, in the order they are shown. */
+  /** The indexes of the entries, as they are shown: in the order the editor is in, or that order looked at another way. */
   const by = VIEW[view].by;
-  const sorted = items.map((_, i) => i).sort((a, b) => (by ? by(items[a], items[b]) : 0) || a - b);
+  const sorted = films.map((f) => at.get(f)!).sort((a, b) => (by ? by(items[a], items[b]) : 0) || place.get(a)! - place.get(b)!);
+  /** A new order from the films as they are looked at now, all of them; the editor goes into it. */
+  const createOrder = (name: string, asMain: boolean) => {
+    const made: ListOrder = { id: newOrderId(), name, main: asMain, films: sorted.map((i) => items[i].film.id) };
+    change({}, items, [...orders.map((o) => (asMain ? { ...o, main: false } : o)), made]);
+    setCurrent(made.id);
+    setView("mine");
+    setNaming(null);
+  };
+  const removeOrder = () => {
+    if (!confirm(`Delete the order "${order.name}"? The films stay on the list; only this way of ordering them goes.`)) return;
+    change({}, items, orders.filter((o) => o.id !== order.id));
+    setCurrent(null);
+    setView("mine");
+  };
   const comment = (i: number, pick: boolean) => {
     setCommenting({ film: items[i].film.id, pick });
     if (!library) api<{ stills: Still[] }>("GET", "/api/me/stills").then((r) => setLibrary(r.stills)).catch(() => setLibrary([]));
@@ -295,32 +332,37 @@ export function ListEditor({ id }: { id: string }) {
   const add = async (more: OwnItem[]) => {
     let facts: Record<string, { seen: number; rating: number | null }> = {};
     try { facts = (await api<{ facts: typeof facts }>("GET", `/api/me/facts?films=${more.map((it) => it.film.id).join(",")}`)).facts; } catch { /* the entries are added as they came; a save says what went wrong */ }
-    setData((d) => d && { ...d, items: [...d.items, ...more.filter((it) => !d.items.some((x) => x.film.id === it.film.id)).map((it) => ({ ...it, seen: Math.max(it.seen, facts[it.film.id]?.seen ?? 0), rating: it.rating ?? facts[it.film.id]?.rating ?? null }))] });
+    // A new film goes to the end of every order.
+    setData((d) => {
+      if (!d) return d;
+      const fresh = more.filter((it) => !d.items.some((x) => x.film.id === it.film.id)).map((it) => ({ ...it, seen: Math.max(it.seen, facts[it.film.id]?.seen ?? 0), rating: it.rating ?? facts[it.film.id]?.rating ?? null }));
+      return { ...d, items: [...d.items, ...fresh], orders: d.orders.map((o) => ({ ...o, films: [...o.films, ...fresh.map((it) => it.film.id)] })) };
+    });
     version.current++;
     setDirty(true);
   };
-  /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
+  /** The row at the place `from` goes into the gap `gap`, counted in the order as it is before the move. */
   const drop = () => {
     if (drag && drag.gap !== drag.from && drag.gap !== drag.from + 1) {
-      const next = [...items];
+      const next = [...films];
       const [moved] = next.splice(drag.from, 1);
       next.splice(drag.gap > drag.from ? drag.gap - 1 : drag.gap, 0, moved);
-      change({}, next);
+      setFilms(next);
     }
     setDrag(null);
   };
-  const over = (e: DragEvent, i: number) => {
+  const over = (e: DragEvent, n: number) => {
     if (!drag) return;
     e.preventDefault();
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const gap = e.clientY < box.top + box.height / 2 ? i : i + 1;
+    const gap = e.clientY < box.top + box.height / 2 ? n : n + 1;
     if (gap !== drag.gap) setDrag({ from: drag.from, gap });
   };
   const save = async (published = list.published) => {
     setBusy(true);
     const sent = version.current;
     try {
-      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, commentary: it.commentary, rating: it.rating, tags: it.tags, active: it.active, seen: it.seen, private_note: it.private_note })) });
+      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, commentary: it.commentary, rating: it.rating, tags: it.tags, active: it.active, seen: it.seen, private_note: it.private_note })), orders: orders.map((o) => ({ ...o, films: orderFilms(o.films, items.map((it) => it.film.id)) })) });
       // What was typed while the save ran stays; only what the save decided comes back.
       setData((d) => d && { ...d, list: { ...d.list, published: saved.list.published, updated_at: saved.list.updated_at } });
       setDirty(version.current !== sent);
@@ -334,7 +376,9 @@ export function ListEditor({ id }: { id: string }) {
     try { await api("DELETE", `/api/me/lists/${id}`); navigate(`${ME}lists`); } catch (e) { setError((e as Error).message); }
   };
 
-  live.current = { item, move, remove: (i) => change({}, items.filter((_, k) => k !== i)), over, drop, grab: (i) => setDrag({ from: i, gap: i }), release: () => setDrag(null), tick, comment };
+  /** How a drag marks the row at the place `n`. */
+  const mark = (n: number) => cx(drag?.from === n && "is-dragged", drag && drag.gap === n && drag.from !== n && drag.from !== n - 1 && "is-gap-above", drag && drag.gap === n + 1 && n === items.length - 1 && drag.from !== n && "is-gap-below");
+  live.current = { item, move, remove: (i) => change({}, items.filter((_, k) => k !== i), orders.map((o) => ({ ...o, films: o.films.filter((f) => f !== items[i].film.id) }))), over, drop, grab: (n) => setDrag({ from: n, gap: n }), release: () => setDrag(null), tick, comment };
   return (
     <main class="l-wide l-wide--list">
       <div class="l-actions">
@@ -356,13 +400,50 @@ export function ListEditor({ id }: { id: string }) {
           {items.length > 0 && (
             <p class="oc-meta l-global"><Icon name="world" size={12} /><span>Watched, how often, and the rating belong to the film: changed here, they change on every list it is on. Tags, notes and "on the public list" belong to this list.</span></p>
           )}
-          {items.length > 0 && (
+          {some && (
+            <div class="l-orders" ref={pills} role="radiogroup" aria-label="The order you are working in">
+              <span class="l-orders__label">Order</span>
+              {orders.map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={o.id === order.id} class={cx("l-pill", o.id === order.id && "is-on")} onClick={() => { setCurrent(o.id); setView("mine"); }}>
+                  {o.main && <Icon name="star" size={12} />}<span>{o.name}</span>{o.main && <span class="l-pill__main">main</span>}
+                </button>
+              ))}
+              <Button size="sm" icon="plus" disabled={orders.length >= ORDER_LIMITS.orders} title={orders.length >= ORDER_LIMITS.orders ? `A list has at most ${ORDER_LIMITS.orders} orders` : undefined} onClick={() => setNaming("new")}>New order</Button>
+            </div>
+          )}
+          {some && (
+            <div class={cx("l-ordstate", isMain && "is-main")}>
+              <div class="l-ordstate__line">
+                <Icon name={isMain ? "star" : "lock"} />
+                <p>You are working in <b>{order.name}</b>. {isMain
+                  ? <>It is the <b>main order</b>: readers of the public list see the films in it.</>
+                  : <>Only you see it. Readers see the main order, <b>{mainOrder.name}</b>.</>}</p>
+              </div>
+              <div class="l-actions">
+                <Button icon="sort" disabled={items.length < 2} onClick={() => setOrdering(true)}>Rearrange</Button>
+                {!isMain && <Button icon="star" onClick={() => change({}, items, orders.map((o) => ({ ...o, main: o.id === order.id })))}>Make it the main order</Button>}
+                <Button variant="quiet" icon="edit" onClick={() => setNaming("rename")}>Rename</Button>
+                <Button variant="quiet" icon="trash" disabled={isMain} title={isMain ? "The main order cannot be deleted. Make another order the main one first." : undefined} onClick={removeOrder}>Delete</Button>
+              </div>
+              <Reorder open={ordering} onClose={() => setOrdering(false)} name={order.name} main={isMain} items={films.map((f) => items[at.get(f)!])} onChange={(next) => setFilms(next.map((it) => it.film.id))} />
+              {naming === "new" && <OrderName title="New order" taken={orders.map((o) => o.name)} action="Create the order" onClose={() => setNaming(null)} onDone={createOrder}
+                from={`Starts as the ${items.length} films are now: "${order.name}"${view === "mine" ? ", as it is" : `, sorted by ${VIEW[view].label.toLowerCase()}`}.${show === "all" ? "" : " The films the filter does not show are in it too."} After that it is an order of its own: moving a film in one order moves it in no other.`} />}
+              {naming === "rename" && <OrderName title={`Rename the order "${order.name}"`} start={order.name} taken={orders.filter((o) => o.id !== order.id).map((o) => o.name)} action="Rename" onClose={() => setNaming(null)} onDone={(name) => { change({}, items, orders.map((o) => (o.id === order.id ? { ...o, name } : o))); setNaming(null); }} />}
+            </div>
+          )}
+          {some && (
             <div class="l-show">
               <Segmented label="Show" value={show} onChange={(v) => setShow(v as Show)} options={(Object.keys(SHOW) as Show[]).map((k) => ({ value: k, label: `${SHOW[k].label} ${items.filter(SHOW[k].keep).length}` }))} />
-              {items.length > 1 && <Button icon="sort" onClick={() => setOrdering(true)}>Order</Button>}
-              <Select aria-label="Sorted by" options={(Object.keys(VIEW) as View[]).map((k) => ({ value: k, label: VIEW[k].label }))} value={view} onChange={(v) => setView(v as View)} />
-              {!free && <span class="oc-meta">{view === "mine" ? "The order is changed under \"All\", or with Order." : "Only a way to look at the list: its own order stays, and is changed under \"My order\" or with Order."}</span>}
-              <Reorder open={ordering} onClose={() => setOrdering(false)} items={items} onChange={(next) => change({}, next)} />
+              <label class="l-sortby"><span>Look at it sorted by</span><Select aria-label="Look at it sorted by" options={(Object.keys(VIEW) as View[]).map((k) => ({ value: k, label: VIEW[k].label }))} value={view} onChange={(v) => setView(v as View)} /></label>
+              {view === "mine" && show !== "all" && <span class="oc-meta">A part of "{order.name}": films are moved under "All", or with Rearrange.</span>}
+            </div>
+          )}
+          {some && view !== "mine" && (
+            <div class="l-look">
+              <Icon name="eye" />
+              <p><b>{order.name}</b>, looked at by {VIEW[view].label.toLowerCase()}. Nothing in the order is moved: the numbers are still the places in "{order.name}".</p>
+              <Button variant="primary" icon="plus" disabled={orders.length >= ORDER_LIMITS.orders} onClick={() => setNaming("new")}>New order from this</Button>
+              <Button variant="quiet" onClick={() => setView("mine")}>Back to the order</Button>
             </div>
           )}
           {items.length > 1 && (
@@ -381,8 +462,7 @@ export function ListEditor({ id }: { id: string }) {
             {items.length === 0 && <p class="oc-meta l-results__none">No films yet. Search on the right and add the first one.</p>}
             {items.length > 0 && !items.some(SHOW[show].keep) && <p class="oc-meta l-results__none">No film under "{SHOW[show].label}".</p>}
             {sorted.map((i) => SHOW[show].keep(items[i]) && (
-              <Entry key={items[i].film.id} known={known} ticked={picked.has(items[i].film.id)} it={items[i]} i={i} last={i === items.length - 1} free={free} act={act}
-                mark={cx(drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} />
+              <Entry key={items[i].film.id} known={known} ticked={picked.has(items[i].film.id)} it={items[i]} i={i} n={place.get(i)!} last={place.get(i) === items.length - 1} free={free} act={act} mark={mark(place.get(i)!)} />
             ))}
           </div>
           {list.kind === "watched" ? null : <p class="oc-meta"><button type="button" class="oc-link" onClick={() => void remove()}>Delete this list</button></p>}

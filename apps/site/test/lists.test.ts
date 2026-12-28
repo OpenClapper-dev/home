@@ -285,6 +285,47 @@ describe("lists", () => {
     await json(call("GET", "/api/lists/not-an-id"), 404);
   });
 
+  test("a list has named orders; the main one is what readers get, the others are the author's; each fits the list's films (#60)", async () => {
+    const me = await signedIn();
+    await addFilm(me.cookie, 3114);
+    await addFilm(me.cookie, 335);
+    const { id } = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Westerns" } }), 201);
+    const put = (body: Record<string, unknown>, status = 200) => json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", published: true, ...body } }), status);
+    const items = [{ film_id: 335 }, { film_id: 3114 }];
+    // A list nobody gave an order has one, its main order.
+    expect((await put({ items })).orders).toEqual([{ id: "firstorder", name: "My order", main: true, films: [335, 3114] }]);
+
+    const mine = { id: "firstorder", name: "My order", main: true, films: [335, 3114] };
+    const release = { id: "releaseyear1", name: " By release  year ", main: false, films: [3114, 335] };
+    const two = await put({ items, orders: [mine, release] });
+    expect(two.orders).toEqual([mine, { ...release, name: "By release year" }]);
+    expect(two.items.map((i: any) => i.film.id)).toEqual([335, 3114]);
+    expect(await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200)).toEqual(two);
+
+    // The other order becomes the main one: the entries are stored in it, whatever order they are sent in, and readers get it.
+    const turned = await put({ items, orders: [{ ...mine, main: false }, { ...release, main: true }] });
+    expect(turned.items.map((i: any) => i.film.id)).toEqual([3114, 335]);
+    expect(turned.orders.map((o: any) => [o.name, o.main, o.films])).toEqual([["My order", false, [335, 3114]], ["By release year", true, [3114, 335]]]);
+    const pub = await json(call("GET", `/api/lists/${id}`), 200);
+    expect(pub.items.map((i: any) => i.film.id)).toEqual([3114, 335]);
+    expect(JSON.stringify(pub)).not.toMatch(/orders|By release year|My order/);
+
+    // A save without orders (an older page, a script) stores the entries as they come and leaves the orders; each is made to fit the films there are.
+    expect((await put({ items: [{ film_id: 335 }] })).orders.map((o: any) => [o.name, o.main, o.films])).toEqual([["My order", false, [335]], ["By release year", true, [335]]]);
+    expect((await put({ items: [{ film_id: 335 }, { film_id: 3114 }] })).orders.map((o: any) => o.films)).toEqual([[335, 3114], [335, 3114]]);
+    // An order that names a film the list has not, or misses one, is made to fit too.
+    expect((await put({ items, orders: [{ ...mine, films: [3114, 42] }] })).orders).toEqual([{ ...mine, films: [3114, 335] }]);
+
+    expect((await put({ items, orders: [mine, { ...release, name: "my ORDER" }] }, 400)).field).toBe("orders.1.name");
+    expect((await put({ items, orders: [mine, { ...release, name: "" }] }, 400)).field).toBe("orders.1.name");
+    expect((await put({ items, orders: [{ ...mine, main: false }, release] }, 400)).field).toBe("orders");
+    expect((await put({ items, orders: [] }, 400)).field).toBe("orders");
+
+    await put({ items, orders: [mine, release] });
+    await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM list_orders").first<{ n: number }>())!.n).toBe(0);
+  });
+
   test("watched, how often, and the rating are the film's: the same on every list (#50)", async () => {
     const me = await signedIn();
     const other = await signedIn("other@example.test", "Other");

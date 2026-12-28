@@ -202,7 +202,7 @@ a.l-row__t1:hover { text-decoration: underline; }
 .l-grip:hover { color: var(--text); background: var(--surface-sunken); }
 .l-grip:active { cursor: grabbing; }
 /* Many entries at once (#49): the bar stays at the top while the list scrolls, and takes the selection's colour once something is ticked. */
-.l-bulk { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-height: calc(var(--control-h) + 2 * var(--space-4)); padding: var(--space-4) var(--space-6); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--surface-sunken); }
+.l-bulk { position: sticky; top: var(--l-orders-h, 0px); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-height: calc(var(--control-h) + 2 * var(--space-4)); padding: var(--space-4) var(--space-6); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--surface-sunken); }
 .l-bulk.is-on { border-color: var(--selection-border); background: var(--selection); }
 .l-bulk__set { display: inline-flex; align-items: center; gap: var(--space-2); }
 .l-bulk__set > span { margin-right: var(--space-2); font-size: var(--font-size-sm); }
@@ -263,6 +263,26 @@ a.l-row__t1:hover { text-decoration: underline; }
 .im__row .oc-check { width: 100%; min-height: 40px; line-height: var(--leading-ui); }
 .im__choice { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .im__choice legend { padding: 0 0 var(--space-3); font-weight: var(--weight-bold); }
+/* The orders of a list (#60). The row of them stays at the top while the list scrolls, so the order one is in is always in sight; the one that is on is filled. */
+.l-orders { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--surface-sunken); }
+.l-orders__label { margin-right: var(--space-3); font: var(--weight-bold) var(--font-size-sm)/1 var(--font-sans); }
+.l-orders > .oc-btn { margin-left: auto; }
+.l-pill { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-5); border: var(--border-w) solid var(--border-control); border-radius: 999px; background: var(--surface); color: var(--text); font: var(--weight-medium) var(--font-size-md)/1 var(--font-sans); cursor: pointer; }
+.l-pill:hover { background: var(--surface-hover); }
+.l-pill:focus-visible { outline: 0; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 0 0 4px var(--focus-ring); }
+.l-pill.is-on { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); font-weight: var(--weight-bold); }
+.l-pill__main { font-size: var(--font-size-sm); font-weight: var(--weight-medium); }
+/* What the order one is in is, and what can be done with it. */
+.l-ordstate { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5) var(--space-6); border: var(--border-w) solid var(--border-divider); border-left: 4px solid var(--border-control); border-radius: var(--radius-card); background: var(--surface); }
+.l-ordstate.is-main { border-left-color: var(--accent); }
+.l-ordstate__line { display: flex; align-items: flex-start; gap: var(--space-3); }
+.l-ordstate__line p { margin: 0; }
+.l-sortby { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--font-size-sm); }
+/* A sort that is only a way to look, with the way to keep it as an order. */
+.l-look { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-4) var(--space-5); border: var(--border-w) solid var(--selection-border); border-radius: var(--radius-card); background: var(--selection); }
+.l-look p { flex: 1 1 320px; margin: 0; }
+.l-from { display: flex; align-items: baseline; gap: var(--space-3); margin: 0; padding: var(--space-4) var(--space-5); border-radius: var(--radius-control); background: var(--surface-sunken); font-size: var(--font-size-sm); }
+@media (max-width: 700px) { .l-orders { position: static; } .l-bulk { top: 0; } }
 .l-show { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
 .l-show .oc-seg { flex-wrap: wrap; height: auto; }
 .l-show .oc-seg__opt { min-height: calc(var(--control-h) - 4px); }

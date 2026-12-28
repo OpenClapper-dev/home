@@ -1,5 +1,5 @@
 /** The lists API (apps/site/src/lists.ts, articles.ts, stills.ts, films.ts, auth.ts), same origin, with the session cookie. */
-import type { Commentary, Doc, Film } from "@openclapper/home-vocab";
+import type { Commentary, Doc, Film, ListOrder } from "@openclapper/home-vocab";
 import { ApiError } from "../api.ts";
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -20,7 +20,7 @@ export interface Item { film: Film; note: string | null; commentary: Commentary 
  */
 export interface OwnItem extends Item { active: boolean; seen: number; private_note: string | null }
 export interface ListSummary { id: string; title: string; cover: string | null; published: boolean; updated_at: string; films: number; shown: number; /** "watched": the one list that is always there. */ kind: string | null }
-export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string; kind: string | null }; items: OwnItem[] }
+export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string; kind: string | null }; items: OwnItem[]; /** The list's orders (#60): one at least, exactly one of them the main order, each with every film of the list. */ orders: ListOrder[] }
 export interface ArticleSummary { id: string; title: string; published: boolean; updated_at: string; films: { id: number; title: string; year: number | null }[]; stills: number }
 export interface EditableArticle { article: { id: string; title: string; body: Doc; spoilers: boolean; published: boolean; updated_at: string }; films: Film[] }
 /** A still as the library lists it; `used`: how many articles and commentaries show it. */

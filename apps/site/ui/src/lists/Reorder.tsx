@@ -1,14 +1,14 @@
 /**
- * The order of a long list, in a dialog: every film on one line (title, year, director) so a hundred
+ * An order of a long list (#60: the one the editor is in), in a dialog: every film on one line (title, year, director) so a hundred
  * of them can be gone through, and four ways to move one: drag it, step it up or down, send it to
  * the top or the bottom, or type the place it should have. Each move is a change of the list like
  * any other in the editor, saved with it.
  */
-import { Button, cx, Icon, Modal, SearchInput } from "@openclapper/home-ui";
+import { Badge, Button, cx, Icon, Modal, SearchInput } from "@openclapper/home-ui";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { OwnItem } from "./api.ts";
 
-export function Reorder({ open, onClose, items, onChange }: { open: boolean; onClose: () => void; items: OwnItem[]; onChange: (items: OwnItem[]) => void }) {
+export function Reorder({ open, onClose, name, main, items, onChange }: { open: boolean; onClose: () => void; /** The order's name, and whether it is the main one. */ name: string; main: boolean; /** The entries in that order. */ items: OwnItem[]; onChange: (items: OwnItem[]) => void }) {
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
   /** The film moved or found last: marked, and brought into view. */
   const [at, setAt] = useState<number | null>(null);
@@ -46,9 +46,10 @@ export function Reorder({ open, onClose, items, onChange }: { open: boolean; onC
     el.value = String(i + 1);
   };
   return (
-    <Modal open={open} onClose={onClose} title="Order of the list" wide>
+    <Modal open={open} onClose={onClose} title={`Rearrange the order "${name}"`} wide>
       <div class="ro__top">
         <SearchInput aria-label="Find a film" placeholder="Find a film" value={find} onChange={seek} />
+        {main ? <Badge tone="accent" icon="star">Main order: readers see it</Badge> : <Badge icon="lock">Only you see this order</Badge>}
         <span class="oc-meta">Drag a film, use its arrows, or type its place and press Enter.</span>
       </div>
       <ol class="ro" ref={list}>
@@ -70,7 +71,7 @@ export function Reorder({ open, onClose, items, onChange }: { open: boolean; onC
           </li>
         ))}
       </ol>
-      <div class="l-actions"><span class="oc-meta oc-tnum">{items.length} films</span><span class="l-grow" /><Button variant="primary" onClick={onClose}>Done</Button></div>
+      <div class="l-actions"><span class="oc-meta oc-tnum">{items.length} films in "{name}"</span><span class="l-grow" /><Button variant="primary" onClick={onClose}>Done</Button></div>
     </Modal>
   );
 }
