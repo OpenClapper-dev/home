@@ -8,7 +8,7 @@ const field = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as Su
 test("list: a title is required; note, commentary, rating, tags and what is the author's alone are optional per film; a film is on a list once", () => {
   assert.deepEqual(parseList({ title: " Westerns ", items: [{ film_id: 3114 }, { film_id: 335, note: " twice ", commentary: " One.\n\nTwo. ", rating: 9, tags: ["#Leone", "leone", " wide  screen "], active: false, watched: true, private_note: " lend it " }] }), {
     title: "Westerns", intro: null, published: false,
-    items: [{ film_id: 3114, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, private_note: null }, { film_id: 335, note: "twice", commentary: "One.\n\nTwo.", rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, private_note: "lend it" }],
+    items: [{ film_id: 3114, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, seen: null, private_note: null }, { film_id: 335, note: "twice", commentary: "One.\n\nTwo.", rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, seen: null, private_note: "lend it" }],
   });
   assert.equal(field(() => parseList({ title: " " })), "title");
   assert.equal(field(() => parseList({ title: "x", items: [{ film_id: 1 }, { film_id: 1 }] })), "items.1");
@@ -88,4 +88,11 @@ test("import matching: one film by title and year is it; anything less sure is o
 test("a list keeps one spelling per tag: the first one", () => {
   const l = parseList({ title: "T", items: [{ film_id: 1, tags: ["Snow", "noir"] }, { film_id: 2, tags: ["SNOW", "Noir", "new"] }, { film_id: 3, tags: ["snow"] }] });
   assert.deepEqual(l.items.map((i) => i.tags), [["Snow", "noir"], ["Snow", "noir", "new"], ["Snow"]]);
+});
+
+test("how often a film was watched: a count where it is said, else the tick", () => {
+  const l = parseList({ title: "T", items: [{ film_id: 1, seen: 3 }, { film_id: 2, seen: 0, watched: true }, { film_id: 3, watched: true }, { film_id: 4 }] });
+  assert.deepEqual(l.items.map((i) => [i.seen, i.watched]), [[3, true], [0, false], [null, true], [null, false]]);
+  assert.throws(() => parseList({ title: "T", items: [{ film_id: 1, seen: -1 }] }));
+  assert.throws(() => parseList({ title: "T", items: [{ film_id: 1, seen: 1.5 }] }));
 });

@@ -22,6 +22,10 @@ export const LIST_LIMITS = {
 
 /** The author's own rating of a film on a list, in half stars: whole numbers, 1 to this (five stars). */
 export const RATING_MAX = 10;
+/** How often a film can be said to have been watched. */
+export const SEEN_MAX = 999;
+/** The name of the one list every user has from the start (#50): fixed. */
+export const WATCHED_TITLE = "Watched";
 
 /** Ids of lists, articles and stills: short, random, lowercase (the Worker makes them). */
 export const SHORT_ID = /^[a-z0-9]{8,24}$/;
@@ -182,8 +186,10 @@ export interface ListItemInput {
   tags: string[];
   /** On the public list. A hidden entry stays on the list for its author and is left out of everything public. */
   active: boolean;
-  /** The author's own tracking; never public. */
+  /** Whether the author has watched the film: theirs, never public, and the film's, not the entry's (#50): the same on every list. */
   watched: boolean;
+  /** How often they watched it, where that is said; null leaves the count to `watched` (once at least, or not at all). */
+  seen: number | null;
   /** A note for the author alone, beside `note`, which readers see. */
   private_note: string | null;
 }
@@ -254,7 +260,12 @@ export function parseList(v: unknown): ListInput {
       if (typeof it.rating !== "number" || !Number.isInteger(it.rating) || it.rating < 1 || it.rating > RATING_MAX) throw new SubmissionError(`${f}.rating`, `a rating is a whole number of half stars, 1 to ${RATING_MAX}`);
       rating = it.rating;
     }
-    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), commentary: text(it.commentary, `${f}.commentary`, LIST_LIMITS.commentary), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: it.watched === true, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
+    let times: number | null = null;
+    if (it.seen !== undefined && it.seen !== null) {
+      if (typeof it.seen !== "number" || !Number.isInteger(it.seen) || it.seen < 0 || it.seen > SEEN_MAX) throw new SubmissionError(`${f}.seen`, `how often a film was watched is a whole number, 0 to ${SEEN_MAX}`);
+      times = it.seen;
+    }
+    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), commentary: text(it.commentary, `${f}.commentary`, LIST_LIMITS.commentary), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: times !== null ? times > 0 : it.watched === true, seen: times, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
   return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items: unifyTags(items) };
 }

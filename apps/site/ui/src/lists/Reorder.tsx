@@ -53,7 +53,7 @@ export function Reorder({ open, onClose, items, onChange }: { open: boolean; onC
       </div>
       <ol class="ro" ref={list}>
         {items.map((it, i) => (
-          <li key={it.film.id} data-film={it.film.id} class={cx("ro__row", !it.active && "is-hidden", it.watched ? "is-watched" : "is-towatch", at === it.film.id && "is-at", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")}
+          <li key={it.film.id} data-film={it.film.id} class={cx("ro__row", !it.active && "is-hidden", it.seen > 0 ? "is-watched" : "is-towatch", at === it.film.id && "is-at", drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")}
             onDragOver={(e) => over(e, i)} onDrop={(e) => { e.preventDefault(); drop(); }}>
             <span class="ro__grip" draggable title="Drag to move" aria-hidden="true"
               onDragStart={(e) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", it.film.title); e.dataTransfer!.setDragImage(e.currentTarget.parentElement!, 16, 16); setDrag({ from: i, gap: i }); }}

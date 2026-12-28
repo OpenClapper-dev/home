@@ -14,10 +14,13 @@ export interface User { id: string; email: string; name: string }
 export interface SearchHit { id: number; title: string; original_title: string | null; year: number | null; poster_path: string | null }
 /** `commentary`: longer than the note, the author on the film on this list; readers open it on the entry. */
 export interface Item { film: Film; note: string | null; commentary: string | null; rating: number | null; tags: string[] }
-/** An entry as its author has it: with what is theirs alone (on the public list or hidden, watched, a private note). */
-export interface OwnItem extends Item { active: boolean; watched: boolean; private_note: string | null }
-export interface ListSummary { id: string; title: string; cover: string | null; published: boolean; updated_at: string; films: number; shown: number }
-export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string }; items: OwnItem[] }
+/**
+ * An entry as its author has it: with what is theirs alone (on the public list or hidden, a private note, and how often
+ * they watched the film: `seen`, 0 for not yet). `seen` and `rating` are the film's, the same on every list (#50).
+ */
+export interface OwnItem extends Item { active: boolean; seen: number; private_note: string | null }
+export interface ListSummary { id: string; title: string; cover: string | null; published: boolean; updated_at: string; films: number; shown: number; /** "watched": the one list that is always there. */ kind: string | null }
+export interface EditableList { list: { id: string; title: string; intro: string | null; cover: string | null; published: boolean; updated_at: string; kind: string | null }; items: OwnItem[] }
 export interface ArticleSummary { id: string; title: string; published: boolean; updated_at: string; films: { id: number; title: string; year: number | null }[]; stills: number }
 export interface EditableArticle { article: { id: string; title: string; body: Doc; spoilers: boolean; published: boolean; updated_at: string }; films: Film[] }
 /** A still as the library lists it. */
