@@ -3,7 +3,7 @@
  * R2 (MEDIA), private, and served by this Worker. Upload as in core's photos.ts: the browser makes
  * the two sizes, the body of each PUT is the image itself, and the type comes from its bytes.
  */
-import { LIST_LIMITS, parseTimecode, SHORT_ID } from "@openclapper/home-vocab";
+import { type Commentary, type Doc, LIST_LIMITS, parseTimecode, SHORT_ID, withoutStill } from "@openclapper/home-vocab";
 import { currentUser, requireUser, shortId } from "./auth.ts";
 import { filmsById } from "./films.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
@@ -43,11 +43,11 @@ export async function stillsOut(env: Env, ids: string[], userId?: string) {
 }
 
 export function registerStills(router: Router<Ctx>) {
-  /** The whole library, newest first, with how many articles embed each still. */
+  /** The whole library, newest first, with how many articles and commentaries show each still. */
   router.on("GET", "/api/me/stills", async (ctx) => {
     const user = await requireUser(ctx);
     const { results } = await ctx.env.DB.prepare(
-      "SELECT s.id, s.film_id, s.width, s.height, s.bytes, s.caption, s.timecode, s.created_at, f.title AS film_title, f.year AS film_year, (SELECT count(*) FROM article_stills a WHERE a.still_id = s.id) AS used FROM stills s JOIN films f ON f.id = s.film_id WHERE s.user_id = ?1 AND s.type IS NOT NULL AND s.thumb_type IS NOT NULL ORDER BY s.created_at DESC",
+      "SELECT s.id, s.film_id, s.width, s.height, s.bytes, s.caption, s.timecode, s.created_at, f.title AS film_title, f.year AS film_year, (SELECT count(*) FROM article_stills a WHERE a.still_id = s.id) + (SELECT count(*) FROM commentary_stills c WHERE c.still_id = s.id) AS used FROM stills s JOIN films f ON f.id = s.film_id WHERE s.user_id = ?1 AND s.type IS NOT NULL AND s.thumb_type IS NOT NULL ORDER BY s.created_at DESC",
     ).bind(user.id).all();
     return json({ stills: results });
   });
@@ -94,27 +94,46 @@ export function registerStills(router: Router<Ctx>) {
     return json({ ok: true, ...next });
   });
 
-  /** A still an article embeds stays: the article would show a hole. */
+  /**
+   * A still that an article or a commentary shows is not deleted by accident (#51): the answer is 409 with
+   * every place that shows it (`uses`), which the page puts to its owner. With `?everywhere=1` it is
+   * taken out of those places first: its block out of the article, the picture off the commentary's marker.
+   */
   router.on("DELETE", "/api/me/stills/:id", async (ctx, { id }) => {
     await ownStill(ctx, id);
-    const used = await ctx.env.DB.prepare("SELECT count(*) AS n FROM article_stills WHERE still_id = ?1").bind(id).first<{ n: number }>();
-    if (used!.n > 0) throw new HttpError(409, "an article embeds this still; remove it there first");
+    const db = ctx.env.DB;
+    const [articles, entries] = await Promise.all([
+      db.prepare("SELECT a.id, a.title, a.body, a.published_at FROM article_stills s JOIN articles a ON a.id = s.article_id WHERE s.still_id = ?1").bind(id).all<{ id: string; title: string; body: string; published_at: string | null }>(),
+      db.prepare("SELECT c.list_id, c.film_id, l.title AS list_title, l.published_at, f.title AS film_title, i.commentary_doc FROM commentary_stills c JOIN lists l ON l.id = c.list_id JOIN list_items i ON i.list_id = c.list_id AND i.film_id = c.film_id JOIN films f ON f.id = c.film_id WHERE c.still_id = ?1").bind(id).all<{ list_id: string; film_id: number; list_title: string; published_at: string | null; film_title: string; commentary_doc: string }>(),
+    ]);
+    const uses = [
+      ...entries.results.map((e) => ({ kind: "commentary" as const, list_id: e.list_id, list: e.list_title, film: e.film_title, published: e.published_at !== null, at: (JSON.parse(e.commentary_doc) as Commentary).parts.flatMap((p) => (p.kind === "marker" && p.still === id ? [p.at] : []))[0] ?? null })),
+      ...articles.results.map((a) => ({ kind: "article" as const, id: a.id, title: a.title || "Untitled", published: a.published_at !== null })),
+    ];
+    if (uses.length && new URL(ctx.request.url).searchParams.get("everywhere") !== "1") return json({ error: "this still is shown elsewhere", uses }, 409);
     await ctx.env.MEDIA.delete(PARTS.map((p) => stillKey(id, p)));
-    // A marker it was uploaded for (notes.ts) is without its still again.
-    await ctx.env.DB.batch([ctx.env.DB.prepare("UPDATE markers SET still_id = NULL WHERE still_id = ?1").bind(id), ctx.env.DB.prepare("DELETE FROM stills WHERE id = ?1").bind(id)]);
+    await db.batch([
+      ...articles.results.map((a) => db.prepare("UPDATE articles SET body = ?2 WHERE id = ?1").bind(a.id, JSON.stringify({ blocks: (JSON.parse(a.body) as Doc).blocks.filter((b) => !(b.type === "still" && b.id === id)) }))),
+      ...entries.results.map((e) => db.prepare("UPDATE list_items SET commentary_doc = ?3 WHERE list_id = ?1 AND film_id = ?2").bind(e.list_id, e.film_id, JSON.stringify(withoutStill(JSON.parse(e.commentary_doc) as Commentary, id)))),
+      db.prepare("DELETE FROM article_stills WHERE still_id = ?1").bind(id),
+      db.prepare("DELETE FROM commentary_stills WHERE still_id = ?1").bind(id),
+      // A marker it was uploaded for (notes.ts) is without its still again.
+      db.prepare("UPDATE markers SET still_id = NULL WHERE still_id = ?1").bind(id),
+      db.prepare("DELETE FROM stills WHERE id = ?1").bind(id),
+    ]);
     return json({ ok: true });
   });
 
   /**
-   * A still's image (issue #19): for everyone while a published article embeds it,
-   * otherwise for its uploader alone. Anyone else gets the 404 of an unknown id, so taking an article
+   * A still's image (issue #19): for everyone while a published article embeds it or the commentary of
+   * an entry on the public side of a published list shows it (#51), otherwise for its uploader alone. Anyone else gets the 404 of an unknown id, so taking an article
    * offline stops its stills being served.
    */
   router.on("GET", "/media/stills/:id/:part", async (ctx, { id, part }) => {
     if (!SHORT_ID.test(id) || !(PARTS as readonly string[]).includes(part)) throw new HttpError(404, "not found");
     const row = await ctx.env.DB.prepare(
       // Only the uploader's own articles can embed a still (checked on save), so only theirs are looked through.
-      `SELECT s.user_id, EXISTS (SELECT 1 FROM articles a, json_each(a.body, '$.blocks') b WHERE a.user_id = s.user_id AND a.published_at IS NOT NULL AND json_extract(b.value, '$.type') = 'still' AND json_extract(b.value, '$.id') = s.id) AS public FROM stills s WHERE s.id = ?1`,
+      `SELECT s.user_id, EXISTS (SELECT 1 FROM articles a, json_each(a.body, '$.blocks') b WHERE a.user_id = s.user_id AND a.published_at IS NOT NULL AND json_extract(b.value, '$.type') = 'still' AND json_extract(b.value, '$.id') = s.id) OR EXISTS (SELECT 1 FROM commentary_stills c JOIN lists l ON l.id = c.list_id JOIN list_items i ON i.list_id = c.list_id AND i.film_id = c.film_id WHERE c.still_id = s.id AND l.published_at IS NOT NULL AND i.active = 1) AS public FROM stills s WHERE s.id = ?1`,
     ).bind(id).first<{ user_id: string; public: number }>();
     if (!row) throw new HttpError(404, "not found");
     if (row.public) return serveMedia(ctx, stillKey(id, part as Part), "public");

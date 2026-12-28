@@ -22,11 +22,11 @@ Public, no session. A draft answers `404` to everyone but its author.
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, commentary, rating, tags }] }`: only the entries on the public list, without what the author keeps for themselves |
+| `GET /api/lists/:id` | `{ list: { id, title, intro, cover (an id or null), author, published, published_at, updated_at }, items: [{ film, note, commentary, rating, tags }], stills: { <id>: … } }` (`commentary`: `{ title, abstract, parts: [{ kind: "marker", at, title, text, still } | { kind: "text", blocks }] }` or null; `stills`: the ones the commentaries show, as for an article): only the entries on the public list, without what the author keeps for themselves |
 | `GET /api/articles/:id` | a published article (a draft: for its author only): `{ article: { id, title, body, author, published, spoilers, published_at, updated_at }, films, stills: { <id>: { id, film_id, film_title, film_year, width, height, caption, timecode } } }` |
 | `GET /api/projects/:id` | `{ project: { id, name, description, thumb (an id or null), author, published, published_at, updated_at }, episodes: [{ id, name, description, thumb, youtube (the video's id, or null) }] }`, the episodes in order |
 | `GET /media/covers/:id` | a list's cover picture, or the thumbnail of a project or an episode: everyone while the list or project is published, else its author; cached like a still |
-| `GET /media/stills/:id/:part` | the image (`full` or `thumb`): to everyone while a published article embeds it (`public, max-age=86400`), else to its uploader (`private, no-store`), else `404`; `304` on `If-None-Match` |
+| `GET /media/stills/:id/:part` | the image (`full` or `thumb`): to everyone while a published article embeds it or a commentary on the public side of a published list shows it (`public, max-age=86400`), else to its uploader (`private, no-store`), else `404`; `304` on `If-None-Match` |
 | `GET /list/:id`, `GET /article/:id`, `GET /project/:id` | the page (HTML) with the title in `<title>` and `og:title`, a list's cover or a project's thumbnail as `og:image`; `404` with the same page for an unknown id |
 
 Sign-in. The session is the `openclapper_home_session` cookie (HttpOnly, Secure, SameSite=Lax). A change carrying `Sec-Fetch-Site: cross-site` answers `403`.
@@ -47,7 +47,7 @@ Signed in (`401` without a session; someone else's list, article, still or notes
 | `POST /api/me/lists` | `{ title }` | `201 { id }`, a draft |
 | `GET /api/me/lists/:id` | | `{ list: { id, title, intro, cover, published, updated_at }, items: [{ film, note, commentary, rating, tags, active, watched, seen, private_note }] }`; `list.kind` is `"watched"` for the list that is always there, else null. `seen`, `watched` and `rating` are the film's for this user, the same on every list (#50) |
 | `GET /api/me/facts?films=1,2` | | `{ facts: { "<film id>": { seen, rating } } }` for the films there is something on |
-| `PUT /api/me/lists/:id` | `{ title, intro?, published?, items: [{ film_id, note?, commentary? (plain text, at most 6000 characters), rating? (half stars, 1 to 10), tags?, active? (on the public list; default true), seen? (how often watched, 0 to 999), watched? (without `seen`: once at least, or not at all), private_note? }] }`: the whole list, in order; the cover is not part of it. `rating` and `seen` are written for the film, for every list. The list "Watched" keeps its title | as `GET`; `400` with `field` |
+| `PUT /api/me/lists/:id` | `{ title, intro?, published?, items: [{ film_id, note?, commentary? (the document above; a string is read as plain text; with one the note is dropped; its stills must be the author's own), rating? (half stars, 1 to 10), tags?, active? (on the public list; default true), seen? (how often watched, 0 to 999), watched? (without `seen`: once at least, or not at all), private_note? }] }`: the whole list, in order; the cover is not part of it. `rating` and `seen` are written for the film, for every list. The list "Watched" keeps its title | as `GET`; `400` with `field` |
 | `DELETE /api/me/lists/:id` | | its items and cover go |
 | `PUT /api/me/lists/:id/cover` | the image itself (up to 2 MB; JPEG, PNG or WebP by its bytes) | `201 { cover }`: the new id, the one before is deleted; `413`, `415` |
 | `DELETE /api/me/lists/:id/cover` | | |
@@ -60,7 +60,7 @@ Signed in (`401` without a session; someone else's list, article, still or notes
 | `POST /api/me/stills` | `{ film_id, width, height, caption?, timecode? }` | `201 { id }` |
 | `PUT /api/me/stills/:id/:part` | the image itself (`full` up to 5 MB, `thumb` up to 400 KB; JPEG, PNG or WebP by its bytes) | `201`; `200 { already: true }` when stored; `413`, `415` |
 | `PATCH /api/me/stills/:id` | `{ caption?, timecode? }`, each changed only when sent; `timecode` is seconds or `"1:23:45"`, `null` clears it | `{ ok, caption, timecode }`; `400` with `field` |
-| `DELETE /api/me/stills/:id` | | `409` while an article embeds it; a marker it was uploaded for is left without it |
+| `DELETE /api/me/stills/:id` | `?everywhere=1` to take it out of what shows it | `409 { error, uses: [{ kind: "commentary", list_id, list, film, published, at } \| { kind: "article", id, title, published }] }` while an article or a commentary shows it and `everywhere` is not set; a marker of the notes it was uploaded for is left without it |
 | `GET /api/me/notes` | | `{ notes: [{ id, updated_at, film: { id, title, year, poster_path }, markers, stills_due (markers that want a still and have none) }] }`, last worked on first |
 | `POST /api/me/notes` | `{ film_id }` | `201 { id }`: the notes on that film; `200 { id }` when there are some already; `400` with `field` for an unknown film |
 | `GET /api/me/notes/:id` | | `{ notes: { id, film, updated_at }, markers: [{ id, at (seconds), title, text, still (one is wanted), still_id }] }`, in the film's order |

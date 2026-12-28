@@ -19,7 +19,7 @@ const vocabSrc = here("../../packages/vocab/src");
  * author's pages under /me/.... Deployed, the Worker serves them there (src/pages.ts, src/index.ts);
  * in development this does.
  */
-const readPages = { name: "home-read-pages", configureServer(server: { middlewares: { use(fn: (req: { url?: string }, res: unknown, next: () => void) => void): unknown } }) { server.middlewares.use((req, _res, next) => { if (/^\/(list|article|project)\/[^/.]+\/?(\?.*)?$/.test(req.url ?? "")) req.url = "/read.html"; else if (/^\/me(\/[^.?]*)?(\?.*)?$/.test(req.url ?? "")) req.url = "/me/index.html"; next(); }); } };
+const readPages = { name: "home-read-pages", configureServer(server: { middlewares: { use(fn: (req: { url?: string }, res: unknown, next: () => void) => void): unknown } }) { server.middlewares.use((req, _res, next) => { if (/^\/(list|article|project)\/[^/.]+(\/[^/.]+)?\/?(\?.*)?$/.test(req.url ?? "")) req.url = "/read.html"; else if (/^\/me(\/[^.?]*)?(\?.*)?$/.test(req.url ?? "")) req.url = "/me/index.html"; next(); }); } };
 const watchUi = { name: "home-watch-ui", configureServer(server: { watcher: { add(path: string): unknown } }) { server.watcher.add(uiSrc); server.watcher.add(vocabSrc); } };
 
 export default defineConfig({

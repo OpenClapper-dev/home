@@ -1,6 +1,6 @@
 /**
  * Film lists (issue #16): the author's side under /api/me/lists and the public read of one list.
- * A list is saved whole (title, introduction, the films in order with note, commentary, rating and tags), so
+ * A list is saved whole (title, introduction, the films in order with note or commentary, rating and tags), so
  * the page's Save is one request and the stored order is exactly what was sent. A list's cover
  * picture is separate: one image in R2 under a new random id every time, changed at once.
  *
@@ -9,13 +9,13 @@
  * per user is of the kind "watched": always there, its name fixed, never deleted, and every film
  * the user has watched is put on it.
  */
-import { parseList, SHORT_ID, WATCHED_TITLE } from "@openclapper/home-vocab";
+import { type Commentary, commentaryFromText, commentaryStills, parseList, SHORT_ID, WATCHED_TITLE } from "@openclapper/home-vocab";
 import { currentUser, requireUser, shortId } from "./auth.ts";
 import { FILM_COLUMNS, filmOut, filmsById, type FilmRow } from "./films.ts";
 import { HttpError, json, readJson, type Router } from "./http.ts";
 import { assertBodySize, sniffImageType } from "./images.ts";
 import type { Ctx, Env } from "./index.ts";
-import { serveMedia } from "./stills.ts";
+import { serveMedia, stillsOut } from "./stills.ts";
 import { checked, FieldError } from "./validate.ts";
 
 /** The page sends a cover at most 1920 px wide; the limit leaves room above that. */
@@ -23,7 +23,7 @@ export const COVER_BYTES = 2 * 1024 * 1024;
 export const coverKey = (id: string) => `covers/${id}`;
 
 interface ListRow { id: string; user_id: string; title: string; intro: string | null; cover: string | null; published_at: string | null; created_at: string; updated_at: string; kind: string | null }
-interface ItemRow extends FilmRow { note: string | null; commentary: string | null; rating: number | null; tags: string; active: number; seen: number | null; private_note: string | null }
+interface ItemRow extends FilmRow { note: string | null; commentary: string | null; commentary_doc: string | null; rating: number | null; tags: string; active: number; seen: number | null; private_note: string | null }
 
 /**
  * A cover picture from a request's body into R2, under a new random id (so its address changes with
@@ -73,11 +73,18 @@ const putWatched = (env: Env, userId: string, listId: string) => env.DB.prepare(
 
 /** Every entry of a list, as its author has it. Watched, how often, and the rating are the film's for the list's user. */
 async function itemsOf(env: Env, id: string) {
-  const { results } = await env.DB.prepare(`SELECT ${FILM_COLUMNS}, i.note, i.commentary, u.rating, i.tags, i.active, u.seen, i.private_note FROM list_items i JOIN films f ON f.id = i.film_id JOIN lists l ON l.id = i.list_id LEFT JOIN user_films u ON u.user_id = l.user_id AND u.film_id = i.film_id WHERE i.list_id = ?1 ORDER BY i.position`).bind(id).all<ItemRow>();
-  return results.map((r) => ({ film: filmOut(r), note: r.note, commentary: r.commentary, rating: r.rating, tags: JSON.parse(r.tags) as string[], active: r.active === 1, watched: (r.seen ?? 0) > 0, seen: r.seen ?? 0, private_note: r.private_note }));
+  const { results } = await env.DB.prepare(`SELECT ${FILM_COLUMNS}, i.note, i.commentary, i.commentary_doc, u.rating, i.tags, i.active, u.seen, i.private_note FROM list_items i JOIN films f ON f.id = i.film_id JOIN lists l ON l.id = i.list_id LEFT JOIN user_films u ON u.user_id = l.user_id AND u.film_id = i.film_id WHERE i.list_id = ?1 ORDER BY i.position`).bind(id).all<ItemRow>();
+  // A commentary from before #51 is plain text: read as one text section until its list is saved again.
+  return results.map((r) => ({ film: filmOut(r), note: r.note, commentary: r.commentary_doc ? (JSON.parse(r.commentary_doc) as Commentary) : r.commentary ? commentaryFromText(r.commentary) : null, rating: r.rating, tags: JSON.parse(r.tags) as string[], active: r.active === 1, watched: (r.seen ?? 0) > 0, seen: r.seen ?? 0, private_note: r.private_note }));
 }
-/** The entries readers get: the ones on the public list, without what the author keeps for themselves. Also what the author's own "View" of a draft shows. */
-const publicItems = async (env: Env, id: string) => (await itemsOf(env, id)).filter((i) => i.active).map(({ film, note, commentary, rating, tags }) => ({ film, note, commentary, rating, tags }));
+/**
+ * The entries readers get: the ones on the public list, without what the author keeps for themselves, and the stills
+ * their commentaries show. Also what the author's own "View" of a draft shows.
+ */
+async function publicItems(env: Env, id: string) {
+  const items = (await itemsOf(env, id)).filter((i) => i.active).map(({ film, note, commentary, rating, tags }) => ({ film, note, commentary, rating, tags }));
+  return { items, stills: await stillsOut(env, [...new Set(items.flatMap((i) => commentaryStills(i.commentary)))]) };
+}
 
 const editable = async (env: Env, row: ListRow) => ({ list: { id: row.id, title: row.title, intro: row.intro, cover: row.cover, published: row.published_at !== null, updated_at: row.updated_at, kind: row.kind }, items: await itemsOf(env, row.id) });
 
@@ -123,6 +130,10 @@ export function registerLists(router: Router<Ctx>) {
     const known = await filmsById(ctx.env, l.items.map((i) => i.film_id));
     const missing = l.items.findIndex((i) => !known.has(i.film_id));
     if (missing !== -1) throw new FieldError(`items.${missing}`, "unknown film");
+    const shown = l.items.flatMap((it) => commentaryStills(it.commentary).map((still) => ({ film_id: it.film_id, still })));
+    const mine = await stillsOut(ctx.env, [...new Set(shown.map((x) => x.still))], row.user_id);
+    const foreign = l.items.findIndex((it) => commentaryStills(it.commentary).some((still) => !mine[still]));
+    if (foreign !== -1) throw new FieldError(`items.${foreign}.commentary`, "the commentary shows a still that is not in your library");
     const now = new Date().toISOString();
     const watched = row.kind === "watched" ? id : await watchedList(ctx.env, row.user_id);
     const db = ctx.env.DB;
@@ -131,7 +142,9 @@ export function registerLists(router: Router<Ctx>) {
       // Taking a film off "watched" says it was not watched: otherwise it would be put back at once.
       ...(row.kind === "watched" ? [db.prepare(`UPDATE user_films SET seen = 0, updated_at = ?3 WHERE user_id = ?1 AND seen > 0 AND film_id IN (SELECT film_id FROM list_items WHERE list_id = ?2) AND film_id NOT IN (SELECT value FROM json_each(?4))`).bind(row.user_id, id, now, JSON.stringify(l.items.map((i) => i.film_id)))] : []),
       db.prepare("DELETE FROM list_items WHERE list_id = ?1").bind(id),
-      ...l.items.map((it, i) => db.prepare("INSERT INTO list_items (list_id, film_id, position, note, tags, active, private_note, commentary) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)").bind(id, it.film_id, i, it.note, JSON.stringify(it.tags), it.active ? 1 : 0, it.private_note, it.commentary)),
+      ...l.items.map((it, i) => db.prepare("INSERT INTO list_items (list_id, film_id, position, note, tags, active, private_note, commentary_doc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)").bind(id, it.film_id, i, it.note, JSON.stringify(it.tags), it.active ? 1 : 0, it.private_note, it.commentary ? JSON.stringify(it.commentary) : null)),
+      db.prepare("DELETE FROM commentary_stills WHERE list_id = ?1").bind(id),
+      ...shown.map((x) => db.prepare("INSERT INTO commentary_stills (list_id, film_id, still_id) VALUES (?1, ?2, ?3)").bind(id, x.film_id, x.still)),
       // The film's own facts. A count that is not said (an import, an older page) is once at least for "watched", none otherwise.
       ...l.items.map((it) => db.prepare("INSERT INTO user_films (user_id, film_id, seen, rating, updated_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (user_id, film_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at, seen = CASE WHEN ?6 = 1 THEN excluded.seen WHEN ?3 > 0 THEN max(user_films.seen, 1) ELSE 0 END").bind(row.user_id, it.film_id, it.seen ?? (it.watched ? 1 : 0), it.rating, now, it.seen === null ? 0 : 1)),
       putWatched(ctx.env, row.user_id, watched),
@@ -145,6 +158,7 @@ export function registerLists(router: Router<Ctx>) {
     if (row.kind === "watched") throw new HttpError(409, "this list is always there and cannot be deleted");
     if (row.cover) await ctx.env.MEDIA.delete(coverKey(row.cover));
     await ctx.env.DB.batch([
+      ctx.env.DB.prepare("DELETE FROM commentary_stills WHERE list_id = ?1").bind(id),
       ctx.env.DB.prepare("DELETE FROM list_items WHERE list_id = ?1").bind(id),
       ctx.env.DB.prepare("DELETE FROM lists WHERE id = ?1").bind(id),
     ]);
@@ -191,13 +205,13 @@ export function registerLists(router: Router<Ctx>) {
     const row = await listRow(ctx.env, id);
     const user = row && row.published_at === null ? await currentUser(ctx) : null;
     if (!row || (row.published_at === null && user?.id !== row.user_id)) throw new HttpError(404, "list not found");
-    const [items, author] = await Promise.all([
+    const [{ items, stills }, author] = await Promise.all([
       publicItems(ctx.env, id),
       ctx.env.DB.prepare("SELECT name FROM users WHERE id = ?1").bind(row.user_id).first<{ name: string }>(),
     ]);
     return json({
       list: { id: row.id, title: row.title, intro: row.intro, cover: row.cover, author: author?.name ?? "", published: row.published_at !== null, published_at: row.published_at, updated_at: row.updated_at },
-      items,
+      items, stills,
     });
   });
 }

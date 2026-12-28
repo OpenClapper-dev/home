@@ -75,8 +75,6 @@ h1.l-h { font: var(--weight-bold) var(--font-size-2xl)/var(--leading-ui) var(--f
 .l-crew__none { color: var(--text-secondary); font-size: var(--font-size-2xs); text-wrap: pretty; }
 .l-film__note { margin-top: var(--space-2); text-wrap: pretty; white-space: pre-line; }
 /* The commentary of an entry, opened like its cast and crew: paragraphs to read. */
-.l-commentary { display: flex; flex-direction: column; gap: var(--space-4); max-width: 68ch; text-wrap: pretty; }
-.l-commentary p { white-space: pre-line; overflow-wrap: anywhere; }
 /* The reader's controls on a list: search, years, order, tags. */
 .l-filter { display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-4); padding: var(--space-5) 0; border-top: var(--border-w) solid var(--border-divider); }
 .l-filter__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-5); }
@@ -496,3 +494,83 @@ button.p-ep__pic:hover { border-color: var(--border-control); }
 .o-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Who is signed in, in the bar of the author's pages: a name, not a link. */
 .l-top__who { color: var(--text); font-weight: var(--weight-bold); }
+
+/* ---------- The commentary on a list entry (#51, Commentary.tsx): its editor, the copy from the notes, and what readers get. ---------- */
+/* A marker's time: one mark everywhere. */
+.c-time { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3); border-radius: var(--radius-xs); background: var(--accent); color: var(--text-on-accent); font: var(--weight-bold) var(--font-size-sm)/1.4 var(--font-mono); white-space: nowrap; }
+
+/* On the entry. */
+.c-start { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5) var(--space-6); border: var(--border-w) dashed var(--border-control); border-radius: var(--radius-control); background: var(--surface); }
+.c-start .oc-meta { display: flex; align-items: center; gap: var(--space-2); }
+.c-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-5) var(--space-6); border: var(--border-w) solid var(--border-control); border-left: 4px solid var(--accent); border-radius: var(--radius-control); background: var(--surface); }
+.c-card__text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* Copying from the notes. */
+.c-pick { display: flex; flex-direction: column; gap: var(--space-5); }
+.c-pick__rows { display: flex; flex-direction: column; border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-control); max-height: 46vh; overflow: auto; }
+.c-pick__row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) 96px; align-items: start; gap: var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: var(--border-w) solid var(--border-divider); cursor: pointer; }
+.c-pick__row:last-child { border-bottom: 0; }
+.c-pick__text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.c-pick__still { display: block; width: 96px; height: auto; border-radius: var(--radius-xs); background: var(--photo-bg); }
+
+/* The editor: parts, and the gaps between them where one is added. */
+.c-parts { display: flex; flex-direction: column; }
+.c-slot { display: flex; flex-direction: column; }
+.c-gap { display: flex; justify-content: center; gap: var(--space-2); height: var(--control-h); align-items: center; opacity: 0.55; transition: opacity var(--dur-fast) var(--ease); }
+.c-gap:hover, .c-gap:focus-within { opacity: 1; }
+.c-part { display: grid; gap: var(--space-4); align-items: start; padding: var(--space-4); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-control); background: var(--surface); }
+.c-part--marker { grid-template-columns: 9.5em minmax(0, 1fr) 160px auto; border-left: 4px solid var(--accent); }
+.c-part--text { grid-template-columns: minmax(0, 1fr) auto; background: var(--surface-sunken); border-style: dashed; }
+.c-part__time { display: flex; align-items: center; gap: var(--space-2); color: var(--accent); }
+.c-part__time .oc-input__el { font: var(--weight-bold) var(--font-size-md) var(--font-mono); font-variant-numeric: tabular-nums; }
+.c-part__fields { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.c-part__fields .oc-textarea { field-sizing: content; }
+.c-part__still { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.c-part__pic { display: block; width: 160px; height: auto; border-radius: var(--radius-xs); background: var(--photo-bg); }
+.c-part__ctl { display: flex; flex-direction: column; }
+
+/* For readers. */
+.c-abstract { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); text-wrap: pretty; }
+.c-read { max-width: none; }
+.c-line { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-7); }
+.c-at { position: relative; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.c-at > .c-time { justify-self: start; position: relative; z-index: 1; }
+/* The line the markers hang on: from one time down to the next part. */
+.c-at::before { content: ""; position: absolute; left: 1.2em; top: 0; bottom: calc(-1 * var(--space-7)); width: var(--border-w-strong); background: var(--border-control); }
+.c-line > :last-child::before { display: none; }
+.c-at__body { display: flex; flex-direction: column; gap: var(--space-3); max-width: 68ch; }
+.c-at__body h3 { font: var(--weight-bold) var(--font-size-lg)/var(--leading-ui) var(--font-sans); }
+.c-at__still { display: block; width: 100%; max-width: 440px; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.c-between { position: relative; padding-left: calc(7.5em + var(--space-6)); max-width: calc(68ch + 7.5em + var(--space-6)); }
+.c-between::before { content: ""; position: absolute; left: 1.2em; top: 0; bottom: calc(-1 * var(--space-7)); width: var(--border-w-strong); background: var(--border-control); }
+@media (max-width: 700px) {
+  .c-read { padding: var(--space-6) var(--space-5); }
+  .c-at { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .c-at::before, .c-between::before { display: none; }
+  .c-between { padding-left: 0; }
+  .c-part--marker { grid-template-columns: minmax(0, 1fr) auto; }
+  .c-part--marker > .c-part__fields, .c-part--marker > .c-part__still { grid-column: 1 / -1; grid-row: auto; }
+}
+
+.c-uses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.c-uses li { display: flex; gap: var(--space-3); align-items: flex-start; }
+
+/* On the list a long commentary shows its beginning; the rest comes by "Show more". */
+.c-read__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
+.c-read__body.is-cut { overflow: hidden; mask-image: linear-gradient(to bottom, var(--over-ink) calc(100% - 96px), transparent); }
+.c-read__more { display: flex; justify-content: center; gap: var(--space-3); padding-top: var(--space-4); }
+/* The commentary on its own page. */
+.c-own__back { display: inline-flex; align-items: center; gap: var(--space-2); }
+.c-own__head { display: flex; align-items: center; gap: var(--space-5); }
+.c-own__film { font: var(--weight-bold) var(--font-size-lg)/var(--leading-ui) var(--font-sans); }
+.c-read--page { padding: var(--space-7) 0 0; border-radius: 0; background: none; border-top: var(--border-w) solid var(--border-divider); }
+.c-at__still img { display: block; width: 100%; height: auto; border-radius: var(--radius-xs); background: var(--photo-bg); }
+.c-between .l-article { max-width: 68ch; gap: var(--space-4); }
+.c-part--text > .ed { background: var(--surface); }
+.c-part--text .ed__tools { position: static; }
+dialog.oc-dialog:has(.c-edit) { width: min(1100px, calc(100vw - 2 * var(--space-6))); }
+.c-edit { display: flex; flex-direction: column; gap: var(--space-5); }
+.c-done { position: sticky; bottom: calc(-1 * var(--space-6)); margin-top: var(--space-5); padding: var(--space-4) 0; background: var(--surface); border-top: var(--border-w) solid var(--border-divider); }
+.c-own__film a { color: inherit; text-decoration: none; }
+.c-own__film a:hover { text-decoration: underline; }
+.c-part--text .ed__doc { min-height: 0; padding: var(--space-4) var(--space-5); gap: var(--space-4); }

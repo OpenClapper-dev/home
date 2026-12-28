@@ -71,11 +71,13 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "stills", "user_films", "list_items", "lists", "films", "sessions", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "commentary_stills", "stills", "user_films", "list_items", "lists", "films", "sessions", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 /** The author's lists without the one that is always there ("watched", #50). */
 const ownLists = async (cookie: string) => (await json(call("GET", "/api/me/lists", { cookie }), 200)).lists.filter((l: any) => l.kind === null);
+/** A plain text as the commentary it is read as (#51): one text section, a paragraph per block. */
+const plain = (...paragraphs: string[]) => ({ title: null, abstract: null, parts: [{ kind: "text", blocks: paragraphs.map((text) => ({ type: "p", spans: [{ text }] })) }] });
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4, 5]);
@@ -266,14 +268,15 @@ describe("lists", () => {
       expect(seen.items.map((i: any) => i.film.id)).toEqual([335]);
       expect(Object.keys(seen.items[0]).sort()).toEqual(["commentary", "film", "note", "rating", "tags"]);
       // The commentary is the entry's: public with it, in paragraphs as written; a hidden entry's stays with its author.
-      expect(seen.items[0].commentary).toBe("The duel takes eight minutes.\n\nNobody speaks.");
+      expect(seen.items[0].commentary).toEqual(plain("The duel takes eight minutes.", "Nobody speaks."));
+      expect(seen.items[0].note).toBeNull(); // a note or a commentary, never both
       expect(JSON.stringify(seen)).not.toMatch(/lend the disc|still to watch|Not for readers yet/);
     }
-    expect(kept.items[1].commentary).toBe("Not for readers yet");
+    expect(kept.items[1].commentary).toEqual(plain("Not for readers yet"));
     // The same film on another list has its own commentary, or none.
     const other = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Leone" } }), 201);
     expect((await json(call("PUT", `/api/me/lists/${other.id}`, { cookie: me.cookie, body: { title: "Leone", items: [{ film_id: 335 }] } }), 200)).items[0].commentary).toBeNull();
-    expect((await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", items: [{ film_id: 335, commentary: "x".repeat(6001) }] } }), 400)).field).toBe("items.0.commentary");
+    expect((await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", items: [{ film_id: 335, commentary: { abstract: "x".repeat(601) } }] } }), 400)).field).toBe("items.0.commentary.abstract");
     await json(call("DELETE", `/api/me/lists/${other.id}`, { cookie: me.cookie }), 200);
 
     await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
@@ -430,11 +433,77 @@ describe("stills", () => {
     await json(call("PATCH", `/api/me/stills/${id}`, { cookie: stranger.cookie, body: { caption: "x" } }), 404);
     const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
     await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { body: { blocks: [{ type: "still", id, caption: "" }] } } }), 200);
-    await json(call("DELETE", `/api/me/stills/${id}`, { cookie: me.cookie }), 409);
+    // In use, it is not deleted by accident: the answer names where it is shown.
+    expect((await json(call("DELETE", `/api/me/stills/${id}`, { cookie: me.cookie }), 409)).uses).toEqual([{ kind: "article", id: article.id, title: "Untitled", published: false }]);
     await json(call("DELETE", `/api/me/articles/${article.id}`, { cookie: me.cookie }), 200);
     await json(call("DELETE", `/api/me/stills/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/media/stills/${id}/full`, { cookie: me.cookie }), 404);
   });
+  test("a commentary goes through the film by markers with stills and text; its stills are public with the entry; deleting one says where it is shown (#51)", async () => {
+    const me = await signedIn();
+    const other = await signedIn("other@example.test", "Other");
+    await addFilm(me.cookie, 335);
+    await addFilm(me.cookie, 3114);
+    const still = await addStill(me.cookie, 335, "The fly");
+    const theirs = await addStill(other.cookie, 335);
+    const { id } = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Westerns" } }), 201);
+    const commentary = { title: "Waiting", abstract: "Six places.", parts: [
+      { kind: "text", blocks: [{ type: "h1", spans: [{ text: "In one sitting", b: true, href: "https://example.org" }] }] },
+      { kind: "marker", at: "4:12", title: "The fly", text: "Sound only.", still },
+      { kind: "marker", at: 791, title: null, text: null, still: null },
+    ] };
+    const put = (items: unknown[], published = true) => call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", published, items } });
+    expect((await json(put([{ film_id: 335, commentary: { parts: [{ kind: "marker", at: 1, still: theirs }] } }]), 400)).field).toBe("items.0.commentary");
+    const saved = await json(put([{ film_id: 335, note: "dropped", commentary }, { film_id: 3114, note: "A note" }], false), 200);
+    expect(saved.items[0]).toMatchObject({ note: null, commentary: { title: "Waiting", abstract: "Six places.", parts: [{ kind: "text", blocks: [{ type: "p", spans: [{ text: "In one sitting", b: true }] }] }, { kind: "marker", at: 252, title: "The fly", text: "Sound only.", still }, { kind: "marker", at: 791, title: null, text: null, still: null }] } });
+    expect(saved.items[1]).toMatchObject({ note: "A note", commentary: null });
+    expect((await json(call("GET", "/api/me/stills", { cookie: me.cookie }), 200)).stills[0]).toMatchObject({ id: still, used: 1 });
+    // The still is its owner's until the list is published and the entry is on its public side.
+    expect((await call("GET", `/media/stills/${still}/thumb`)).status).toBe(404);
+    await json(put([{ film_id: 335, commentary }]), 200);
+    const pub = await json(call("GET", `/api/lists/${id}`), 200);
+    expect(pub.stills[still]).toMatchObject({ id: still, film_id: 335, width: 1920, caption: "The fly" });
+    const img = await call("GET", `/media/stills/${still}/thumb`);
+    expect([img.status, img.headers.get("cache-control")]).toEqual([200, "public, max-age=86400"]);
+    await img.arrayBuffer();
+    await json(put([{ film_id: 335, commentary, active: false }]), 200);
+    expect((await call("GET", `/media/stills/${still}/thumb`)).status).toBe(404);
+    expect((await json(call("GET", `/api/lists/${id}`), 200)).stills).toEqual({});
+    await json(put([{ film_id: 335, commentary }]), 200);
+
+    // The commentary alone, at its own address: the page with the film and the list in its title.
+    const page = await call("GET", `/list/${id}/335`);
+    expect([page.status, (await page.text()).includes("<title>Once Upon a Time in the West · Westerns · OpenClapper</title>")]).toEqual([200, true]);
+    for (const path of [`/list/${id}/3114`, `/list/${id}/x`, "/list/aaaaaaaaaaaa/335"]) { const r = await call("GET", path); expect(r.status, path).toBe(404); await r.text(); }
+
+    // Deleting the still: first where it is shown, then, asked for, out of every place and gone.
+    const article = await json(call("POST", "/api/me/articles", { cookie: me.cookie }), 201);
+    await json(call("PUT", `/api/me/articles/${article.id}`, { cookie: me.cookie, body: { title: "Silence", body: { blocks: [{ type: "p", spans: [{ text: "Before" }] }, { type: "still", id: still, caption: "" }] } } }), 200);
+    const refused = await json(call("DELETE", `/api/me/stills/${still}`, { cookie: me.cookie }), 409);
+    expect(refused.uses).toEqual([{ kind: "commentary", list_id: id, list: "Westerns", film: "Once Upon a Time in the West", published: true, at: 252 }, { kind: "article", id: article.id, title: "Silence", published: false }]);
+    await json(call("DELETE", `/api/me/stills/${still}?everywhere=1`, { cookie: other.cookie }), 404);
+    await json(call("DELETE", `/api/me/stills/${still}?everywhere=1`, { cookie: me.cookie }), 200);
+    expect((await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200)).items[0].commentary.parts[1]).toEqual({ kind: "marker", at: 252, title: "The fly", text: "Sound only.", still: null });
+    expect((await json(call("GET", `/api/me/articles/${article.id}`, { cookie: me.cookie }), 200)).article.body).toEqual({ blocks: [{ type: "p", spans: [{ text: "Before" }] }] });
+    expect((await env.DB.prepare("SELECT (SELECT count(*) FROM commentary_stills) + (SELECT count(*) FROM article_stills) AS n").first<{ n: number }>())!.n).toBe(0);
+    // A list that goes takes its commentaries' stills out of use.
+    const kept = await addStill(me.cookie, 335);
+    await json(put([{ film_id: 335, commentary: { parts: [{ kind: "marker", at: 5, still: kept }] } }]), 200);
+    await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
+    await json(call("DELETE", `/api/me/stills/${kept}`, { cookie: me.cookie }), 200);
+  });
+
+  test("a commentary from before #51 is plain text: read as one text section, and moved over by the next save", async () => {
+    const me = await signedIn();
+    await addFilm(me.cookie, 335);
+    const { id } = await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "Old" } }), 201);
+    await env.DB.prepare("INSERT INTO list_items (list_id, film_id, position, commentary) VALUES (?1, 335, 0, 'One.\n\nTwo.')").bind(id).run();
+    const read = await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
+    expect(read.items[0].commentary).toEqual(plain("One.", "Two."));
+    await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Old", items: read.items.map((i: any) => ({ film_id: i.film.id, commentary: i.commentary })) } }), 200);
+    expect(await env.DB.prepare("SELECT commentary, commentary_doc FROM list_items WHERE list_id = ?1").bind(id).first()).toEqual({ commentary: null, commentary_doc: JSON.stringify(plain("One.", "Two.")) });
+  });
+
   test("a still is public while a published article embeds it, and stops being so with the article", async () => {
     const me = await signedIn();
     await addFilm(me.cookie, 3114);
@@ -499,7 +568,7 @@ describe("articles", () => {
     expect(pub.stills[still].user_id).toBeUndefined();
     // The list's page knows nothing of the article, whatever film they share.
     const onList = await json(call("GET", `/api/lists/${list.id}`), 200);
-    expect([Object.keys(onList).sort(), Object.keys(onList.items[0]).sort()]).toEqual([["items", "list"], ["commentary", "film", "note", "rating", "tags"]]);
+    expect([Object.keys(onList).sort(), Object.keys(onList.items[0]).sort()]).toEqual([["items", "list", "stills"], ["commentary", "film", "note", "rating", "tags"]]);
 
     // A draft again: gone for everyone but its author.
     await json(put({ published: false }), 200);
