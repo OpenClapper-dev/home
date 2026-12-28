@@ -71,9 +71,11 @@ beforeEach(async () => {
   tmdbCalls.length = 0;
   sent.length = 0;
   tmdbStatus = 200;
-  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "stills", "list_items", "lists", "films", "sessions", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["episodes", "projects", "markers", "film_notes", "article_stills", "article_films", "articles", "stills", "user_films", "list_items", "lists", "films", "sessions", "login_failures", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
+/** The author's lists without the one that is always there ("watched", #50). */
+const ownLists = async (cookie: string) => (await json(call("GET", "/api/me/lists", { cookie }), 200)).lists.filter((l: any) => l.kind === null);
 const addFilm = (cookie: string, id: number) => json(call("POST", "/api/me/films", { cookie, body: { id } }), 201);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4, 5]);
@@ -239,7 +241,7 @@ describe("lists", () => {
     expect(saved.list).toMatchObject({ id, title: "Westerns I keep coming back to", intro: "In order.", published: false });
     expect(saved.items.map((i: any) => [i.film.id, i.note, i.rating, i.tags])).toEqual([[335, "Twice a year", 10, ["Leone", "widescreen"]], [3114, null, null, []]]);
     expect(await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200)).toEqual(saved);
-    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toMatchObject([{ id, published: false, films: 2 }]);
+    expect(await ownLists(me.cookie)).toMatchObject([{ id, published: false, films: 2 }]);
 
     await json(call("GET", `/api/lists/${id}`), 404);
     await json(call("GET", `/api/lists/${id}`, { cookie: stranger.cookie }), 404);
@@ -258,7 +260,7 @@ describe("lists", () => {
     const own = [{ film_id: 335, note: "Twice a year", commentary: " The duel takes eight minutes.\n\nNobody speaks. ", watched: true, private_note: "lend the disc to M." }, { film_id: 3114, active: false, commentary: "Not for readers yet", private_note: "still to watch" }];
     const kept = await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", items: own, published: true } }), 200);
     expect(kept.items.map((i: any) => [i.film.id, i.active, i.watched, i.private_note])).toEqual([[335, true, true, "lend the disc to M."], [3114, false, false, "still to watch"]]);
-    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toMatchObject([{ id, films: 2, shown: 1 }]);
+    expect(await ownLists(me.cookie)).toMatchObject([{ id, films: 2, shown: 1 }]);
     for (const cookie of [undefined, me.cookie]) {
       const seen = await json(call("GET", `/api/lists/${id}`, { cookie }), 200);
       expect(seen.items.map((i: any) => i.film.id)).toEqual([335]);
@@ -276,8 +278,66 @@ describe("lists", () => {
 
     await json(call("DELETE", `/api/me/lists/${id}`, { cookie: me.cookie }), 200);
     await json(call("GET", `/api/lists/${id}`), 404);
-    expect((await env.DB.prepare("SELECT count(*) AS n FROM list_items").first<{ n: number }>())!.n).toBe(0);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM list_items i JOIN lists l ON l.id = i.list_id WHERE l.kind IS NULL").first<{ n: number }>())!.n).toBe(0);
     await json(call("GET", "/api/lists/not-an-id"), 404);
+  });
+
+  test("watched, how often, and the rating are the film's: the same on every list (#50)", async () => {
+    const me = await signedIn();
+    const other = await signedIn("other@example.test", "Other");
+    await addFilm(me.cookie, 3114);
+    await addFilm(me.cookie, 335);
+    const a = (await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "A" } }), 201)).id;
+    const b = (await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "B" } }), 201)).id;
+    const put = (id: string, title: string, items: unknown[], cookie = me.cookie) => json(call("PUT", `/api/me/lists/${id}`, { cookie, body: { title, items, published: true } }), 200);
+    const facts = (l: any) => l.items.map((i: any) => [i.film.id, i.seen, i.watched, i.rating]);
+    expect(facts(await put(a, "A", [{ film_id: 335, seen: 3, rating: 9 }, { film_id: 3114 }]))).toEqual([[335, 3, true, 9], [3114, 0, false, null]]);
+    // Another list gets what is known, and what it says goes for the first one too.
+    expect(facts(await json(call("PUT", `/api/me/lists/${b}`, { cookie: me.cookie, body: { title: "B", items: [{ film_id: 335, seen: 3, rating: 9 }] } }), 200))).toEqual([[335, 3, true, 9]]);
+    await put(b, "B", [{ film_id: 335, seen: 4, rating: 10 }]);
+    expect(facts(await json(call("GET", `/api/me/lists/${a}`, { cookie: me.cookie }), 200))).toEqual([[335, 4, true, 10], [3114, 0, false, null]]);
+    // Readers get the rating, never the count.
+    const pub = await json(call("GET", `/api/lists/${a}`), 200);
+    expect(pub.items.map((i: any) => i.rating)).toEqual([10, null]);
+    expect(JSON.stringify(pub)).not.toMatch(/seen|watched/);
+    // A tick without a count (an import) is once at least: it never lowers a count, and "not watched" sets none.
+    expect(facts(await put(a, "A", [{ film_id: 335, watched: true, rating: 10 }, { film_id: 3114, watched: true }]))).toEqual([[335, 4, true, 10], [3114, 1, true, null]]);
+    expect(facts(await put(a, "A", [{ film_id: 335, watched: false, rating: 10 }, { film_id: 3114, seen: 1 }]))).toEqual([[335, 0, false, 10], [3114, 1, true, null]]);
+    expect((await json(call("GET", "/api/me/facts?films=335,3114,7,x", { cookie: me.cookie }), 200)).facts).toEqual({ 335: { seen: 0, rating: 10 }, 3114: { seen: 1, rating: null } });
+    expect((await json(call("GET", "/api/me/facts?films=335", { cookie: other.cookie }), 200)).facts).toEqual({});
+    await json(call("GET", "/api/me/facts?films=335"), 401);
+    expect((await json(call("PUT", `/api/me/lists/${a}`, { cookie: me.cookie, body: { title: "A", items: [{ film_id: 335, seen: 1000 }] } }), 400)).field).toBe("items.0.seen");
+  });
+
+  test("the list that is always there: every watched film is on it, its name is fixed, it cannot be deleted (#50)", async () => {
+    const me = await signedIn();
+    await addFilm(me.cookie, 3114);
+    await addFilm(me.cookie, 335);
+    const first = (await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists;
+    expect(first).toMatchObject([{ title: "Watched", kind: "watched", films: 0, published: false }]);
+    const w = first[0].id as string;
+    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toHaveLength(1); // made once
+    const a = (await json(call("POST", "/api/me/lists", { cookie: me.cookie, body: { title: "A" } }), 201)).id;
+    await json(call("PUT", `/api/me/lists/${a}`, { cookie: me.cookie, body: { title: "A", items: [{ film_id: 335, seen: 2 }, { film_id: 3114 }] } }), 200);
+    const films = async () => (await json(call("GET", `/api/me/lists/${w}`, { cookie: me.cookie }), 200)).items.map((i: any) => [i.film.id, i.seen]);
+    expect(await films()).toEqual([[335, 2]]);
+    // It comes first, whatever was changed last.
+    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists.map((l: any) => l.kind)).toEqual(["watched", null]);
+    await json(call("PUT", `/api/me/lists/${a}`, { cookie: me.cookie, body: { title: "A", items: [{ film_id: 335, seen: 2 }, { film_id: 3114, seen: 1 }] } }), 200);
+    expect(await films()).toEqual([[335, 2], [3114, 1]]);
+    // Set back to "to watch" elsewhere, a film stays on it, with its count at none.
+    await json(call("PUT", `/api/me/lists/${a}`, { cookie: me.cookie, body: { title: "A", items: [{ film_id: 335, seen: 0 }, { film_id: 3114, seen: 1 }] } }), 200);
+    expect(await films()).toEqual([[335, 0], [3114, 1]]);
+    // Its name cannot be changed; it is a list like the others apart from that: order, notes, and it can be published.
+    const saved = await json(call("PUT", `/api/me/lists/${w}`, { cookie: me.cookie, body: { title: "Renamed", published: true, items: [{ film_id: 3114, seen: 1, note: "Again soon" }, { film_id: 335, seen: 0 }] } }), 200);
+    expect(saved.list).toMatchObject({ title: "Watched", kind: "watched", published: true });
+    expect((await json(call("GET", `/api/lists/${w}`), 200)).items.map((i: any) => [i.film.id, i.note])).toEqual([[3114, "Again soon"], [335, null]]);
+    // Taking a watched film off it says it was not watched, on every list.
+    await json(call("PUT", `/api/me/lists/${w}`, { cookie: me.cookie, body: { title: "Watched", items: [{ film_id: 335, seen: 0 }] } }), 200);
+    expect(await films()).toEqual([[335, 0]]);
+    expect((await json(call("GET", `/api/me/lists/${a}`, { cookie: me.cookie }), 200)).items.map((i: any) => [i.film.id, i.seen])).toEqual([[335, 0], [3114, 0]]);
+    await json(call("DELETE", `/api/me/lists/${w}`, { cookie: me.cookie }), 409);
+    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists).toHaveLength(2);
   });
 });
 
@@ -298,7 +358,7 @@ describe("a list's cover", () => {
     expect([own.status, own.headers.get("content-type"), own.headers.get("cache-control")]).toEqual([200, "image/png", "private, no-store"]);
     await own.arrayBuffer();
     expect((await json(call("GET", `/api/me/lists/${id}`, { cookie: me.cookie }), 200)).list.cover).toBe(first.cover);
-    expect((await json(call("GET", "/api/me/lists", { cookie: me.cookie }), 200)).lists[0].cover).toBe(first.cover);
+    expect((await ownLists(me.cookie))[0].cover).toBe(first.cover);
     // A save of the list leaves the cover alone.
     await json(call("PUT", `/api/me/lists/${id}`, { cookie: me.cookie, body: { title: "Westerns", published: true } }), 200);
     expect((await json(call("GET", `/api/lists/${id}`), 200)).list.cover).toBe(first.cover);

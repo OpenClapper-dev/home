@@ -4,7 +4,7 @@
  * sign-in. There is nothing to set about the account here: the owner makes it and its password in the admin view (#44).
  */
 import "@openclapper/home-ui";
-import { Banner, Button, Field, PasswordInput, Spinner, StateBadge, TextInput } from "@openclapper/home-ui";
+import { Badge, Banner, Button, cx, Field, PasswordInput, Spinner, StateBadge, TextInput } from "@openclapper/home-ui";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import "../site.css";
@@ -58,11 +58,10 @@ function Lists() {
       {error && <Banner tone="danger" title="That did not work" role="alert">{error}</Banner>}
       <div class="l-actions"><h1 class="l-h">My lists</h1><span class="l-grow" /><Button variant="primary" onClick={() => void create()}>New list</Button></div>
       <div class="l-rows">
-        {lists.length === 0 && <p class="oc-meta l-results__none">No lists yet.</p>}
         {lists.map((l) => (
-          <div class="l-row" key={l.id}>
+          <div class={cx("l-row", l.kind === "watched" && "l-row--fixed")} key={l.id}>
             {l.cover && <img class="l-cover l-cover--row" src={coverUrl(l.cover)} alt="" loading="lazy" />}
-            <div class="l-row__grow"><a class="l-row__t1" href={`${ME}lists/${l.id}`}>{l.title}</a><div class="l-row__t2 oc-tnum">{l.films} {l.films === 1 ? "film" : "films"}{l.shown < l.films && `, ${l.shown} on the public list`} · updated {day(l.updated_at)}</div></div>
+            <div class="l-row__grow"><a class="l-row__t1" href={`${ME}lists/${l.id}`}>{l.title}</a>{l.kind === "watched" && <>{" "}<Badge icon="lock">Always there</Badge></>}<div class="l-row__t2 oc-tnum">{l.kind === "watched" && "Every film you have watched · "}{l.films} {l.films === 1 ? "film" : "films"}{l.shown < l.films && `, ${l.shown} on the public list`} · updated {day(l.updated_at)}</div></div>
             {state(l.published)}<a class="oc-btn oc-btn--sm" href={`${ME}lists/${l.id}`}>Edit</a><a class="oc-btn oc-btn--quiet oc-btn--sm" href={`/list/${l.id}`}>View</a>
           </div>
         ))}

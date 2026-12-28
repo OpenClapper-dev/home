@@ -89,3 +89,10 @@ test("a list keeps one spelling per tag: the first one", () => {
   const l = parseList({ title: "T", items: [{ film_id: 1, tags: ["Snow", "noir"] }, { film_id: 2, tags: ["SNOW", "Noir", "new"] }, { film_id: 3, tags: ["snow"] }] });
   assert.deepEqual(l.items.map((i) => i.tags), [["Snow", "noir"], ["Snow", "noir", "new"], ["Snow"]]);
 });
+
+test("how often a film was watched: a count where it is said, else the tick", () => {
+  const l = parseList({ title: "T", items: [{ film_id: 1, seen: 3 }, { film_id: 2, seen: 0, watched: true }, { film_id: 3, watched: true }, { film_id: 4 }] });
+  assert.deepEqual(l.items.map((i) => [i.seen, i.watched]), [[3, true], [0, false], [null, true], [null, false]]);
+  assert.throws(() => parseList({ title: "T", items: [{ film_id: 1, seen: -1 }] }));
+  assert.throws(() => parseList({ title: "T", items: [{ film_id: 1, seen: 1.5 }] }));
+});

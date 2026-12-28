@@ -68,7 +68,7 @@ export default defineBoard({
   to core's issues, the shell being core's.
 - **When it is decided**, the board is removed.
 
-Boards at the moment: `project-galleries`, `lists` and `commentary` (prototypes for the galleries of an episode, the list that is always there with bulk edit and tags, and commentaries made from notes). To add one, create `apps/specimen/src/boards/<id>.tsx` as above; it appears in the navigation by itself.
+Boards at the moment: `project-galleries` and `commentary` (prototypes for the galleries of an episode and for commentaries made from notes). To add one, create `apps/specimen/src/boards/<id>.tsx` as above; it appears in the navigation by itself.
 
 ## Checks (run before every commit)
 

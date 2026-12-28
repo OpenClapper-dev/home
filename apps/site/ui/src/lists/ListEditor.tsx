@@ -5,7 +5,7 @@
  * Saved by the button and by itself once a minute.
  */
 import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Segmented, Select, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
-import { type Film, LIST_LIMITS } from "@openclapper/home-vocab";
+import { type Film, LIST_LIMITS, SEEN_MAX } from "@openclapper/home-vocab";
 import { Component } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
@@ -126,7 +126,7 @@ class Entry extends Component<EntryProps> {
   }
   render({ it, i, last, free, mark, act, known, ticked }: EntryProps) {
     return (
-      <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.watched ? "is-watched" : "is-towatch", ticked && "is-ticked", mark)} onDragOver={(e) => act.over(e, i)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
+      <div class={cx("l-row l-row--top", it.active ? "is-public" : "is-hidden", it.seen > 0 ? "is-watched" : "is-towatch", ticked && "is-ticked", mark)} onDragOver={(e) => act.over(e, i)} onDrop={(e) => { e.preventDefault(); act.drop(); }}>
         {/* A click with Shift takes the range; the tick itself is then set by `tick`, not by the box. */}
         <span class="l-tick" onClick={(e) => { if (e.shiftKey) { e.preventDefault(); act.tick(i, !ticked, true); } }}><Checkbox checked={ticked} aria-label={`Tick ${it.film.title}`} onChange={(on) => act.tick(i, on, false)} /></span>
         <span class={cx("l-grip", !free && "is-off")} draggable={free} title={free ? "Drag to move" : undefined} aria-hidden="true"
@@ -135,10 +135,15 @@ class Entry extends Component<EntryProps> {
         <div class="l-order"><Button variant="quiet" size="sm" icon="arrow-up" label={`Move ${it.film.title} up`} disabled={i === 0 || !free} onClick={() => act.move(i, -1)} /><span class="oc-tnum oc-meta">{i + 1}</span><Button variant="quiet" size="sm" icon="arrow-down" label={`Move ${it.film.title} down`} disabled={last || !free} onClick={() => act.move(i, 1)} /></div>
         <Poster film={it.film} size="lg" />
         <div class="l-row__grow l-stack l-stack--tight">
-          <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{" "}{it.watched ? <Badge tone="success" icon="check">Watched</Badge> : <Badge tone="warning" icon="clock">To watch</Badge>}{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
+          <div class="l-row__t1">{it.film.title} <span class="oc-meta oc-tnum">{[it.film.year, it.film.directors.join(", ")].filter(Boolean).join(" · ")}</span>{" "}{it.seen > 0 ? <Badge tone="success" icon="check">Watched{it.seen > 1 && <span class="oc-tnum"> {it.seen}×</span>}</Badge> : <Badge tone="warning" icon="clock">To watch</Badge>}{!it.active && <>{" "}<Badge icon="eye-off">Hidden</Badge></>}</div>
           <div class="l-own">
             <Switch checked={it.active} onChange={(active) => act.item(i, { active })}>On the public list</Switch>
-            <Checkbox checked={it.watched} onChange={(watched) => act.item(i, { watched })}>Watched</Checkbox>
+            <span class="l-seen" role="group" aria-label={`How often I watched ${it.film.title}`}>
+              <Checkbox checked={it.seen > 0} onChange={(on) => act.item(i, { seen: on ? 1 : 0 })}>Watched</Checkbox>
+              <Button size="sm" icon="minus" label="Once less" disabled={it.seen === 0} onClick={() => act.item(i, { seen: it.seen - 1 })} />
+              <output class="l-seen__n oc-tnum">{it.seen}×</output>
+              <Button size="sm" icon="plus" label="Once more" disabled={it.seen >= SEEN_MAX} onClick={() => act.item(i, { seen: it.seen + 1 })} />
+            </span>
           </div>
           <div class="l-rate">
             <StarInput value={it.rating} onChange={(rating) => act.item(i, { rating })} label={`My rating of ${it.film.title}`} />
@@ -163,8 +168,8 @@ const SHOW = {
   all: { label: "All", keep: (): boolean => true },
   public: { label: "Public", keep: (it: OwnItem) => it.active },
   hidden: { label: "Hidden", keep: (it: OwnItem) => !it.active },
-  watched: { label: "Watched", keep: (it: OwnItem) => it.watched },
-  towatch: { label: "To watch", keep: (it: OwnItem) => !it.watched },
+  watched: { label: "Watched", keep: (it: OwnItem) => it.seen > 0 },
+  towatch: { label: "To watch", keep: (it: OwnItem) => it.seen === 0 },
 } as const;
 type Show = keyof typeof SHOW;
 /** The orders to look at a list in. A film without a year goes last. */
@@ -239,7 +244,18 @@ export function ListEditor({ id }: { id: string }) {
     setPicked(next);
   };
   /** One change for every ticked entry that is shown. */
-  const bulk = (next: Partial<OwnItem>) => { const ids = new Set(chosen.map((i) => items[i].film.id)); change({}, items.map((it) => (ids.has(it.film.id) ? { ...it, ...next } : it))); };
+  const bulk = (next: (it: OwnItem) => Partial<OwnItem>) => { const ids = new Set(chosen.map((i) => items[i].film.id)); change({}, items.map((it) => (ids.has(it.film.id) ? { ...it, ...next(it) } : it))); };
+  /**
+   * New entries, with what is known of their films already (#50): a film watched or rated on another list comes with
+   * that. What an import says goes on top: its rating, and "watched" as once at least.
+   */
+  const add = async (more: OwnItem[]) => {
+    let facts: Record<string, { seen: number; rating: number | null }> = {};
+    try { facts = (await api<{ facts: typeof facts }>("GET", `/api/me/facts?films=${more.map((it) => it.film.id).join(",")}`)).facts; } catch { /* the entries are added as they came; a save says what went wrong */ }
+    setData((d) => d && { ...d, items: [...d.items, ...more.filter((it) => !d.items.some((x) => x.film.id === it.film.id)).map((it) => ({ ...it, seen: Math.max(it.seen, facts[it.film.id]?.seen ?? 0), rating: it.rating ?? facts[it.film.id]?.rating ?? null }))] });
+    version.current++;
+    setDirty(true);
+  };
   /** The row at `from` goes into the gap `gap`, counted in the list as it is before the move. */
   const drop = () => {
     if (drag && drag.gap !== drag.from && drag.gap !== drag.from + 1) {
@@ -261,7 +277,7 @@ export function ListEditor({ id }: { id: string }) {
     setBusy(true);
     const sent = version.current;
     try {
-      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, commentary: it.commentary, rating: it.rating, tags: it.tags, active: it.active, watched: it.watched, private_note: it.private_note })) });
+      const saved = await api<EditableList>("PUT", `/api/me/lists/${id}`, { title: list.title, intro: list.intro, published, items: items.map((it) => ({ film_id: it.film.id, note: it.note, commentary: it.commentary, rating: it.rating, tags: it.tags, active: it.active, seen: it.seen, private_note: it.private_note })) });
       // What was typed while the save ran stays; only what the save decided comes back.
       setData((d) => d && { ...d, list: { ...d.list, published: saved.list.published, updated_at: saved.list.updated_at } });
       setDirty(version.current !== sent);
@@ -289,9 +305,14 @@ export function ListEditor({ id }: { id: string }) {
       {error && <Banner tone="danger" title="Not saved" role="alert">{error}</Banner>}
       <div class="l-two">
         <div class="l-stack">
-          <Field label="Title" required>{(fid) => <TextInput id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>
+          {list.kind === "watched"
+            ? <div><h1 class="l-h">{list.title} <Badge icon="lock">Always there</Badge></h1><p class="oc-meta">Every film you have watched. A film you mark as watched on any list is put here by itself; taking a watched film off this list says you have not watched it. The list cannot be renamed or deleted; apart from that it is a list like the others.</p></div>
+            : <Field label="Title" required>{(fid) => <TextInput id={fid} size="lg" maxLength={LIST_LIMITS.title} value={list.title} onInput={(e) => change({ title: e.currentTarget.value })} />}</Field>}
           <Cover path={`/api/me/lists/${id}/cover`} hint="A wide picture works best: it is shown in a wide frame above the title, and when the list is shared." cover={list.cover} onChange={(cover) => setData((d) => d && { ...d, list: { ...d.list, cover } })} />
           <Field label="Introduction">{(fid) => <TextArea id={fid} className="l-short" maxLength={LIST_LIMITS.intro} value={list.intro ?? ""} onInput={(e) => change({ intro: e.currentTarget.value })} />}</Field>
+          {items.length > 0 && (
+            <p class="oc-meta l-global"><Icon name="world" size={12} /><span>Watched, how often, and the rating belong to the film: changed here, they change on every list it is on. Tags, notes and "on the public list" belong to this list.</span></p>
+          )}
           {items.length > 0 && (
             <div class="l-show">
               <Segmented label="Show" value={show} onChange={(v) => setShow(v as Show)} options={(Object.keys(SHOW) as Show[]).map((k) => ({ value: k, label: `${SHOW[k].label} ${items.filter(SHOW[k].keep).length}` }))} />
@@ -306,8 +327,8 @@ export function ListEditor({ id }: { id: string }) {
               <Checkbox checked={shown.length > 0 && chosen.length === shown.length} indeterminate={chosen.length > 0 && chosen.length < shown.length} onChange={(on) => setPicked(on ? new Set(shown.map((i) => items[i].film.id)) : new Set())}>{chosen.length ? <b class="oc-tnum">{chosen.length} ticked</b> : <>Tick all <span class="oc-tnum">{shown.length}</span> shown</>}</Checkbox>
               {chosen.length > 0 ? (
                 <>
-                  <span class="l-bulk__set"><span>Public list</span><Button size="sm" icon="eye" onClick={() => bulk({ active: true })}>Show</Button><Button size="sm" icon="eye-off" onClick={() => bulk({ active: false })}>Hide</Button></span>
-                  <span class="l-bulk__set"><span>Watched</span><Button size="sm" icon="check" onClick={() => bulk({ watched: true })}>Watched</Button><Button size="sm" icon="clock" onClick={() => bulk({ watched: false })}>To watch</Button></span>
+                  <span class="l-bulk__set"><span>Public list</span><Button size="sm" icon="eye" onClick={() => bulk(() => ({ active: true }))}>Show</Button><Button size="sm" icon="eye-off" onClick={() => bulk(() => ({ active: false }))}>Hide</Button></span>
+                  <span class="l-bulk__set"><span>Watched</span><Button size="sm" icon="check" title="Films not watched yet count once; the others keep their count" onClick={() => bulk((it) => ({ seen: Math.max(it.seen, 1) }))}>Watched</Button><Button size="sm" icon="clock" onClick={() => bulk(() => ({ seen: 0 }))}>To watch</Button></span>
                   <Button variant="quiet" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
                 </>
               ) : <span class="oc-meta">Tick entries to change "on the public list" or "watched" for all of them at once. Shift takes a range.</span>}
@@ -321,16 +342,16 @@ export function ListEditor({ id }: { id: string }) {
                 mark={cx(drag?.from === i && "is-dragged", drag && drag.gap === i && drag.from !== i && drag.from !== i - 1 && "is-gap-above", drag && drag.gap === i + 1 && i === items.length - 1 && drag.from !== i && "is-gap-below")} />
             ))}
           </div>
-          <p class="oc-meta">An article shows under a film here once it is related to both this list and that film; that is set in the article. <button type="button" class="oc-link" onClick={() => void remove()}>Delete this list</button></p>
+          {list.kind === "watched" ? null : <p class="oc-meta"><button type="button" class="oc-link" onClick={() => void remove()}>Delete this list</button></p>}
         </div>
         <aside class="l-panel">
           <h3>Add a film</h3>
-          <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => change({}, [...items, { film, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, private_note: null }])} />
+          <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => void add([{ film, note: null, commentary: null, rating: null, tags: [], active: true, seen: 0, private_note: null }])} />
           <div class="l-import">
             <p class="oc-meta">Have the list elsewhere already? Bring its films in from JSON.</p>
             <div><Button icon="upload" disabled={items.length >= LIST_LIMITS.items} onClick={() => setImporting(true)}>Import films</Button></div>
           </div>
-          <Import open={importing} onClose={() => setImporting(false)} taken={items.map((it) => it.film.id)} room={LIST_LIMITS.items - items.length} onAdd={(more) => change({}, [...items, ...more])} />
+          <Import open={importing} onClose={() => setImporting(false)} taken={items.map((it) => it.film.id)} room={LIST_LIMITS.items - items.length} onAdd={(more) => void add(more)} />
         </aside>
       </div>
     </main>

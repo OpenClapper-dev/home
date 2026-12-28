@@ -80,6 +80,22 @@ and the Worker gives a tag that differs only in casing the spelling of the first
 and can be on any number of lists. A list is a draft, visible to its author only, until published;
 its public address is `/list/<id>`.
 
+**What belongs to the film, not to the entry** (#50): whether the author has watched a film, how often
+(`seen`: 0 is "to watch"; the tick sets 1, minus and plus beside it count) and their rating are kept
+per user and film (the table `user_films`) and are the same on every list the film is on. A save of
+any list writes them for its films; every list reads them. A list is saved whole, so a list left open
+in another tab writes what it shows when it is saved. Tags, the note, the commentary, the private
+note and "on the public list" stay the entry's. When a film is added to a list the editor asks what
+is known of it (`GET /api/me/facts`), so the entry starts with it. An import's "watched" without a
+count is once at least and never lowers a count. Readers get the rating, never the count.
+
+**The list "Watched"** (#50): every user has one list of the kind `watched`, made the first time
+their lists are asked for, empty, and first among them. Its name is fixed (a save keeps it) and it
+cannot be deleted (409); apart from that it is a list like the others and can be published. Every
+film with a count above 0 that is not on it is put at its end by any save of any list. Set back to
+"to watch" elsewhere, a film stays on it with its count at 0; taken off it while watched, a film is
+set to not watched everywhere, or it would be put back at once.
+
 **Many entries at once** (#49): every entry has a tick (Shift takes the range from the one ticked
 before; "Tick all shown" goes by the Show filter). A bar that stays at the top then sets "on the public
 list" or "watched" for all ticked entries that are shown. It is the editor's alone: the list is saved

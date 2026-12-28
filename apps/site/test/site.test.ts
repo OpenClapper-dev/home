@@ -268,7 +268,7 @@ describe("routes", () => {
       "GET /admin/api/users", "POST /admin/api/users", "POST /admin/api/users/:id/password",
       "POST /api/auth/login", "POST /api/auth/logout", "GET /api/me",
       "GET /api/me/films/search", "POST /api/me/films",
-      "GET /api/me/lists", "POST /api/me/lists", "GET /api/me/lists/:id", "PUT /api/me/lists/:id", "DELETE /api/me/lists/:id", "GET /api/lists/:id", "PUT /api/me/lists/:id/cover", "DELETE /api/me/lists/:id/cover", "GET /media/covers/:id",
+      "GET /api/me/lists", "POST /api/me/lists", "GET /api/me/facts", "GET /api/me/lists/:id", "PUT /api/me/lists/:id", "DELETE /api/me/lists/:id", "GET /api/lists/:id", "PUT /api/me/lists/:id/cover", "DELETE /api/me/lists/:id/cover", "GET /media/covers/:id",
       "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id",
       "GET /api/me/stills", "POST /api/me/stills", "PUT /api/me/stills/:id/:part", "PATCH /api/me/stills/:id", "DELETE /api/me/stills/:id", "GET /media/stills/:id/:part",
       "GET /api/me/notes", "POST /api/me/notes", "GET /api/me/notes/:id", "DELETE /api/me/notes/:id", "POST /api/me/notes/:id/markers", "PATCH /api/me/notes/:id/markers/:marker", "DELETE /api/me/notes/:id/markers/:marker",
