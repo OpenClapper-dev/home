@@ -203,6 +203,14 @@ a.l-row__t1:hover { text-decoration: underline; }
 .l-grip { align-self: flex-start; padding: var(--space-4) var(--space-2); color: var(--text-secondary); line-height: 0; cursor: grab; user-select: none; border-radius: var(--radius-xs); }
 .l-grip:hover { color: var(--text); background: var(--surface-sunken); }
 .l-grip:active { cursor: grabbing; }
+/* Many entries at once (#49): the bar stays at the top while the list scrolls, and takes the selection's colour once something is ticked. */
+.l-bulk { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-height: calc(var(--control-h) + 2 * var(--space-4)); padding: var(--space-4) var(--space-6); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--surface-sunken); }
+.l-bulk.is-on { border-color: var(--selection-border); background: var(--selection); }
+.l-bulk__set { display: inline-flex; align-items: center; gap: var(--space-2); }
+.l-bulk__set > span { margin-right: var(--space-2); font-size: var(--font-size-sm); }
+.l-bulk > .oc-btn--quiet { margin-left: auto; }
+.l-tick { display: inline-flex; align-items: center; min-height: var(--control-h-sm); }
+.l-row.is-ticked { box-shadow: inset 0 0 0 var(--border-w-strong) var(--selection-border); }
 .l-row.is-dragged { opacity: 0.45; }
 .l-row.is-gap-above { box-shadow: inset 0 var(--border-w-strong) 0 var(--accent); }
 .l-row.is-gap-below { box-shadow: inset 0 calc(-1 * var(--border-w-strong)) 0 var(--accent); }
