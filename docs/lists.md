@@ -335,7 +335,21 @@ its public address is `/project/<id>`.
 - **Thumbnails** are a list's cover again: scaled in the browser, stored at once in R2 under a new
   random id (`covers/<id>`), served under `/media/covers/<id>` to everyone while the project is
   published, otherwise to its author. A shared link carries the project's as `og:image`.
-- **The page** shows the project and its episodes, each a picture with a play button. **Nothing is
+- **An episode's two galleries** (#52): **Stills** (frames of the film) and **Behind the scenes**
+  (photos from the shoot), up to 40 pictures each. A picture is uploaded for its episode, several
+  files at a time (`POST …/episodes/:episode/pictures`, scaled in the browser to 1920 px like a
+  thumbnail), and stored at once in R2 under `covers/<id>` with its size in `episode_pictures`
+  (migration 0009); it is public while the project is. Its order, its gallery and its caption are
+  saved with the project, and a picture left out of a gallery that was sent is deleted, as are the
+  pictures of an episode or a project that goes. They are not the stills of the library, which
+  belong to a film from TMDB.
+- **An episode has a page of its own**, `/project/<id>/<episode>`: the film large, its text, and the
+  two galleries, each a carousel (one picture in the middle, its neighbours dimmed beside it, arrows
+  and the arrow keys, going round; only the three in view are asked for), and the episode before and
+  after. A shared link to it carries the episode's name and its thumbnail. An episode without
+  pictures has the page too, so every episode has a link.
+- **The page** shows the project and its episodes only, each a picture with a play button and "See
+  more", which leads to the episode's own page and says what waits there. **Nothing is
   asked of YouTube when the page opens**: the pictures are ours (YouTube's own preview picture is
   not used), and the player (`youtube-nocookie.com`, in an `iframe`) is loaded only when the reader
   presses play, in the picture's place. The CSP's `frame-src` allows that one origin; the privacy
@@ -362,6 +376,6 @@ one large picture. Without motion for whoever asked for less.
 
 | Page | What |
 | --- | --- |
-| `/list/<id>`, `/article/<id>`, `/project/<id>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id`, `/api/articles/:id` or `/api/projects/:id`. The Worker serves the page under the three paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
+| `/list/<id>`, `/list/<id>/<film>`, `/article/<id>`, `/project/<id>`, `/project/<id>/<episode>` | `ui/read.html` (`src/lists/read.tsx`): reads `/api/lists/:id`, `/api/articles/:id` or `/api/projects/:id`. The Worker serves the page under the three paths and writes the title into `<title>` and `og:title` (`pages.ts`); in development a Vite plugin does the path. |
 | `/me/`, `/me/lists`, `/me/lists/<id>`, `/me/articles`, `/me/articles/<id>`, `/me/stills`, `/me/notes`, `/me/notes/<id>`, `/me/projects`, `/me/projects/<id>` | `ui/me/index.html` (`src/lists/me.tsx`): the author's pages, each with its own address: what is public with its links, my lists and the list editor, my articles and the article editor, the stills library, my notes and one film's notes, my projects and the project editor. One static page under every `/me/...` address (the Worker serves it there, in development Vite does); `route.ts` reads the path and keeps links between them inside the page. Signed out, every address shows the sign-in. Leaving an editor for another of these pages saves what is unsaved. |
 | `/admin/` | the "Users" tab |

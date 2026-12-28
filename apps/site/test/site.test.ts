@@ -272,7 +272,7 @@ describe("routes", () => {
       "GET /api/me/articles", "POST /api/me/articles", "GET /api/me/articles/:id", "PUT /api/me/articles/:id", "DELETE /api/me/articles/:id", "GET /api/articles/:id",
       "GET /api/me/stills", "POST /api/me/stills", "PUT /api/me/stills/:id/:part", "PATCH /api/me/stills/:id", "DELETE /api/me/stills/:id", "GET /media/stills/:id/:part",
       "GET /api/me/notes", "POST /api/me/notes", "GET /api/me/notes/:id", "DELETE /api/me/notes/:id", "POST /api/me/notes/:id/markers", "PATCH /api/me/notes/:id/markers/:marker", "DELETE /api/me/notes/:id/markers/:marker",
-      "GET /api/me/projects", "POST /api/me/projects", "GET /api/me/projects/:id", "PUT /api/me/projects/:id", "DELETE /api/me/projects/:id", "POST /api/me/projects/:id/episodes", "PUT /api/me/projects/:id/thumb", "DELETE /api/me/projects/:id/thumb", "PUT /api/me/projects/:id/episodes/:episode/thumb", "DELETE /api/me/projects/:id/episodes/:episode/thumb", "GET /api/projects/:id", "GET /project/:id",
+      "GET /api/me/projects", "POST /api/me/projects", "GET /api/me/projects/:id", "PUT /api/me/projects/:id", "DELETE /api/me/projects/:id", "POST /api/me/projects/:id/episodes", "POST /api/me/projects/:id/episodes/:episode/pictures", "GET /project/:id/:episode", "PUT /api/me/projects/:id/thumb", "DELETE /api/me/projects/:id/thumb", "PUT /api/me/projects/:id/episodes/:episode/thumb", "DELETE /api/me/projects/:id/episodes/:episode/thumb", "GET /api/projects/:id", "GET /project/:id",
       "GET /list/:id", "GET /list/:id/:film", "GET /article/:id",
       // Removing an address: exercised in deletion.test.ts.
       "POST /api/remove", "POST /api/remove/:token",

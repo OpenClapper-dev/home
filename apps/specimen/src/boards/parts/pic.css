@@ -1,6 +1,0 @@
-/* Placeholder pictures of the boards (parts/pic.tsx). Prefix bp-. Tones are the categorical tokens over the photo ground. */
-.bp-pic { position: relative; display: block; min-width: 0; overflow: hidden; border-radius: var(--radius-xs); background: var(--photo-bg); --bp-tone: var(--cat-1); background-image: linear-gradient(135deg, color-mix(in srgb, var(--bp-tone) 55%, var(--photo-bg)), color-mix(in srgb, var(--bp-tone) 12%, var(--photo-bg)) 70%); }
-.bp-pic--fill { width: 100%; height: 100%; }
-.bp-pic--2 { --bp-tone: var(--cat-2); } .bp-pic--3 { --bp-tone: var(--cat-3); } .bp-pic--4 { --bp-tone: var(--cat-4); }
-.bp-pic--5 { --bp-tone: var(--cat-5); } .bp-pic--6 { --bp-tone: var(--cat-6); } .bp-pic--7 { --bp-tone: var(--cat-7); } .bp-pic--8 { --bp-tone: var(--cat-8); }
-.bp-pic__label { position: absolute; left: var(--space-3); bottom: var(--space-3); padding: 1px var(--space-3); border-radius: var(--radius-xs); background: var(--over-paper); color: var(--over-ink); font: var(--weight-medium) var(--font-size-2xs)/1.4 var(--font-mono); }

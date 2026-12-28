@@ -574,3 +574,56 @@ dialog.oc-dialog:has(.c-edit) { width: min(1100px, calc(100vw - 2 * var(--space-
 .c-own__film a { color: inherit; text-decoration: none; }
 .c-own__film a:hover { text-decoration: underline; }
 .c-part--text .ed__doc { min-height: 0; padding: var(--space-4) var(--space-5); gap: var(--space-4); }
+
+/* ---------- An episode's own page and its two galleries (#52, read.tsx: EpisodePage, Carousel). ---------- */
+/* The card on the project's page: the way into the episode. */
+.p-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin-top: var(--space-3); }
+.p-ep__body h2 a { color: inherit; text-decoration: none; }
+.p-ep__body h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+.p-back { display: inline-flex; align-items: center; gap: var(--space-2); }
+.p-episode__film { width: 100%; }
+.p-next { display: flex; justify-content: space-between; gap: var(--space-6); margin-top: var(--space-7); padding-top: var(--space-6); border-top: var(--border-w) solid var(--border-divider); }
+.p-next a { display: inline-flex; align-items: center; gap: var(--space-3); color: inherit; text-decoration: none; font-weight: var(--weight-semibold); }
+.p-next a:hover { text-decoration: underline; }
+.p-next small { display: block; color: var(--text-secondary); font: var(--font-size-sm) var(--font-mono); }
+.p-next__after { text-align: right; margin-left: auto; }
+/* A gallery as a carousel: one picture in the middle, its neighbours dimmed behind the arrows. */
+.p-car { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-5); min-width: 0; border-radius: var(--radius-card); }
+.p-car:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-offset); }
+.p-car h2 { display: flex; align-items: center; gap: var(--space-3); font: var(--weight-bold) var(--font-size-xl)/var(--leading-ui) var(--font-sans); }
+.p-car h2 .oc-tnum { color: var(--text-secondary); font-weight: var(--weight-regular); }
+.p-car__stage { position: relative; display: flex; align-items: center; justify-content: center; height: 420px; padding: var(--space-5) 0; overflow: hidden; border-radius: var(--radius-card); background: var(--photo-bg); }
+.p-car--stills .p-car__stage { height: 360px; }
+.p-car__pic { position: relative; z-index: 1; width: auto; height: 100%; max-width: 78%; object-fit: contain; border-radius: var(--radius-xs); animation: oc-rise-in var(--dur-slow) var(--ease); }
+.p-car__side img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.p-car__side { position: absolute; top: 18%; bottom: 18%; width: 30%; padding: 0; border: 0; border-radius: var(--radius-xs); overflow: hidden; background: none; opacity: 0.35; cursor: pointer; transition: opacity var(--dur) var(--ease); }
+.p-car__side:hover { opacity: 0.6; }
+.p-car__side--before { left: -14%; }
+.p-car__side--after { right: -14%; }
+.p-car__arrow { position: absolute; z-index: 2; top: 50%; translate: 0 -50%; }
+.p-car__arrow--before { left: var(--space-5); }
+.p-car__arrow--after { right: var(--space-5); }
+.p-car__cap { display: flex; justify-content: space-between; gap: var(--space-6); }
+.p-car__dots { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+.p-car__dot { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.p-car__dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: var(--border-w) solid var(--border-control); }
+.p-car__dot.is-current::before { background: var(--accent); border-color: var(--accent); width: 10px; height: 10px; }
+@media (max-width: 700px) {
+  .p-car__stage, .p-car--stills .p-car__stage { height: 240px; }
+  .p-car--stills .p-car__stage { height: 170px; }
+  .p-car__pic { max-width: 100%; }
+  .p-car__side { display: none; }
+  .p-car__arrow--before { left: var(--space-2); } .p-car__arrow--after { right: var(--space-2); }
+}
+
+/* The galleries in the editor (Projects.tsx). */
+.p-gal { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-control); }
+.p-gal h4 { display: flex; align-items: center; gap: var(--space-3); font: var(--weight-bold) var(--font-size-md)/var(--leading-ui) var(--font-sans); }
+.p-gal__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-5); margin-top: var(--space-2); }
+.p-gal__item { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.p-gal__pic { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-xs); background: var(--photo-bg); }
+.p-gal__ctl { display: flex; align-items: center; }
+.p-gal__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); aspect-ratio: 16 / 9; align-self: start; border: var(--border-w) dashed var(--border-control); border-radius: var(--radius-control); background: var(--surface-sunken); color: var(--text); font: inherit; cursor: pointer; }
+.p-gal__add:hover:not(:disabled) { background: var(--surface-hover); }
+.p-gal__add small { color: var(--text-secondary); }
