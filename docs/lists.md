@@ -73,7 +73,10 @@ Film data comes from TMDB (themoviedb.org), free for non-commercial use with att
 
 A list has a title, an optional introduction and films in order. Per film, all optional: a note, a
 commentary (below), the author's rating (up to five stars in half stars, stored as a whole number from 1 to 10 and set with
-a star input) and free tags (at most 12). A film is on a list once
+a star input) and free tags (at most 12). Tags belong to their list and a list keeps one spelling
+per tag (#48): the tag field is a combo box that offers the list's tags, whatever the casing typed,
+and the Worker gives a tag that differs only in casing the spelling of the first entry that carries it
+(`unifyTags`). A film is on a list once
 and can be on any number of lists. A list is a draft, visible to its author only, until published;
 its public address is `/list/<id>`.
 

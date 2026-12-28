@@ -275,6 +275,12 @@ a.l-row__t1:hover { text-decoration: underline; }
 .l-rate { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .l-tags--edit { flex: 1; min-width: 160px; margin-top: 0; padding: 2px 6px; min-height: var(--control-h-sm); border: var(--border-w) solid var(--border-control); border-radius: var(--radius-control); background: var(--surface); }
 .l-tags--edit:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 0 0 4px var(--focus-ring); }
+/* The tag field with the list's tags under it (#48). */
+.l-tagbox { position: relative; flex: 1; min-width: 160px; }
+.l-tagbox__menu { position: absolute; z-index: 3; top: calc(100% + var(--space-2)); left: 0; min-width: min(280px, 100%); max-width: 100%; margin: 0; padding: var(--space-2); list-style: none; border: var(--border-w) solid var(--border-control); border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--shadow-menu); }
+.l-tagbox__opt { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-xs); cursor: pointer; }
+.l-tagbox__opt .oc-meta { margin-left: auto; padding-left: var(--space-5); }
+.l-tagbox__opt.is-at { background: var(--selection); }
 .l-tags__in { flex: 1; min-width: 80px; border: 0; outline: 0; background: transparent; color: var(--text); font: var(--weight-regular) var(--font-size-2xs)/1 var(--font-sans); height: 24px; }
 .l-edit--one { grid-template-columns: minmax(0, 1fr); }
 /* The preview stays in view while the text is written and scrolls by itself (ArticleEditor follows the caret). */
