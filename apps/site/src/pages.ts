@@ -1,6 +1,6 @@
 /**
  * The public pages of a list, an article and a project. All are the same static page (ui/read.html), which
- * reads its data from the API; the Worker serves it under /list/<id>, /article/<id> and /project/<id> and writes
+ * reads its data from the API; the Worker serves it under /list/<id>, /list/<id>/<film> (a commentary alone), /article/<id> and /project/<id> and writes
  * the title into it, so a shared link has a name before any script ran. An unknown id, or someone
  * else's draft, gets the page too (it says "not found"), with a 404 status.
  */
@@ -34,6 +34,12 @@ async function seen(ctx: Ctx, table: "lists" | "articles" | "projects", id: stri
 export function registerPages(router: Router<Ctx>) {
   /** A list with a cover shows it as the picture of a shared link. */
   router.on("GET", "/list/:id", async (ctx, { id }) => { const row = await seen(ctx, "lists", id); return page(ctx, row?.title ?? null, row?.cover ? `/media/covers/${row.cover}` : null); });
+  /** A commentary alone (#51): the list's page, which shows the one entry. A film that is not on the list's public side gets "not found" there. */
+  router.on("GET", "/list/:id/:film", async (ctx, { id, film }) => {
+    const row = /^\d{1,10}$/.test(film) ? await seen(ctx, "lists", id) : null;
+    const entry = row && await ctx.env.DB.prepare("SELECT f.title FROM list_items i JOIN films f ON f.id = i.film_id WHERE i.list_id = ?1 AND i.film_id = ?2 AND i.active = 1 AND (i.commentary_doc IS NOT NULL OR i.commentary IS NOT NULL)").bind(id, Number(film)).first<{ title: string }>();
+    return page(ctx, row && entry ? `${entry.title} · ${row.title}` : null, row?.cover ? `/media/covers/${row.cover}` : null);
+  });
   router.on("GET", "/article/:id", async (ctx, { id }) => page(ctx, (await seen(ctx, "articles", id))?.title ?? null));
   router.on("GET", "/project/:id", async (ctx, { id }) => { const row = await seen(ctx, "projects", id); return page(ctx, row?.title ?? null, row?.cover ? `/media/covers/${row.cover}` : null); });
 }

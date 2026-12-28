@@ -8,7 +8,7 @@ const field = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as Su
 test("list: a title is required; note, commentary, rating, tags and what is the author's alone are optional per film; a film is on a list once", () => {
   assert.deepEqual(parseList({ title: " Westerns ", items: [{ film_id: 3114 }, { film_id: 335, note: " twice ", commentary: " One.\n\nTwo. ", rating: 9, tags: ["#Leone", "leone", " wide  screen "], active: false, watched: true, private_note: " lend it " }] }), {
     title: "Westerns", intro: null, published: false,
-    items: [{ film_id: 3114, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, seen: null, private_note: null }, { film_id: 335, note: "twice", commentary: "One.\n\nTwo.", rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, seen: null, private_note: "lend it" }],
+    items: [{ film_id: 3114, note: null, commentary: null, rating: null, tags: [], active: true, watched: false, seen: null, private_note: null }, { film_id: 335, note: null, commentary: { title: null, abstract: null, parts: [{ kind: "text", blocks: [{ type: "p", spans: [{ text: "One." }] }, { type: "p", spans: [{ text: "Two." }] }] }] }, rating: 9, tags: ["Leone", "wide screen"], active: false, watched: true, seen: null, private_note: "lend it" }],
   });
   assert.equal(field(() => parseList({ title: " " })), "title");
   assert.equal(field(() => parseList({ title: "x", items: [{ film_id: 1 }, { film_id: 1 }] })), "items.1");
@@ -95,4 +95,9 @@ test("how often a film was watched: a count where it is said, else the tick", ()
   assert.deepEqual(l.items.map((i) => [i.seen, i.watched]), [[3, true], [0, false], [null, true], [null, false]]);
   assert.throws(() => parseList({ title: "T", items: [{ film_id: 1, seen: -1 }] }));
   assert.throws(() => parseList({ title: "T", items: [{ film_id: 1, seen: 1.5 }] }));
+});
+
+test("an entry has a note or a commentary: with a commentary the note is dropped", () => {
+  const l = parseList({ title: "T", items: [{ film_id: 1, note: "short" }, { film_id: 2, note: "short", commentary: { abstract: "Longer." } }] });
+  assert.deepEqual(l.items.map((i) => [i.note, i.commentary?.abstract ?? null]), [["short", null], [null, "Longer."]]);
 });

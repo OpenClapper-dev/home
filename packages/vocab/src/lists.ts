@@ -4,6 +4,7 @@
  * and neither ever handles HTML from a person. New block kinds are added here first.
  */
 import { SubmissionError } from "./submissions.ts";
+import { type Commentary, parseCommentary } from "./commentary.ts";
 
 export const LIST_LIMITS = {
   title: 160,
@@ -179,9 +180,10 @@ export function stillIds(doc: Doc): string[] {
 
 export interface ListItemInput {
   film_id: number;
+  /** A short note readers see. An entry has a note or a commentary, never both: with a commentary the note is null. */
   note: string | null;
-  /** Longer than the note: what the author has to say about the film on this list, in paragraphs. Readers open it on the entry. */
-  commentary: string | null;
+  /** The author going through the film by its markers (commentary.ts, #51). Readers open it on the entry. */
+  commentary: Commentary | null;
   rating: number | null;
   tags: string[];
   /** On the public list. A hidden entry stays on the list for its author and is left out of everything public. */
@@ -265,7 +267,8 @@ export function parseList(v: unknown): ListInput {
       if (typeof it.seen !== "number" || !Number.isInteger(it.seen) || it.seen < 0 || it.seen > SEEN_MAX) throw new SubmissionError(`${f}.seen`, `how often a film was watched is a whole number, 0 to ${SEEN_MAX}`);
       times = it.seen;
     }
-    return { film_id, note: text(it.note, `${f}.note`, LIST_LIMITS.note), commentary: text(it.commentary, `${f}.commentary`, LIST_LIMITS.commentary), rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: times !== null ? times > 0 : it.watched === true, seen: times, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
+    const commentary = parseCommentary(it.commentary, `${f}.commentary`);
+    return { film_id, note: commentary ? null : text(it.note, `${f}.note`, LIST_LIMITS.note), commentary, rating, tags: parseTags(it.tags, `${f}.tags`), active: it.active !== false, watched: times !== null ? times > 0 : it.watched === true, seen: times, private_note: text(it.private_note, `${f}.private_note`, LIST_LIMITS.note) };
   });
   return { title, intro: text(v.intro, "intro", LIST_LIMITS.intro), published: v.published === true, items: unifyTags(items) };
 }

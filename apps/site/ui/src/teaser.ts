@@ -44,8 +44,8 @@ export const t = {
       ] },
       { h: "With an account", p: [
         "There is no registration. I make an account for someone myself, with its password, and pass that on to them.",
-        "Stored: your email address, your display name, your password as a hash that cannot be turned back into the password, and everything you make here: film lists with your notes, ratings and tags, articles, stills and cover pictures, your notes on films, and projects with their episodes. Pictures are scaled and saved anew in your browser before they are sent, so details a camera wrote into the file, such as a place, do not come along.",
-        "What you publish is public under your display name; your email address is never shown. Drafts are not public, and your notes on films never are.",
+        "Stored: your email address, your display name, your password as a hash that cannot be turned back into the password, and everything you make here: film lists with your notes, commentaries, ratings and tags and how often you watched a film, articles, stills and cover pictures, your notes on films, and projects with their episodes. Pictures are scaled and saved anew in your browser before they are sent, so details a camera wrote into the file, such as a place, do not come along.",
+        "What you publish is public under your display name; your email address is never shown. Drafts are not public. Your notes on films never are either; what you copy from them into the commentary of a list is public with that list. How often you watched a film stays with you.",
         "When you search for a film, this site asks TMDB for it. TMDB gets the search words, not who is searching.",
         "Signing in stores a session: a code, of which only a hash is kept, and when it was last used. It ends when you sign out, after 30 days without a visit, or when I set a new password for the account. A failed sign-in is counted for 15 minutes to slow down password guessing, under a hash of the email address tried and a hash of your IP address. Expired sessions and old counts are cleared out at the latest by a weekly clean-up.",
       ] },
@@ -68,6 +68,6 @@ export const t = {
     removeSentTitle: "Check your mail", removeSent: "If the address is stored here, a confirmation link is on its way to it. It works for 24 hours. No mail? Check the spam folder, then try again in ten minutes.",
     removeAsk: "Your address is deleted from the alpha notification list.", removeYes: "Remove my address",
     removedTitle: "Your address is removed", removed: "Nothing about it is kept on the list.",
-    responsible: "Responsible for this site: Samuil Berenzon, the maintainer of OpenClapper. Last updated 2026-12-27.",
+    responsible: "Responsible for this site: Samuil Berenzon, the maintainer of OpenClapper. Last updated 2026-12-28.",
   },
 };

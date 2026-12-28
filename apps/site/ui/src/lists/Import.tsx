@@ -9,7 +9,7 @@
  * go one at a time with a pause between, slower than they could: an import must not flood TMDB.
  */
 import { Badge, Banner, Button, Checkbox, cx, Modal, Radio, TextArea } from "@openclapper/home-ui";
-import { type Film, IMPORT_MAX, type ImportEntry, type ImportMatch, LIST_LIMITS, matchImport, parseImport, type SubmissionError } from "@openclapper/home-vocab";
+import { commentaryFromText, type Film, IMPORT_MAX, type ImportEntry, type ImportMatch, LIST_LIMITS, matchImport, parseImport, type SubmissionError } from "@openclapper/home-vocab";
 import { useRef, useState } from "preact/hooks";
 import { api, type OwnItem, type SearchHit } from "./api.ts";
 import { Poster } from "./parts.tsx";
@@ -95,7 +95,9 @@ export function Import({ open, onClose, taken, room, onAdd }: { open: boolean; o
         try {
           const film = (await api<{ film: Film }>("POST", "/api/me/films", { id: r.pick })).film;
           seen.add(film.id);
-          items.push({ film, note: r.entry.note, commentary: r.entry.commentary, rating: r.entry.rating, tags: r.entry.tags, active: r.entry.active, seen: r.entry.watched ? 1 : 0, private_note: r.entry.private_note });
+          // A commentary in an import is plain text: one text section. An entry has a note or a commentary, so the note gives way.
+          const commentary = r.entry.commentary ? commentaryFromText(r.entry.commentary) : null;
+          items.push({ film, note: commentary ? null : r.entry.note, commentary, rating: r.entry.rating, tags: r.entry.tags, active: r.entry.active, seen: r.entry.watched ? 1 : 0, private_note: r.entry.private_note });
         } catch (e) { lost.push(`${named(r.entry)}: ${(e as Error).message}`); }
         if (mine !== run.current) return;
         await pause();

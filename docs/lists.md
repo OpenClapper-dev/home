@@ -101,12 +101,38 @@ before; "Tick all shown" goes by the Show filter). A bar that stays at the top t
 list" or "watched" for all ticked entries that are shown. It is the editor's alone: the list is saved
 whole as before.
 
-**The commentary** (#34) is what the author has to say about a film on this list, longer than the
-note: plain text of up to 6000 characters, an empty line starting a paragraph; never HTML or Markdown.
-It belongs to the entry (`list_items.commentary`, migration 0003): the same film on another list has
-its own, or none. It is public with the entry and shown only on the list's page, where an entry that
-has one carries a "Commentary" button beside "Cast" and "Crew" that opens it in place. No page lists
-commentaries.
+**The commentary** (#34, #51) is the author going through a film on this list: a title, an abstract,
+and parts in the order the reader gets them, which are **markers** (a time in the film, a title, a
+description, and optionally a still from the author's library) and **text** between them
+(paragraphs, quotes and the two kinds of list, with bold and italic; no headings, no links, no stills).
+It is a document like an article's body (`packages/vocab`, `commentary.ts`), never HTML or Markdown;
+the Worker makes what is sent into that shape (a heading becomes a paragraph, a link its text).
+
+- **A note or a commentary, never both.** The entry has one switch; with a commentary the note is
+  null (`parseList`), and the commentary's title and abstract stand on the public list where the note
+  stood. Nothing in a commentary (no title, no abstract, no part) is no commentary.
+- **From the notes.** "From my notes" lists the markers of the notes on that film (`/api/me/notes`)
+  and copies the ticked ones in, in the order of their times: title, description and the still. It is
+  a copy: later changes to the notes do not arrive, and changes to the commentary do not go back.
+  Markers whose time the commentary has already, and markers with nothing written, start unticked.
+- **Where it is edited.** In a dialog of the list's editor (`Commentary.tsx`); the text sections are
+  the article editor with the reduced set (`Editor`, `plain`). It is part of the list and saved with
+  it, whole; there is no API of its own.
+- **Stored** per entry as JSON in `list_items.commentary_doc` (migration 0008); the stills it shows
+  are written to `commentary_stills` on every save, so "is this still in use" and "is it public" are
+  one lookup. `list_items.commentary`, the plain text of #34, is read as one text section while an
+  entry has no document, and no save writes it any more. An import's `commentary` is plain text too.
+- **For readers.** The entry carries a "Commentary" button beside "Cast" and "Crew" that opens it
+  under the entry. A long one shows its first 520 px: "Show more" adds 700 px, "Show all" the rest.
+  "Open on its own page" opens `/list/<id>/<film>` in a new tab: the same page, showing the one
+  commentary, with the film and the list in its title. No page lists commentaries.
+- **Its stills** are public while the list is published and the entry is on its public side, as an
+  article's are while it is published. A still must be the author's own (400 otherwise).
+
+**Deleting a still that is shown** (#51): `DELETE /api/me/stills/:id` answers 409 with `uses`, every
+commentary and article that shows it; the library puts them to the author in a dialog. With
+`?everywhere=1` the still's block is taken out of those articles and the picture off those markers
+(the texts around stay), and the still is deleted.
 
 A list can have a **cover picture** (the editor calls it the thumbnail), optional and wide: scaled in
 the browser to at most 1920 px, stored at once in R2 under a new random id (`covers/<id>`, so the

@@ -5,12 +5,13 @@
  */
 import "@openclapper/home-ui";
 import { Banner, Button, Chip, cx, Icon, Modal, Select, StateBadge, TextInput } from "@openclapper/home-ui";
-import { CREW_LABEL, CREW_LEAD, CREW_ROLES, filmUrl, stillIds, youtubeEmbedUrl, youtubeWatchUrl } from "@openclapper/home-vocab";
+import { type Commentary, commentaryMarkers, CREW_LABEL, CREW_LEAD, CREW_ROLES, filmUrl, stillIds, youtubeEmbedUrl, youtubeWatchUrl } from "@openclapper/home-vocab";
 import { render } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import "../site.css";
 import "./lists.css";
-import { api, coverUrl, day, type PublicArticle, type PublicList, type PublicProject, stillUrl } from "./api.ts";
+import { api, coverUrl, day, type PublicArticle, type PublicList, type PublicProject, type StillInfo, stillUrl } from "./api.ts";
+import { CommentaryView } from "./Commentary.tsx";
 import { Bar, DocView, Foot, Poster, Stars } from "./parts.tsx";
 import { Cast, Credits, crewOf, isPicked, namesOf, PeoplePicker, type PersonPick, ROLE_LABEL } from "./People.tsx";
 import { ArticleSkeleton, ListSkeleton } from "./Skeleton.tsx";
@@ -23,6 +24,70 @@ function year(text: string): number | null {
   const n = Number(text.trim());
   if (!text.trim() || !Number.isInteger(n) || n < 0) return null;
   return n >= 100 ? n : n >= 30 ? 1900 + n : 2000 + n;
+}
+
+/** How much of a commentary a list shows at first, and how much every "Show more" adds, in px (#51). */
+const COMMENTARY_FIRST = 520, COMMENTARY_STEP = 700;
+
+/**
+ * A commentary under its entry on the list. A list is read from film to film, so a long commentary
+ * shows its beginning: "Show more" goes on by a stretch, "Show all" to the end, and "Open on its own
+ * page" gives it a page and a link of its own (/list/<id>/<film>) in a new tab.
+ */
+function CommentaryPanel({ commentary, stills, href, onOpen }: { commentary: Commentary; stills: Record<string, StillInfo>; href: string; onOpen: (id: string) => void }) {
+  const [room, setRoom] = useState(COMMENTARY_FIRST);
+  const [full, setFull] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  // Measured once it is on the page, and again when its pictures have their size.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const measure = () => setFull(el.scrollHeight);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el.firstElementChild ?? el);
+    return () => seen.disconnect();
+  }, []);
+  // Not cut for a little: a button that reveals two more lines is worse than the lines.
+  const cut = full > room + 120;
+  const n = commentaryMarkers(commentary);
+  return (
+    <div class="l-crew c-read">
+      <div class="c-read__top"><span class="oc-meta oc-tnum">Commentary{n > 0 && ` · ${n} ${n === 1 ? "marker" : "markers"}`}</span><a class="oc-btn oc-btn--quiet oc-btn--sm" href={href} target="_blank" rel="noopener"><Icon name="external" size={16} />Open on its own page</a></div>
+      <div ref={box} class={cx("c-read__body", cut && "is-cut")} style={cut ? { maxHeight: `${room}px` } : undefined}><CommentaryView commentary={commentary} stills={stills} onOpen={onOpen} /></div>
+      {cut && <div class="c-read__more"><Button icon="chevron-down" onClick={() => setRoom(room + COMMENTARY_STEP)}>Show more</Button><Button variant="quiet" onClick={() => setRoom(Infinity)}>Show all</Button></div>}
+    </div>
+  );
+}
+
+/** A still large, in a dialog: what a click on a commentary's still opens. */
+function StillDialog({ still, onClose }: { still: StillInfo | null; onClose: () => void }) {
+  return <Modal open={!!still} onClose={onClose} title={still?.film_title ?? ""}>{still && <img class="l-large" src={stillUrl(still.id, "full")} width={still.width} height={still.height} alt={still.caption ?? ""} />}</Modal>;
+}
+
+/**
+ * A commentary alone, at its own address (/list/<id>/<film>, #51): the film, the title, the abstract and all of it.
+ */
+function CommentaryPage({ data, film }: { data: PublicList; film: number }) {
+  const item = data.items.find((i) => i.film.id === film);
+  const [open, setOpen] = useState<string | null>(null);
+  if (!item?.commentary) return <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no commentary at this address. <a href={`/list/${data.list.id}`}>{data.list.title}</a></p></main>;
+  const { film: f, commentary: c } = item, n = commentaryMarkers(c);
+  return (
+    <main class="l-col l-col--list c-own">
+      {!data.list.published && <p><StateBadge kind="soon">Draft: only you can see this page</StateBadge></p>}
+      <p><a class="c-own__back" href={`/list/${data.list.id}`}><Icon name="arrow-left" size={16} />{data.list.title}</a></p>
+      <header class="c-own__head">
+        <Poster film={f} size="md" />
+        <div><p class="oc-meta">Commentary on</p><p class="c-own__film"><a href={filmUrl(f.id)} rel="noopener" title={`${f.title} on TMDB`}>{f.title}</a> {f.year && <span class="oc-tnum">{f.year}</span>}</p><p class="oc-meta oc-tnum">{[f.directors.join(", "), f.runtime ? `${f.runtime} min` : ""].filter(Boolean).join(" · ")}</p></div>
+      </header>
+      <h1>{c.title || f.title}</h1>
+      <p class="l-by">By <b>{data.list.author}</b>{n > 0 && <> · <span class="oc-tnum">{n} {n === 1 ? "marker" : "markers"}</span></>}</p>
+      {c.abstract && <p class="l-intro">{c.abstract}</p>}
+      <div class="c-read c-read--page"><CommentaryView commentary={c} stills={data.stills} onOpen={setOpen} /></div>
+      <StillDialog still={open ? data.stills[open] ?? null : null} onClose={() => setOpen(null)} />
+    </main>
+  );
 }
 
 /**
@@ -39,12 +104,14 @@ function ListPage({ data }: { data: PublicList }) {
   /** Per film, which of its two lists of people is open: one at a time. */
   const [open, setOpen] = useState<Record<number, "commentary" | "cast" | "crew" | undefined>>({});
   const [order, setOrder] = useState<Order>("list");
+  /** The still of a commentary that is open large. */
+  const [still, setStill] = useState<string | null>(null);
   const allTags = useMemo(() => [...new Set(items.flatMap((i) => i.tags))].sort((a, b) => a.localeCompare(b)), [items]);
   const films = useMemo(() => items.map((i) => i.film), [items]);
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean), lo = year(from), hi = year(to);
-    const rows = items.map((item, i) => ({ item, n: i + 1 })).filter(({ item: { film, note, tags: own } }) => {
-      const hay = [film.title, film.original_title, Object.values(namesOf(film)).flat().join(" "), film.year, note, own.join(" ")].filter(Boolean).join(" ").toLowerCase();
+    const rows = items.map((item, i) => ({ item, n: i + 1 })).filter(({ item: { film, note, commentary, tags: own } }) => {
+      const hay = [film.title, film.original_title, Object.values(namesOf(film)).flat().join(" "), film.year, note, commentary?.title, commentary?.abstract, own.join(" ")].filter(Boolean).join(" ").toLowerCase();
       if (!words.every((w) => hay.includes(w))) return false;
       if ((lo !== null || hi !== null) && (film.year === null || (lo !== null && film.year < lo) || (hi !== null && film.year > hi))) return false;
       if (!picks.every((p) => namesOf(film)[p.role]?.includes(p.name))) return false;
@@ -98,15 +165,16 @@ function ListPage({ data }: { data: PublicList }) {
                 {rating !== null && <Stars value={rating} />}
                 <Credits crew={crew} roles={CREW_LEAD} picks={picks} onToggle={person} />
                 {note && <p class="l-film__note">{note}</p>}
+                {commentary && (commentary.title || commentary.abstract) && <p class="c-abstract">{commentary.title && <b>{commentary.title}</b>}{commentary.abstract}</p>}
                 {own.length > 0 && <p class="l-tags">{own.map((t) => <Chip key={t} selected={tags.includes(t)} title={`Only films tagged ${t}`} onToggle={() => toggle(t)}>{t}</Chip>)}</p>}
                 {(commentary || film.cast.length > 0 || rest.length > 0) && (
                   <div class="l-film__people" role="group" aria-label={`More on ${film.title}`}>
-                    {commentary && <Button variant="quiet" icon="note" iconAfter={at === "commentary" ? "chevron-up" : "chevron-down"} selected={at === "commentary"} aria-expanded={at === "commentary"} onClick={() => show("commentary")}>Commentary</Button>}
+                    {commentary && <Button variant="quiet" icon="flag" iconAfter={at === "commentary" ? "chevron-up" : "chevron-down"} selected={at === "commentary"} aria-expanded={at === "commentary"} onClick={() => show("commentary")}>Commentary{commentaryMarkers(commentary) > 0 && <> <span class="l-film__count oc-tnum">{commentaryMarkers(commentary)}</span></>}</Button>}
                     {film.cast.length > 0 && <Button variant="quiet" icon="users" iconAfter={at === "cast" ? "chevron-up" : "chevron-down"} selected={at === "cast"} aria-expanded={at === "cast"} onClick={() => show("cast")}>Cast <span class="l-film__count oc-tnum">{film.cast.length}</span></Button>}
                     {rest.length > 0 && <Button variant="quiet" icon="slate" iconAfter={at === "crew" ? "chevron-up" : "chevron-down"} selected={at === "crew"} aria-expanded={at === "crew"} onClick={() => show("crew")}>Crew <span class="l-film__count oc-tnum">{CREW_ROLES.filter((r) => crew[r]).length}</span></Button>}
                   </div>
                 )}
-                {at === "commentary" && commentary && <div class="l-crew l-commentary">{commentary.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div>}
+                {at === "commentary" && commentary && <CommentaryPanel commentary={commentary} stills={data.stills} href={`/list/${list.id}/${film.id}`} onOpen={setStill} />}
                 {at === "cast" && <div class="l-crew"><Cast cast={film.cast} picks={picks} onToggle={person} /></div>}
                 {at === "crew" && (
                   <div class="l-crew">
@@ -119,6 +187,7 @@ function ListPage({ data }: { data: PublicList }) {
           );
         })}
       </ol>
+      <StillDialog still={still ? data.stills[still] ?? null : null} onClose={() => setStill(null)} />
       {shown.length === 0 && items.length > 0 && <p class="l-by">No film on this list matches. <button type="button" class="oc-link" onClick={clear}>Clear the filters</button></p>}
     </main>
   );
@@ -195,13 +264,16 @@ function ProjectPage({ data }: { data: PublicProject }) {
 }
 
 function Read() {
-  const [, kind, id] = location.pathname.split("/");
+  const [, kind, id, part] = location.pathname.split("/");
+  /** /list/<id>/<film>: the commentary on that film alone. */
+  const film = kind === "list" && part ? Number(part) : null;
   const [data, setData] = useState<PublicList | PublicArticle | PublicProject | null>(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
     api<PublicList | PublicArticle | PublicProject>("GET", `/api/${kind === "article" ? "articles" : kind === "project" ? "projects" : "lists"}/${encodeURIComponent(id ?? "")}`).then((d) => {
       setData(d);
-      document.title = `${"list" in d ? d.list.title : "project" in d ? d.project.name : d.article.title || "Untitled"} · OpenClapper`;
+      const entry = film !== null && "list" in d ? d.items.find((i) => i.film.id === film) : undefined;
+      document.title = `${"list" in d ? (entry ? `${entry.commentary?.title || entry.film.title} · ${d.list.title}` : d.list.title) : "project" in d ? d.project.name : d.article.title || "Untitled"} · OpenClapper`;
     }).catch(() => setMissing(true));
   }, []);
   return (
@@ -209,7 +281,7 @@ function Read() {
       <Bar account />
       {missing && <main class="l-col"><h1>Not found</h1><p class="l-intro">There is no published {kind === "article" ? "article" : kind === "project" ? "project" : "list"} at this address.</p></main>}
       {!missing && !data && (kind === "article" ? <ArticleSkeleton /> : <ListSkeleton />)}
-      {data && ("list" in data ? <ListPage data={data} /> : "project" in data ? <ProjectPage data={data} /> : <ArticlePage data={data} />)}
+      {data && ("list" in data ? (film !== null ? <CommentaryPage data={data} film={film} /> : <ListPage data={data} />) : "project" in data ? <ProjectPage data={data} /> : <ArticlePage data={data} />)}
       <Foot tmdb={kind !== "project"} />
     </div>
   );

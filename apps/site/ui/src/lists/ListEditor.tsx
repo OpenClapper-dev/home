@@ -4,12 +4,13 @@
  * browser's own drag and drop, which a mouse has and a touch screen has not) or with the two arrows.
  * Saved by the button and by itself once a minute.
  */
-import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Segmented, Select, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
+import { Badge, Banner, Button, Checkbox, Chip, cx, Field, Icon, Modal, Segmented, Select, Spinner, StateBadge, Switch, TextArea, TextInput } from "@openclapper/home-ui";
 import { type Film, LIST_LIMITS, SEEN_MAX } from "@openclapper/home-vocab";
 import { Component } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ApiError } from "../api.ts";
-import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem } from "./api.ts";
+import { api, AUTOSAVE_MS, coverUrl, type EditableList, type OwnItem, type Still } from "./api.ts";
+import { commentaryCounts, CommentaryEditor, isEmptyCommentary } from "./Commentary.tsx";
 import { FilmSearch } from "./FilmSearch.tsx";
 import { Poster, StarInput } from "./parts.tsx";
 import { Import } from "./Import.tsx";
@@ -111,7 +112,44 @@ interface Actions {
   release(): void;
   /** Ticks or unticks an entry for a change to many (#49); with `range`, every entry shown between it and the one ticked before. */
   tick(i: number, on: boolean, range: boolean): void;
+  /** Opens the commentary of an entry in its editor (#51); with `pick`, on the copy from the notes. */
+  comment(i: number, pick: boolean): void;
 }
+/**
+ * What readers get on an entry: a short note, or a commentary (#51), never both. The commentary is
+ * made and changed in its own editor; here it shows as a card. Choosing "Commentary" on an entry
+ * with a note says that the note goes once the commentary is made.
+ */
+function ForReaders({ it, onChange, onEdit }: { it: OwnItem; onChange: (next: Partial<OwnItem>) => void; onEdit: (pick: boolean) => void }) {
+  const [mode, setMode] = useState(it.commentary ? "commentary" : "note");
+  const c = it.commentary;
+  const choose = (to: string) => {
+    if (to === "note" && c && !confirm(`Remove the commentary on "${it.film.title}" from this entry? The notes it came from stay.`)) return;
+    if (to === "note" && c) onChange({ commentary: null });
+    setMode(to);
+  };
+  return (
+    <div class="l-stack l-stack--tight">
+      <Segmented label={`For readers of ${it.film.title}`} value={c ? "commentary" : mode} onChange={choose} options={[{ value: "note", label: "Reader's note", icon: "note" }, { value: "commentary", label: "Commentary", icon: "flag" }]} />
+      {!c && mode === "note" && <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note readers see (optional)" rows={2} maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => onChange({ note: e.currentTarget.value })} />}
+      {!c && mode === "commentary" && (
+        <div class="c-start">
+          <p>A commentary goes through the film by its markers, with stills and text between them. Readers open it on this entry.</p>
+          <div class="l-actions"><Button variant="primary" icon="notes" onClick={() => onEdit(true)}>From my notes</Button><Button icon="plus" onClick={() => onEdit(false)}>Start empty</Button></div>
+          {it.note?.trim() && <p class="oc-meta"><Icon name="info" size={12} /> This entry has a reader's note. It is removed once the commentary is made: an entry has one or the other.</p>}
+        </div>
+      )}
+      {c && (
+        <div class="c-card">
+          <div class="c-card__text"><b>{c.title || "Commentary without a title"}</b>{c.abstract && <span>{c.abstract}</span>}<span class="oc-meta oc-tnum">{commentaryCounts(c)}</span></div>
+          <Button icon="edit" onClick={() => onEdit(false)}>Edit</Button>
+          <Button variant="quiet" onClick={() => choose("note")}>Remove</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface EntryProps { it: OwnItem; i: number; last: boolean; free: boolean; mark: string; act: Actions; /** The list's tags with how many entries carry each. */ known: Map<string, number>; ticked: boolean }
 
 /**
@@ -149,10 +187,7 @@ class Entry extends Component<EntryProps> {
             <StarInput value={it.rating} onChange={(rating) => act.item(i, { rating })} label={`My rating of ${it.film.title}`} />
             <Tags tags={it.tags} known={known} onChange={(tags) => act.item(i, { tags })} label={`Tags for ${it.film.title}`} />
           </div>
-          <TextArea className="l-note" aria-label={`Note for ${it.film.title}`} placeholder="A note readers see (optional)" rows={2} maxLength={LIST_LIMITS.note} value={it.note ?? ""} onInput={(e) => act.item(i, { note: e.currentTarget.value })} />
-          <label class="l-private l-private--open"><span class="l-private__label"><Icon name="note" size={12} />Commentary: readers open it on this entry; an empty line starts a paragraph</span>
-            <TextArea className="l-note" rows={it.commentary ? 5 : 2} maxLength={LIST_LIMITS.commentary} value={it.commentary ?? ""} onInput={(e) => act.item(i, { commentary: e.currentTarget.value || null })} />
-          </label>
+          <ForReaders it={it} onChange={(next) => act.item(i, next)} onEdit={(pick) => act.comment(i, pick)} />
           <label class="l-private"><span class="l-private__label"><Icon name="lock" size={12} />Private note: only you see it</span>
             <TextArea className="l-note" rows={2} maxLength={LIST_LIMITS.note} value={it.private_note ?? ""} onInput={(e) => act.item(i, { private_note: e.currentTarget.value || null })} />
           </label>
@@ -195,6 +230,9 @@ export function ListEditor({ id }: { id: string }) {
   /** The entries ticked for a change to many, by film; and the one ticked last, where a Shift range starts. */
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const lastTick = useRef<number | null>(null);
+  /** The entry whose commentary is open in its editor (#51), by film; the stills library is asked for when the first one opens. */
+  const [commenting, setCommenting] = useState<{ film: number; pick: boolean } | null>(null);
+  const [library, setLibrary] = useState<Still[] | null>(null);
   /** The order the editor shows the entries in. Anything but the list's own is only a way to look at it: nothing is moved. */
   const [view, setView] = useState<View>("mine");
   /** Changes are counted, so a save knows whether more came in while it ran. */
@@ -206,7 +244,7 @@ export function ListEditor({ id }: { id: string }) {
   const live = useRef<Actions | null>(null);
   const act = useRef<Actions>({
     item: (i, next) => live.current?.item(i, next), move: (i, step) => live.current?.move(i, step), remove: (i) => live.current?.remove(i),
-    over: (e, i) => live.current?.over(e, i), drop: () => live.current?.drop(), grab: (i) => live.current?.grab(i), release: () => live.current?.release(), tick: (i, on, range) => live.current?.tick(i, on, range),
+    over: (e, i) => live.current?.over(e, i), drop: () => live.current?.drop(), grab: (i) => live.current?.grab(i), release: () => live.current?.release(), tick: (i, on, range) => live.current?.tick(i, on, range), comment: (i, pick) => live.current?.comment(i, pick),
   }).current;
   useEffect(() => { const t = setInterval(() => auto.current(), AUTOSAVE_MS); return () => clearInterval(t); }, []);
   // Leaving the editor inside the page (another tab of it) does not unload anything: what is unsaved is saved then.
@@ -233,6 +271,11 @@ export function ListEditor({ id }: { id: string }) {
   /** The places of the entries, in the order they are shown. */
   const by = VIEW[view].by;
   const sorted = items.map((_, i) => i).sort((a, b) => (by ? by(items[a], items[b]) : 0) || a - b);
+  const comment = (i: number, pick: boolean) => {
+    setCommenting({ film: items[i].film.id, pick });
+    if (!library) api<{ stills: Still[] }>("GET", "/api/me/stills").then((r) => setLibrary(r.stills)).catch(() => setLibrary([]));
+  };
+  const commented = commenting ? items.findIndex((it) => it.film.id === commenting.film) : -1;
   /** The entries as they are shown now: what "Tick all" and a Shift range go by. */
   const shown = sorted.filter((i) => SHOW[show].keep(items[i]));
   const chosen = shown.filter((i) => picked.has(items[i].film.id));
@@ -287,11 +330,11 @@ export function ListEditor({ id }: { id: string }) {
   };
   auto.current = () => { if (dirty && !busy && !drag) void save(); };
   const remove = async () => {
-    if (!confirm(`Delete the list "${list.title}"? Its notes and commentaries go with it.`)) return;
+    if (!confirm(`Delete the list "${list.title}"? Its notes and commentaries go with it. Stills stay in the library.`)) return;
     try { await api("DELETE", `/api/me/lists/${id}`); navigate(`${ME}lists`); } catch (e) { setError((e as Error).message); }
   };
 
-  live.current = { item, move, remove: (i) => change({}, items.filter((_, k) => k !== i)), over, drop, grab: (i) => setDrag({ from: i, gap: i }), release: () => setDrag(null), tick };
+  live.current = { item, move, remove: (i) => change({}, items.filter((_, k) => k !== i)), over, drop, grab: (i) => setDrag({ from: i, gap: i }), release: () => setDrag(null), tick, comment };
   return (
     <main class="l-wide l-wide--list">
       <div class="l-actions">
@@ -344,6 +387,12 @@ export function ListEditor({ id }: { id: string }) {
           </div>
           {list.kind === "watched" ? null : <p class="oc-meta"><button type="button" class="oc-link" onClick={() => void remove()}>Delete this list</button></p>}
         </div>
+        <Modal open={commented !== -1} onClose={() => setCommenting(null)} title={commented !== -1 ? `Commentary on ${items[commented].film.title}` : ""} wide>
+          {commented !== -1 && commenting && (library
+            // Made anew per entry; what it holds goes to the entry at once. An empty one is none, and leaves the note alone.
+            ? <><CommentaryEditor key={commenting.film} film={items[commented].film} value={items[commented].commentary} library={library} pick={commenting.pick} onChange={(c) => item(commented, isEmptyCommentary(c) ? { commentary: null } : { commentary: c, note: null })} /><div class="l-actions c-done"><span class="oc-meta">Saved with the list.</span><span class="l-grow" /><Button variant="primary" onClick={() => setCommenting(null)}>Done</Button></div></>
+            : <div class="status"><Spinner size={24} /></div>)}
+        </Modal>
         <aside class="l-panel">
           <h3>Add a film</h3>
           <FilmSearch taken={items.map((it) => it.film.id)} onPick={(film: Film) => void add([{ film, note: null, commentary: null, rating: null, tags: [], active: true, seen: 0, private_note: null }])} />

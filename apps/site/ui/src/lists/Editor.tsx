@@ -8,7 +8,7 @@
  * there is no undo across a split or a join.
  */
 import { Button, cx, TextInput } from "@openclapper/home-ui";
-import { type Block, type Doc, formatTimecode, isSafeHref, isTextBlock, joinSpans, type SpaceSize, SPACES, type Span, type TextBlock, type TextKind } from "@openclapper/home-vocab";
+import { type Block, COMMENTARY_KINDS, type Doc, formatTimecode, isSafeHref, isTextBlock, joinSpans, type SpaceSize, SPACES, type Span, type TextBlock, type TextKind } from "@openclapper/home-vocab";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Still, stillUrl } from "./api.ts";
@@ -159,7 +159,7 @@ function TextRow({ r, register, on }: { r: Row & { block: TextBlock }; register:
 }
 
 /** The library in a dialog: every still under its film, the related films first, narrowed by a search. */
-function StillPicker({ library, onPick, onClose }: { library: Still[]; onPick: (s: Still) => void; onClose: () => void }) {
+export function StillPicker({ library, onPick, onClose }: { library: Still[]; onPick: (s: Still) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
   const input = useRef<HTMLSpanElement>(null);
   useEffect(() => { input.current?.querySelector("input")?.focus(); }, []);
@@ -193,8 +193,12 @@ function StillPicker({ library, onPick, onClose }: { library: Still[]; onPick: (
 /** What is open on top of the text: the menu of a right click, the link's address, or the stills. */
 type Open = { type: "menu"; x: number; y: number } | { type: "link"; x: number; y: number; href: string; linked: boolean } | { type: "still" } | null;
 
-/** `onActive` is told which block the caret is in (its place in the document), so the preview can follow. */
-export function Editor({ initial, onChange, library, onActive }: { initial: Doc; onChange: (doc: Doc) => void; library: Still[]; onActive?: (index: number) => void }) {
+/**
+ * `onActive` is told which block the caret is in (its place in the document), so the preview can follow.
+ * `plain` is the text of a commentary (#51): paragraph, quote and the two lists, bold and italic; no headings, links, stills or spaces.
+ */
+export function Editor({ initial, onChange, library, onActive, plain }: { initial: Doc; onChange: (doc: Doc) => void; library: Still[]; onActive?: (index: number) => void; plain?: boolean }) {
+  const kinds = plain ? KINDS.filter((k) => (COMMENTARY_KINDS as readonly string[]).includes(k.kind)) : KINDS;
   const [rows, setRows] = useState<Row[]>(() => (initial.blocks.length ? initial.blocks.map(row) : [emptyP()]));
   const [open, setOpen] = useState<Open>(null);
   /** The block the caret was last in, as state: the toolbar shows its kind. */
@@ -298,7 +302,7 @@ export function Editor({ initial, onChange, library, onActive }: { initial: Doc;
       const el = els.current.get(key)!, i = at(key), cur = rows[i];
       if (!isText(cur)) return;
       const sel = getSelection()!;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); askLink(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!plain) askLink(); return; }
       if (e.key === "Enter") {
         e.preventDefault();
         if (!sel.isCollapsed) sel.deleteFromDocument();
@@ -387,12 +391,12 @@ export function Editor({ initial, onChange, library, onActive }: { initial: Doc;
       <div class="ed__tools" role="toolbar" aria-label="Formatting">
         {tool(ICON.bold, "Bold", () => mark("bold"), undefined, "Ctrl+B")}
         {tool(ICON.italic, "Italic", () => mark("italic"), undefined, "Ctrl+I")}
-        {tool(ICON.link, "Link", askLink, undefined, "Ctrl+K")}
+        {!plain && tool(ICON.link, "Link", askLink, undefined, "Ctrl+K")}
         <span class="ed__sep" />
-        {KINDS.map((k) => tool(ICON[k.kind], k.label, () => kind(k.kind), activeKind === k.kind))}
-        <span class="ed__sep" />
-        {tool(ICON.still, "Insert a still", () => setOpen({ type: "still" }))}
-        {tool(ICON.space, "Insert a space", insertSpace)}
+        {kinds.map((k) => tool(ICON[k.kind], k.label, () => kind(k.kind), activeKind === k.kind))}
+        {!plain && <><span class="ed__sep" />
+          {tool(ICON.still, "Insert a still", () => setOpen({ type: "still" }))}
+          {tool(ICON.space, "Insert a space", insertSpace)}</>}
       </div>
       <div class="ed__doc" onContextMenu={menu}>
         {rows.map((r) => isText(r)
@@ -424,12 +428,12 @@ export function Editor({ initial, onChange, library, onActive }: { initial: Doc;
         <div ref={pop} class="ed__menu" role="menu" aria-label="Formatting" style={{ left: `${open.x}px`, top: `${open.y}px` }}>
           {item(ICON.bold, "Bold", () => mark("bold"))}
           {item(ICON.italic, "Italic", () => mark("italic"))}
-          {item(ICON.link, "Link…", askLink)}
+          {!plain && item(ICON.link, "Link…", askLink)}
           <hr />
-          {KINDS.map((k) => item(ICON[k.kind], k.label, () => kind(k.kind), activeKind === k.kind))}
-          <hr />
-          {item(ICON.still, "Insert a still…", () => setOpen({ type: "still" }))}
-          {item(ICON.space, "Insert a space", insertSpace)}
+          {kinds.map((k) => item(ICON[k.kind], k.label, () => kind(k.kind), activeKind === k.kind))}
+          {!plain && <><hr />
+            {item(ICON.still, "Insert a still…", () => setOpen({ type: "still" }))}
+            {item(ICON.space, "Insert a space", insertSpace)}</>}
         </div>
       )}
       {open?.type === "link" && (

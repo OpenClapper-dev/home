@@ -3,10 +3,11 @@
  * 2560 px on the long side, and a 480 px thumbnail) so the Worker never has to touch pixels; the
  * two images go up as the bodies of two PUTs (apps/site/src/stills.ts).
  */
-import { Banner, Button, Spinner } from "@openclapper/home-ui";
+import { Banner, Button, Icon, Modal, Spinner } from "@openclapper/home-ui";
 import { type Film, formatTimecode, LIST_LIMITS } from "@openclapper/home-vocab";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, type Still, stillUrl } from "./api.ts";
+import { api, type Still, type StillUse, stillUrl } from "./api.ts";
+import { MarkerTime } from "./Commentary.tsx";
 import { FilmSearch } from "./FilmSearch.tsx";
 
 const FULL_SIDE = 2560, THUMB_SIDE = 480;
@@ -63,6 +64,7 @@ export function Stills() {
   const [stills, setStills] = useState<Still[] | null>(null);
   const [extra, setExtra] = useState<Film[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ still: Still; uses: StillUse[] } | null>(null);
   const load = () => api<{ stills: Still[] }>("GET", "/api/me/stills").then((r) => { setStills(r.stills); setError(null); }).catch((e: Error) => setError(e.message));
   useEffect(() => { void load(); }, []);
   if (!stills) return error ? <Banner tone="danger" title="Could not load the stills" role="alert">{error}</Banner> : <div class="status"><Spinner size={24} /></div>;
@@ -85,9 +87,20 @@ export function Stills() {
       await load();
     } catch (e) { setError(`${(e as Error).message} (${s.film_title})`); }
   };
-  const remove = async (s: Still) => {
-    if (!confirm("Delete this still?")) return;
-    try { await api("DELETE", `/api/me/stills/${s.id}`); await load(); } catch (e) { setError((e as Error).message); }
+  /**
+   * A still nothing shows goes after a plain question. One that an article or a commentary shows (#51):
+   * the Worker answers with every place, the dialog names them, and only then it is taken out of them and deleted.
+   */
+  const remove = async (s: Still, everywhere = false) => {
+    if (!everywhere && !s.used && !confirm("Delete this still?")) return;
+    try {
+      const res = await fetch(`/api/me/stills/${s.id}${everywhere ? "?everywhere=1" : ""}`, { method: "DELETE", credentials: "same-origin", headers: { accept: "application/json" } });
+      const body = (await res.json().catch(() => null)) as { error?: string; uses?: StillUse[] } | null;
+      if (res.status === 409 && body?.uses) { setAsking({ still: s, uses: body.uses }); return; }
+      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+      setAsking(null);
+      await load();
+    } catch (e) { setError((e as Error).message); }
   };
   const bytes = stills.reduce((n, s) => n + s.bytes, 0);
 
@@ -105,8 +118,8 @@ export function Stills() {
                 <figcaption>
                   <input class="ed__caption" defaultValue={s.caption ?? ""} placeholder="Caption (optional)" maxLength={LIST_LIMITS.caption} aria-label="Caption" onBlur={(e) => void caption(s, e.currentTarget.value)} />
                   <input class="ed__caption l-timecode oc-tnum" defaultValue={s.timecode === null ? "" : formatTimecode(s.timecode)} placeholder="1:23:45" maxLength={8} inputMode="numeric" aria-label="Time in the film" title="Time in the film (optional)" onBlur={(e) => void timecode(s, e.currentTarget)} />
-                  <span class="oc-meta oc-tnum l-tile__use">{s.used ? `used in ${s.used} ${s.used === 1 ? "article" : "articles"}` : "unused"}</span>
-                  <Button variant="quiet" size="sm" disabled={s.used > 0} title={s.used > 0 ? "An article embeds this still" : undefined} onClick={() => void remove(s)}>Delete</Button>
+                  <span class="oc-meta oc-tnum l-tile__use">{s.used ? `shown in ${s.used} ${s.used === 1 ? "place" : "places"}` : "unused"}</span>
+                  <Button variant="quiet" size="sm" onClick={() => void remove(s)}>Delete</Button>
                 </figcaption>
               </figure>
             ))}
@@ -118,7 +131,20 @@ export function Stills() {
         <h3>Add stills for another film</h3>
         <FilmSearch label="Search a film" taken={[...groups.keys()]} onPick={(film) => setExtra([...extra, film])} />
       </section>
-      <p class="oc-meta">Every still belongs to one film; an article can embed stills of any film. JPEG, PNG or WebP, resized in the browser to {FULL_SIDE} px before the upload. A still an article embeds cannot be deleted.</p>
+      <p class="oc-meta">Every still belongs to one film; an article can embed stills of any film. JPEG, PNG or WebP, resized in the browser to {FULL_SIDE} px before the upload. Deleting a still that an article or a commentary shows asks first, naming where.</p>
+      <Modal open={!!asking} onClose={() => setAsking(null)} title="Delete this still?">
+        {asking && (
+          <div class="c-pick">
+            <Banner tone="warning" title={`It is shown in ${asking.uses.length === 1 ? "one place" : `${asking.uses.length} places`}`}>It will be gone from {asking.uses.length === 1 ? "it" : "all of them"}. The texts around it stay.</Banner>
+            <ul class="c-uses">
+              {asking.uses.map((u) => u.kind === "commentary"
+                ? <li key={`c${u.list_id}${u.film}`}><Icon name="flag" size={16} /><span>The commentary on <b>{u.film}</b> in the list "{u.list}"{u.at !== null && <>, at <MarkerTime at={u.at} /></>}{u.published && " (public)"}</span></li>
+                : <li key={`a${u.id}`}><Icon name="file-text" size={16} /><span>The article <b>"{u.title}"</b>{u.published && " (public)"}</span></li>)}
+            </ul>
+            <div class="l-actions"><span class="l-grow" /><Button onClick={() => setAsking(null)}>Keep it</Button><Button variant="danger" icon="trash" onClick={() => void remove(asking.still, true)}>Delete the still</Button></div>
+          </div>
+        )}
+      </Modal>
     </main>
   );
 }
