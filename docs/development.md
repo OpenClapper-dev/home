@@ -2,7 +2,7 @@
 
 ```sh
 make init    # writes apps/site/.dev.vars (ADMIN_DEV_BYPASS, the Turnstile test secret), the Worker types, the local D1 schema
-make dev     # Worker on :8790, page on :5180 (Vite proxies /api and /admin/api to the Worker; core keeps 8787/5173)
+make dev     # Worker on :8790 (its inspector on :9240), page on :5180 (Vite proxies /api and /admin/api to the Worker; core keeps 8787, 8788, 9229, 9230, 5173 to 5175 and 8081)
 make specimen # the design system's cards and the boards (prototypes) on :5185, no Worker needed (below)
 make seed    # with `make dev` running: a real film list (108 westerns, scripts/seed/westerns.json) in the local D1, fetched from TMDB; SEED_USER=<email> puts it under a local user of yours
 ```
@@ -68,7 +68,7 @@ export default defineBoard({
   to core's issues, the shell being core's.
 - **When it is decided**, the board is removed.
 
-No board at the moment. To add one, create `apps/specimen/src/boards/<id>.tsx` as above; it appears in the navigation by itself.
+Boards at the moment: `project-galleries`, `lists`, `commentary` and `notes` (the clock of the notes; prototypes for the galleries of an episode, the list that is always there with bulk edit and tags, and commentaries made from notes). To add one, create `apps/specimen/src/boards/<id>.tsx` as above; it appears in the navigation by itself.
 
 ## Checks (run before every commit)
 

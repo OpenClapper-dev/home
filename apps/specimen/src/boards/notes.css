@@ -1,0 +1,38 @@
+/* The board "Notes: the clock". Prefix nt-. */
+.nt { background: var(--surface); color: var(--text); min-height: 100%; }
+.nt-clock { --nt-cube: 132px; position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--nt-cube) var(--nt-cube); align-items: stretch; gap: var(--space-5); padding: var(--space-5); border: var(--border-w) solid var(--border-divider); border-radius: var(--radius-card); background: var(--surface-sunken); }
+.nt-clock__time { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-4); min-width: 0; }
+
+/* The time: a button that becomes a field. */
+.nt-time { display: inline-flex; align-items: center; gap: var(--space-4); align-self: flex-start; min-height: 64px; padding: 0 var(--space-4); margin-left: calc(-1 * var(--space-4)); border: var(--border-w) solid transparent; border-radius: var(--radius-control); background: none; color: var(--text); font: var(--weight-bold) 52px/1 var(--font-mono); font-variant-numeric: tabular-nums; cursor: text; }
+button.nt-time:hover { border-color: var(--border-control); background: var(--surface); }
+button.nt-time .oc-icon { color: var(--text-secondary); }
+.nt-time.is-paused > span { color: var(--text-secondary); }
+.nt-time--edit { flex-direction: column; align-items: flex-start; gap: var(--space-2); cursor: default; }
+.nt-time__in { width: 7.4ch; padding: 0 var(--space-3); border: var(--border-w) solid var(--focus); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: inherit; outline: 0; box-shadow: 0 0 0 4px var(--focus-ring); }
+.nt-time__in.is-bad { border-color: var(--danger); }
+.nt-time small { font: var(--font-size-sm)/1.3 var(--font-sans); color: var(--text-secondary); }
+.nt-time small.is-bad { color: var(--danger); }
+.nt-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); max-width: 420px; }
+.nt-steps .oc-btn { min-width: 0; padding-inline: 0; font-family: var(--font-mono); }
+/* A wider gap in the middle parts back from forward. */
+.nt-steps .oc-btn:nth-child(4) { margin-left: var(--space-3); }
+.nt-steps .oc-btn:nth-child(3) { margin-right: var(--space-3); }
+
+/* The two squares. */
+.nt-cube { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); aspect-ratio: 1; padding: var(--space-3); border: var(--border-w-strong) solid var(--border-control); border-radius: var(--radius-card); background: var(--surface); color: var(--text); font: var(--font-size-lg)/1.2 var(--font-sans); cursor: pointer; }
+.nt-cube:hover { background: var(--surface-hover); }
+.nt-cube:active { background: var(--surface-pressed); }
+.nt-cube:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-offset); }
+.nt-cube.is-on { border-color: var(--success); background: var(--success-tint); }
+.nt-cube--mark { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); }
+.nt-cube--mark:hover { background: var(--accent-hover); }
+.nt-cube--mark:active { background: var(--accent-pressed); }
+.nt-cube--mark .oc-kbd { color: var(--text); }
+@media (max-width: 760px) {
+  .nt-clock { grid-template-columns: 1fr 1fr; --nt-cube: auto; }
+  .nt-clock__time { grid-column: 1 / -1; }
+  .nt-time { font-size: 40px; min-height: 52px; }
+  .nt-cube { aspect-ratio: auto; min-height: 112px; }
+  .nt-steps { max-width: none; }
+}
