@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clockAt, clockStep, clockToggle, parseMarkerAt, parseMarkerPatch } from "./notes.ts";
+import { clockAt, clockSet, clockStep, clockToggle, parseMarkerAt, parseMarkerPatch } from "./notes.ts";
 import { SubmissionError } from "./submissions.ts";
 
 const field = (fn: () => unknown) => { try { fn(); } catch (e) { if (e instanceof SubmissionError) return e.field; throw e; } return null; };
@@ -37,4 +37,12 @@ test("clock: runs from its start, keeps its place when paused, steps either way 
   c = clockStep(c, 5, t0 + 999_999);
   assert.deepEqual(c, { base: 86.5, since: null }); // and stays paused after one
   assert.equal(clockAt(clockStep(c, -1000, t0), t0), 0);
+});
+
+test("a typed time sets the clock and leaves it running or paused", () => {
+  const t0 = 1_000_000;
+  const running = clockSet({ base: 10, since: t0 }, 5400, t0 + 3000);
+  assert.equal(clockAt(running, t0 + 5000), 5402);
+  const paused = clockSet({ base: 10, since: null }, 90, t0);
+  assert.deepEqual(paused, { base: 90, since: null });
 });

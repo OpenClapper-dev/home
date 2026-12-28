@@ -13,7 +13,7 @@ export const NOTE_LIMITS = {
 } as const;
 
 /** The steps the clock is moved by to sync it with the film again, in seconds. */
-export const CLOCK_STEPS = [-10, -5, -1, 1, 5, 10] as const;
+export const CLOCK_STEPS = [-30, -15, -1, 1, 15, 30] as const;
 
 /** What can be changed on a marker; a field that is not sent stays as it is. */
 export interface MarkerPatch {
@@ -67,3 +67,5 @@ export const clockAt = (c: Clock, now: number): number => Math.max(0, c.base + (
 export const clockToggle = (c: Clock, now: number): Clock => (c.since === null ? { base: c.base, since: now } : { base: clockAt(c, now), since: null });
 /** Moved by `seconds` (a step, either way), running on if it ran. */
 export const clockStep = (c: Clock, seconds: number, now: number): Clock => ({ base: Math.max(0, clockAt(c, now) + seconds), since: c.since === null ? null : now });
+/** Set to `seconds` (a time that was typed), running on if it ran. */
+export const clockSet = (c: Clock, seconds: number, now: number): Clock => ({ base: Math.max(0, seconds), since: c.since === null ? null : now });

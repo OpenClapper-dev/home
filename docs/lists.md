@@ -246,9 +246,10 @@ description, whether a still is to be taken, and the still).
 - **The clock** is started with the film and shows where the film is. It is the browser's: the
   seconds counted so far and the moment it was started, kept in `localStorage` (`notes-clock:<id>`),
   so it survives a reload and runs on while the page is closed; another device has its own. It is
-  paused and started again, and moved by 1, 5 or 10 seconds either way when it has drifted from the
-  film ("Reset" sets it back to zero). The Worker never knows the clock, only the time a marker was
-  set at.
+  paused and started again by one large button, and when it has drifted from the film it is moved by
+  1, 15 or 30 seconds either way, or set outright: a click on the time makes it a field (`1:23:45`,
+  `83:45` or seconds; Enter sets it, Escape leaves it; typing `0` is the reset). A clock that ran goes
+  on running. The Worker never knows the clock, only the time a marker was set at.
 - **"Marker"** (the button, or the key `M`; `Space` starts and pauses; neither while a field has the
   keys) stores a marker at once with the clock's time and nothing else: `POST …/markers`. The row is
   on the page before the Worker answered. Nothing has to be written while the film runs.
